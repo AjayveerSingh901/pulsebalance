@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useFonts } from 'expo-font';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -20,7 +20,10 @@ import {
 } from '@expo-google-fonts/source-code-pro';
 
 import { Colors, Fonts, FontSizes, Radii, TouchTargets } from '@/constants/theme';
+import { SettingsProvider, useSettings } from '@/context/settings-context';
 import { initDatabase } from '@/db/client';
+import { getSettings } from '@/db/settingsRepo';
+import type { UserSettings } from '@/types/workout';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -37,6 +40,56 @@ const PulseBalanceDarkTheme = {
   },
 };
 
+const PulseBalanceLightTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: Colors.light.primary,
+    background: Colors.light.surface,
+    card: Colors.light.surfaceContainer,
+    text: Colors.light.onSurface,
+    border: Colors.light.outlineVariant,
+    notification: Colors.light.primary,
+  },
+};
+
+function RootNavigator() {
+  const { settings } = useSettings();
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    const inOnboarding = segments[0] === 'onboarding';
+    if (!settings.onboardingDone && !inOnboarding) {
+      router.replace('/onboarding');
+    }
+  }, [settings.onboardingDone, segments, router]);
+
+  const isLight = settings.theme === 'light';
+  const surfaceBg = isLight ? Colors.light.surface : Colors.dark.surface;
+
+  return (
+    <ThemeProvider value={isLight ? PulseBalanceLightTheme : PulseBalanceDarkTheme}>
+      <StatusBar style={isLight ? 'dark' : 'light'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: surfaceBg },
+        }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="onboarding"
+          options={{ headerShown: false, animation: 'fade', gestureEnabled: false }}
+        />
+        <Stack.Screen
+          name="settings"
+          options={{ headerShown: false, animation: 'slide_from_right' }}
+        />
+      </Stack>
+    </ThemeProvider>
+  );
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     SofiaSansSemiCondensed_600SemiBold,
@@ -48,16 +101,17 @@ export default function RootLayout() {
     SourceCodePro_700Bold,
   });
 
-  const [dbReady, setDbReady] = useState(false);
+  const [initialSettings, setInitialSettings] = useState<UserSettings | null>(null);
   const [dbError, setDbError] = useState<string | null>(null);
   const [bootAttempt, setBootAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
     initDatabase()
-      .then(() => {
+      .then(() => getSettings())
+      .then((loaded) => {
         if (active) {
-          setDbReady(true);
+          setInitialSettings(loaded);
         }
       })
       .catch((err) => {
@@ -75,7 +129,8 @@ export default function RootLayout() {
     setBootAttempt((n) => n + 1);
   }, []);
 
-  const appReady = (fontsLoaded || Boolean(fontError)) && (dbReady || dbError !== null);
+  const appReady =
+    (fontsLoaded || Boolean(fontError)) && (initialSettings !== null || dbError !== null);
 
   useEffect(() => {
     if (appReady) {
@@ -87,13 +142,15 @@ export default function RootLayout() {
     return null;
   }
 
-  if (dbError) {
+  if (dbError || !initialSettings) {
     return (
       <SafeAreaProvider>
         <StatusBar style="light" />
         <View style={styles.errorContainer}>
           <Text style={styles.errorTitle}>Database Startup Issue</Text>
-          <Text style={styles.errorMessage}>{dbError}</Text>
+          <Text style={styles.errorMessage}>
+            {dbError ?? 'Unable to load your local preferences.'}
+          </Text>
           <Pressable
             onPress={handleRetryDb}
             style={({ pressed }) => [styles.retryBtn, { opacity: pressed ? 0.85 : 1 }]}>
@@ -106,16 +163,9 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider value={PulseBalanceDarkTheme}>
-        <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: Colors.dark.surface },
-          }}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        </Stack>
-      </ThemeProvider>
+      <SettingsProvider initialSettings={initialSettings}>
+        <RootNavigator />
+      </SettingsProvider>
     </SafeAreaProvider>
   );
 }

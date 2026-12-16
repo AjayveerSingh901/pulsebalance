@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Play, Sparkles } from 'lucide-react-native';
+import { Play, Settings, Sparkles } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ui/screen-container';
@@ -13,6 +13,7 @@ import {
   TouchTargets,
   type PillarKey,
 } from '@/constants/theme';
+import { useSettings } from '@/context/settings-context';
 import { useTheme } from '@/hooks/use-theme';
 
 const PILLAR_ORDER: PillarKey[] = ['strength', 'cardio', 'mobility', 'sports'];
@@ -20,23 +21,41 @@ const PILLAR_ORDER: PillarKey[] = ['strength', 'cardio', 'mobility', 'sports'];
 export default function HomeScreen() {
   const theme = useTheme();
   const router = useRouter();
+  const { settings } = useSettings();
 
   return (
     <ScreenContainer>
       {/* Header & Weekly Goal Pill */}
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerText}>
           <Text style={[styles.greeting, { color: theme.onSurface }]}>Ready to move</Text>
           <Text style={[styles.subGreeting, { color: theme.onSurfaceVariant }]}>
             PulseBalance • Ad-Free &amp; Offline
           </Text>
         </View>
-        <View
-          style={[
-            styles.streakPill,
-            { backgroundColor: theme.primaryContainer, borderColor: theme.outlineVariant },
-          ]}>
-          <Text style={[styles.streakText, { color: theme.onPrimaryContainer }]}>0/4 Days</Text>
+        <View style={styles.headerRight}>
+          <View
+            style={[
+              styles.streakPill,
+              { backgroundColor: theme.primaryContainer, borderColor: theme.outlineVariant },
+            ]}>
+            <Text style={[styles.streakText, { color: theme.onPrimaryContainer }]}>
+              0/{settings.weeklyGoal} Days
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => router.push('/settings')}
+            accessibilityLabel="Open Settings"
+            style={({ pressed }) => [
+              styles.gearBtn,
+              {
+                backgroundColor: theme.surfaceContainer,
+                borderColor: theme.outlineVariant,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}>
+            <Settings color={theme.onSurface} size={18} />
+          </Pressable>
         </View>
       </View>
 
@@ -142,6 +161,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  headerText: {
+    flex: 1,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  gearBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   greeting: {
     fontFamily: Fonts.display,

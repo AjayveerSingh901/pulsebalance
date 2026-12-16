@@ -1,0 +1,454 @@
+import { useRouter } from 'expo-router';
+import { ArrowLeft, Check } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SettingSwitchRow } from '@/components/ui/setting-switch-row';
+import { SurfaceCard } from '@/components/ui/surface-card';
+import {
+  Fonts,
+  FontSizes,
+  Pillars,
+  Radii,
+  Spacing,
+  TouchTargets,
+  type PillarKey,
+} from '@/constants/theme';
+import { useSettings } from '@/context/settings-context';
+import { useTheme } from '@/hooks/use-theme';
+import {
+  CATEGORY_LABELS,
+  CATEGORY_TO_PILLAR,
+  type Category9,
+  type DistanceUnit,
+  type WeightUnit,
+} from '@/types/workout';
+
+const GOAL_OPTIONS = [2, 3, 4, 5, 6, 7];
+
+const ALL_CATEGORIES: Category9[] = [
+  'gym',
+  'strength',
+  'bodyweight',
+  'home',
+  'cardio',
+  'running',
+  'yoga',
+  'stretching',
+  'sports',
+];
+
+const WEIGHT_OPTIONS: { value: WeightUnit; label: string }[] = [
+  { value: 'kg', label: 'kg' },
+  { value: 'lbs', label: 'lbs' },
+];
+
+const DISTANCE_OPTIONS: { value: DistanceUnit; label: string }[] = [
+  { value: 'km', label: 'km' },
+  { value: 'miles', label: 'miles' },
+];
+
+export default function OnboardingScreen() {
+  const theme = useTheme();
+  const router = useRouter();
+  const { settings, saving, saveSettings } = useSettings();
+
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [weeklyGoal, setWeeklyGoal] = useState<number>(settings.weeklyGoal);
+  const [favorites, setFavorites] = useState<Category9[]>(settings.favoriteCategories);
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>(settings.weightUnit);
+  const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>(settings.distanceUnit);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(settings.soundEnabled);
+  const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(settings.hapticsEnabled);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (step > 1) {
+        setStep((s) => (s === 3 ? 2 : 1));
+        return true;
+      }
+      return true;
+    });
+    return () => sub.remove();
+  }, [step]);
+
+  const toggleCategory = (cat: Category9) => {
+    setFavorites((prev) =>
+      prev.includes(cat) ? prev.filter((item) => item !== cat) : [...prev, cat]
+    );
+  };
+
+  const finishSetup = async (skipDefaults: boolean) => {
+    setErrorMsg(null);
+    try {
+      if (skipDefaults) {
+        await saveSettings({ onboardingDone: true });
+      } else {
+        await saveSettings({
+          weeklyGoal,
+          favoriteCategories: favorites,
+          weightUnit,
+          distanceUnit,
+          soundEnabled,
+          hapticsEnabled,
+          onboardingDone: true,
+        });
+      }
+      router.replace('/(tabs)');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not save preferences.');
+    }
+  };
+
+  const handleNext = () => {
+    if (step === 1) {
+      setStep(2);
+    } else if (step === 2) {
+      setStep(3);
+    } else {
+      void finishSetup(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.surface }]} edges={['top', 'bottom']}>
+      {/* Top Progress & Skip */}
+      <View style={styles.topBar}>
+        <Text style={[styles.stepLabel, { color: theme.primary }]}>Step {step} of 3</Text>
+        <Pressable
+          disabled={saving}
+          onPress={() => void finishSetup(true)}
+          hitSlop={10}
+          style={styles.skipBtn}>
+          <Text style={[styles.skipText, { color: theme.onSurfaceVariant }]}>Skip Setup</Text>
+        </Pressable>
+      </View>
+
+      {/* Progress Bar */}
+      <View style={[styles.progressTrack, { backgroundColor: theme.surfaceContainerHigh }]}>
+        <View
+          style={[
+            styles.progressFill,
+            { backgroundColor: theme.primary, width: `${(step / 3) * 100}%` },
+          ]}
+        />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}>
+        {step === 1 && (
+          <View style={styles.section}>
+            <Text style={[styles.title, { color: theme.onSurface }]}>
+              How many days a week do you want to move?
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
+              Every activity counts—even a 10-minute stretch. Zero daily-streak guilt.
+            </Text>
+
+            <View style={styles.goalGrid}>
+              {GOAL_OPTIONS.map((days) => {
+                const selected = weeklyGoal === days;
+                return (
+                  <Pressable
+                    key={days}
+                    onPress={() => setWeeklyGoal(days)}
+                    style={[
+                      styles.goalTile,
+                      {
+                        backgroundColor: selected ? theme.primary : theme.surfaceContainer,
+                        borderColor: selected ? theme.primary : theme.outlineVariant,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.goalNumber,
+                        { color: selected ? theme.onPrimary : theme.onSurface },
+                      ]}>
+                      {days}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.goalUnit,
+                        { color: selected ? theme.onPrimary : theme.onSurfaceVariant },
+                      ]}>
+                      days/wk
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {step === 2 && (
+          <View style={styles.section}>
+            <Text style={[styles.title, { color: theme.onSurface }]}>
+              Which activities do you enjoy?
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
+              Pick your favorites across gym, home, cardio, yoga, and sports.
+            </Text>
+
+            <View style={styles.chipWrap}>
+              {ALL_CATEGORIES.map((cat) => {
+                const selected = favorites.includes(cat);
+                const pillarKey: PillarKey = CATEGORY_TO_PILLAR[cat];
+                const pillar = Pillars[pillarKey];
+                return (
+                  <Pressable
+                    key={cat}
+                    onPress={() => toggleCategory(cat)}
+                    style={[
+                      styles.catChip,
+                      {
+                        backgroundColor: selected ? theme.primary : theme.surfaceContainer,
+                        borderColor: selected ? theme.primary : theme.outlineVariant,
+                      },
+                    ]}>
+                    <View
+                      style={[
+                        styles.dot,
+                        { backgroundColor: selected ? theme.onPrimary : pillar.color },
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.catText,
+                        { color: selected ? theme.onPrimary : theme.onSurface },
+                      ]}>
+                      {CATEGORY_LABELS[cat]}
+                    </Text>
+                    {selected && <Check color={theme.onPrimary} size={14} />}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {step === 3 && (
+          <View style={styles.section}>
+            <Text style={[styles.title, { color: theme.onSurface }]}>Set your units &amp; cues</Text>
+            <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
+              You can adjust any of these anytime in Settings.
+            </Text>
+
+            <SurfaceCard>
+              <Text style={[styles.cardLabel, { color: theme.onSurface }]}>Weight Unit</Text>
+              <SegmentedControl
+                options={WEIGHT_OPTIONS}
+                value={weightUnit}
+                onChange={setWeightUnit}
+              />
+
+              <Text style={[styles.cardLabel, { color: theme.onSurface, marginTop: 6 }]}>
+                Distance Unit
+              </Text>
+              <SegmentedControl
+                options={DISTANCE_OPTIONS}
+                value={distanceUnit}
+                onChange={setDistanceUnit}
+              />
+            </SurfaceCard>
+
+            <SurfaceCard>
+              <SettingSwitchRow
+                title="Audio Chimes"
+                subtitle="Soft beeps on timer transitions"
+                value={soundEnabled}
+                onValueChange={setSoundEnabled}
+              />
+
+              <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
+
+              <SettingSwitchRow
+                title="Haptic Vibrations"
+                subtitle="Tactile buzz when rest timer ends"
+                value={hapticsEnabled}
+                onValueChange={setHapticsEnabled}
+              />
+            </SurfaceCard>
+          </View>
+        )}
+
+        {errorMsg && (
+          <Text style={[styles.errorText, { color: Pillars.strength.color }]}>{errorMsg}</Text>
+        )}
+      </ScrollView>
+
+      {/* Bottom Thumb Action Zone */}
+      <View
+        style={[
+          styles.footer,
+          { borderTopColor: theme.outlineVariant, backgroundColor: theme.surface },
+        ]}>
+        {step > 1 && (
+          <Pressable
+            disabled={saving}
+            onPress={() => setStep((s) => (s === 3 ? 2 : 1))}
+            style={[
+              styles.backBtn,
+              { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant },
+            ]}>
+            <ArrowLeft color={theme.onSurface} size={20} />
+          </Pressable>
+        )}
+        <Pressable
+          disabled={saving}
+          onPress={handleNext}
+          style={({ pressed }) => [
+            styles.primaryBtn,
+            { backgroundColor: theme.primary, opacity: pressed || saving ? 0.85 : 1 },
+          ]}>
+          <Text style={[styles.primaryBtnText, { color: theme.onPrimary }]}>
+            {step === 3 ? (saving ? 'Saving...' : 'Start Moving') : 'Continue'}
+          </Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.pageMargin,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.two,
+  },
+  stepLabel: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.labelMd,
+  },
+  skipBtn: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  skipText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelMd,
+  },
+  progressTrack: {
+    height: 4,
+    marginHorizontal: Spacing.pageMargin,
+    borderRadius: Radii.full,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: Radii.full,
+  },
+  scrollContent: {
+    paddingHorizontal: Spacing.pageMargin,
+    paddingTop: Spacing.five,
+    paddingBottom: Spacing.five,
+    gap: Spacing.sectionGap,
+  },
+  section: {
+    gap: 16,
+  },
+  title: {
+    fontFamily: Fonts.display,
+    fontSize: FontSizes.displayLg,
+    lineHeight: 34,
+  },
+  subtitle: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodyMd,
+    lineHeight: 21,
+  },
+  goalGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginTop: 8,
+  },
+  goalTile: {
+    flexGrow: 1,
+    flexBasis: '30%',
+    minHeight: 88,
+    borderRadius: Radii.lg,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  goalNumber: {
+    fontFamily: Fonts.monoBold,
+    fontSize: 24,
+  },
+  goalUnit: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelSm,
+  },
+  chipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 8,
+  },
+  catChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: TouchTargets.minTap,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: Radii.full,
+  },
+  catText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelLg,
+  },
+  cardLabel: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleSm,
+  },
+  divider: {
+    height: 1,
+  },
+  errorText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.bodyMd,
+  },
+  footer: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingHorizontal: Spacing.pageMargin,
+    paddingVertical: Spacing.three,
+    borderTopWidth: 1,
+  },
+  backBtn: {
+    width: TouchTargets.primaryCtaHeight,
+    height: TouchTargets.primaryCtaHeight,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryBtn: {
+    flex: 1,
+    minHeight: TouchTargets.primaryCtaHeight,
+    borderRadius: Radii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryBtnText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelLg,
+  },
+});

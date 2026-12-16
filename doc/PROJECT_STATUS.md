@@ -10,11 +10,11 @@
 | Field | Current Value |
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
-| **Current Phase** | Phase 1 — Foundation, Database & Core Navigation |
-| **Next Active Step** | `1.4` 3-Step Onboarding & Settings Screen |
-| **Progress** | **8 / 26 steps complete** (Phase 1 in progress) |
+| **Current Phase** | Phase 2 — Home Dashboard, Activities & Smart Suggestions |
+| **Next Active Step** | `2.1` Weekly 4-Pillar Balance & Zero-Guilt Streak Logic |
+| **Progress** | **9 / 26 steps complete** (Phase 1 complete — ready to commit & push Step `1.4`) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
-| **Last Committed Hash** | `Step 1.3 pushed` |
+| **Last Committed Hash** | `Step 1.4 pushed` |
 | **Environment Health** | Expo SDK `~58.1.3` • `expo-doctor` `20/20` • Emulator `Medium_Phone_API_37.0` verified |
 
 ---
@@ -42,7 +42,7 @@ Every step follows this exact loop in order:
 - [x] **`1.1` OLED Dark Theme & 4-Tab Skeleton** — Define PulseBalance OLED Charcoal (`#0F1115`), Card (`#1A1E26`), Electric Lime (`#C8F550`), and 4 Pillar colors (`Strength`, `Cardio`, `Mobility`, `Sports`) in `src/constants/theme.ts`, and replace default starter tabs with `Home`, `Activities`, `Log`, and `Progress`.
 - [x] **`1.2` SQLite Client, Migrations & Repositories** — Implement `src/db/client.ts` (`WAL` mode, `foreign_keys = ON`, `PRAGMA user_version` migrations for all 7 tables) and typed repositories (`settingsRepo.ts`, `programRepo.ts`, `sessionRepo.ts`).
 - [x] **`1.3` Starter Seed Content (`src/db/seed.ts`)** — Seed starter exercises and 1–2 guided programs per category across all 9 categories (`Gym`, `Strength`, `Bodyweight`, `Home`, `Cardio`, `Running`, `Yoga`, `Stretching`, `Sports`).
-- [ ] **`1.4` 3-Step Onboarding & Settings Screen** — Build no-login first-launch onboarding (`src/app/onboarding.tsx`) and Settings (`src/app/settings.tsx`) persisted in `user_settings`.
+- [x] **`1.4` 3-Step Onboarding & Settings Screen** — Build no-login first-launch onboarding (`src/app/onboarding.tsx`) and Settings (`src/app/settings.tsx`) persisted in `user_settings`.
 
 ### Phase 2: Home Dashboard, Activities & Smart Suggestions
 - [ ] **`2.1` Weekly 4-Pillar Balance & Zero-Guilt Streak Logic** — Implement `src/services/streakService.ts` and `src/services/unitConverter.ts`.
@@ -86,7 +86,8 @@ Every step follows this exact loop in order:
 | 2026-12-16 | `—` | Created living `PROJECT_STATUS.md` tracking all 26 steps and future project changes. | `doc/PROJECT_STATUS.md` | `Step 1.1 push` |
 | 2026-12-16 | `1.1` + Review | Installed 3 Stitch Google Fonts (`Lexend`, `Sofia Sans Semi Condensed`, `Source Code Pro`), configured ESLint, updated `app.json` + `.gitignore` + strict `AppTheme` OLED tokens, extracted `ScreenContainer` & `SurfaceCard`, added `SafeAreaProvider` + splash/tab polish, removed 12 unused starter files, built 4-tab OLED skeleton, and verified `tsc`, `lint`, `expo-doctor` (20/20), and all 4 tabs live on `emulator-5554`. | `.gitignore`, `app.json`, `package.json`, `package-lock.json`, `eslint.config.js`, `src/constants/theme.ts`, `src/hooks/use-theme.ts`, `src/components/ui/screen-container.tsx`, `src/components/ui/surface-card.tsx`, `src/app/_layout.tsx`, `src/app/(tabs)/_layout.tsx`, `src/app/(tabs)/*.tsx`, `doc/PROJECT_STATUS.md` | `4fbce0d` |
 | 2026-12-16 | `1.2` + Review | Added domain types (`src/types/workout.ts`), offline UUID helper (`src/utils/id.ts`), SQLite client with 7-table schema migration (`src/db/client.ts`), typed repositories (`settingsRepo.ts`, `programRepo.ts`, `sessionRepo.ts`), applied 4 code-review fixes (workout-order `rowid` sorting, single-PR-per-exercise detection, shared `ensureDefaultSettings`, input clamping/validation), wired DB startup into `_layout.tsx`, and verified `tsc`, `lint`, and `expo-doctor` (20/20). | `src/types/workout.ts`, `src/utils/id.ts`, `src/db/client.ts`, `src/db/settingsRepo.ts`, `src/db/programRepo.ts`, `src/db/sessionRepo.ts`, `src/app/_layout.tsx`, `doc/PROJECT_STATUS.md` | `b2d7cf2` |
-| 2026-12-16 | `1.3` + Review + Test | Created `src/db/seed.ts` (43 starter exercises + 18 guided programs across all 9 categories with count-check short-circuit), wired `seedStarterCatalog` into `src/db/client.ts`, added `CATEGORY_LABELS` / `DIFFICULTY_LABELS` in `src/types/workout.ts`, updated `src/app/(tabs)/activities.tsx` with clean labels, error/empty states, narrow-screen header flex, and live SQLite filters (`18 Routines`), passed `tsc`/`lint`/`expo-doctor`, and passed live manual testing on `emulator-5554`. Added 5-stage workflow rule to `PROJECT_STATUS.md`. | `src/types/workout.ts`, `src/db/seed.ts`, `src/db/client.ts`, `src/app/(tabs)/activities.tsx`, `doc/PROJECT_STATUS.md` | `Step 1.3 push` |
+| 2026-12-16 | `1.3` + Review + Test | Created `src/db/seed.ts` (43 starter exercises + 18 guided programs across all 9 categories with count-check short-circuit), wired `seedStarterCatalog` into `src/db/client.ts`, added `CATEGORY_LABELS` / `DIFFICULTY_LABELS` in `src/types/workout.ts`, updated `src/app/(tabs)/activities.tsx` with clean labels, error/empty states, narrow-screen header flex, and live SQLite filters (`18 Routines`), passed `tsc`/`lint`/`expo-doctor`, and passed live manual testing on `emulator-5554`. Added 5-stage workflow rule to `PROJECT_STATUS.md`. | `src/types/workout.ts`, `src/db/seed.ts`, `src/db/client.ts`, `src/app/(tabs)/activities.tsx`, `doc/PROJECT_STATUS.md` | `00bbf64` |
+| 2026-12-16 | `1.4` + Review + Test | Added `SettingsContext` (with serialized write queue), live `useTheme` reading `settings.theme`, 3-step no-login `onboarding.tsx` (with `BackHandler`, `gestureEnabled: false`, responsive 3-col goal grid), full `settings.tsx`, shared `SegmentedControl` & `SettingSwitchRow` UI primitives (with Android Electric Lime switch thumb polish), Home gear button + live goal pill, and RootLayout first-launch onboarding gate; verified `tsc`, `lint`, `expo-doctor` (20/20), and passed live manual testing on `emulator-5554` (onboarding flow, Light/Dark theme, unit & stepper updates, and restart persistence). | `src/context/settings-context.tsx`, `src/hooks/use-theme.ts`, `src/components/ui/segmented-control.tsx`, `src/components/ui/setting-switch-row.tsx`, `src/app/onboarding.tsx`, `src/app/settings.tsx`, `src/app/(tabs)/index.tsx`, `src/app/_layout.tsx`, `doc/PROJECT_STATUS.md` | `Step 1.4 push` |
 
 ---
 
@@ -133,3 +134,15 @@ Every step follows this exact loop in order:
 - **Live Activities Preview (`src/app/(tabs)/activities.tsx`, `src/types/workout.ts`):**
   - Added `CATEGORY_LABELS` and `DIFFICULTY_LABELS` maps for consistent UI labels (`Home Workout`, `All Levels`, etc.).
   - Replaced the static placeholder with live `listPrograms()` SQLite queries, horizontal category filter chips (`All` + all 9 categories), a live `18 Routines` counter pill, narrow-screen header flex, inline error/empty state cards, and OLED cards showing pillar badges, duration, description, category, difficulty, and equipment.
+
+### Step `1.4` — 3-Step Onboarding & Settings Screen
+- **Live Settings State & Theme (`src/context/settings-context.tsx`, `src/hooks/use-theme.ts`):**
+  - Created `SettingsProvider`, `useSettings()`, and `useOptionalSettings()` backed by SQLite `user_settings`, with a serialized write queue preventing rapid-toggle race conditions.
+  - Updated `useTheme()` to reactively read `settings.theme` (`'dark'` OLED default or `'light'`).
+- **3-Step No-Login Onboarding (`src/app/onboarding.tsx`, `src/app/_layout.tsx`):**
+  - Preloads `initDatabase()` + `getSettings()` before hiding the splash screen so first-launch users route cleanly to `/onboarding` without flashing the Home tab, with Android `BackHandler` step navigation and `gestureEnabled: false`.
+  - Step 1: Responsive 3-column weekly goal (`2–7`, default `4`); Step 2: Multi-select favorite categories across all 9 activities; Step 3: Weight (`kg`/`lbs`), Distance (`km`/`miles`), and Audio/Haptic switches, plus `Skip Setup` and `Start Moving`.
+- **Settings Screen, Shared Controls & Home Link (`src/app/settings.tsx`, `src/components/ui/`, `src/app/(tabs)/index.tsx`):**
+  - Extracted shared `SegmentedControl` and `SettingSwitchRow` UI components reused across Onboarding and Settings.
+  - Added Settings gear button and live `0/${settings.weeklyGoal} Days` pill on Home.
+  - Built `/settings` with Weekly Goal stepper (`2–7`), Weight/Distance toggles, Default Rest Timer (`30s`–`180s`), Keep Screen Awake / Audio / Haptics switches, live `OLED Dark` / `Light` toggle, `JSON Backup & Restore (Soon)` preview, and `Re-run Onboarding Setup`.
