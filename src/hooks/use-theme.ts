@@ -1,14 +1,9 @@
+import { Colors, type AppTheme } from '@/constants/theme';
+
 /**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
+ * Returns the active PulseBalance color palette.
+ * Defaults to OLED Dark mode in v1.0; accepts an explicit mode for Settings later.
  */
-
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export function useTheme() {
-  const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? 'dark' : 'light';
-
-  return Colors[theme];
+export function useTheme(mode: 'dark' | 'light' = 'dark'): AppTheme {
+  return Colors[mode];
 }

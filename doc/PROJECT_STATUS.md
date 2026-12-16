@@ -1,0 +1,98 @@
+# PulseBalance — Project Status & Master Step Checklist
+
+> **Living Status Document:** Updated automatically whenever files, features, or environment settings change in `pulsebalance`.  
+> **Planning Docs:** [PRD.md](./PRD.md) • [SCREEN_FLOW.md](./SCREEN_FLOW.md) • [SYSTEM_AND_DB_DESIGN.md](./SYSTEM_AND_DB_DESIGN.md) • [ROADMAP.md](./ROADMAP.md)
+
+---
+
+## 1. Live Project Snapshot
+
+| Field | Current Value |
+| :--- | :--- |
+| **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
+| **Current Phase** | Phase 1 — Foundation, Database & Core Navigation |
+| **Next Active Step** | `1.2` SQLite Client, Migrations & Repositories |
+| **Progress** | **6 / 26 steps complete** (Phase 1 in progress) |
+| **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
+| **Last Committed Hash** | `Step 1.1 pushed` |
+| **Environment Health** | Expo SDK `~58.1.3` • `expo-doctor` `20/20` • Emulator `Medium_Phone_API_37.0` verified |
+
+---
+
+## 2. Master Step-by-Step Checklist
+
+### Phase 0: Planning, Environment & Repo Setup
+- [x] **`0.1` Planning & Design Documents** — Created & approved `PRD.md`, `SCREEN_FLOW.md`, `SYSTEM_AND_DB_DESIGN.md`, and `ROADMAP.md` inside `doc/`.
+- [x] **`0.2` Laptop Tools & Extensions** — Installed Android Studio (`2026.2.3.6`), Microsoft OpenJDK 17 (`17.0.21.103`), EAS CLI (`28.4.1`), VS Code extensions (`expo.vscode-expo-tools`, `dbaeumer.vscode-eslint`, `bradlc.vscode-tailwindcss`), and configured `ANDROID_HOME` + `Path`.
+- [x] **`0.3` Expo SDK 58 Project & Feature Packages** — Scaffolded `pulsebalance` (`expo ~58.1.3`, `expo-router ~58.1.0`, `react 19.3.0`, `react-native 0.88.2`, `typescript ~6.0.3`), installed `expo-sqlite`, `zustand`, `expo-haptics`, `expo-audio`, `expo-asset`, `expo-keep-awake`, `expo-notifications`, `expo-file-system`, `expo-sharing`, `expo-document-picker`, `react-native-svg`, `lucide-react-native`, and verified `npx expo-doctor` (`20/20`).
+- [x] **`0.4` GitHub Repository Synced** — Initialized & pushed commits `7caa14d` and `8f39cb2` to `AjayveerSingh901/pulsebalance`.
+- [x] **`0.5` Android Emulator & Starter Boot** — Downloaded SDK components, booted `Medium_Phone_API_37.0`, installed Expo Go `58.0.7`, and verified live Metro bundle (`1803 modules`).
+
+### Phase 1: Foundation, Database & Core Navigation
+- [x] **`1.1` OLED Dark Theme & 4-Tab Skeleton** — Define PulseBalance OLED Charcoal (`#0F1115`), Card (`#1A1E26`), Electric Lime (`#C8F550`), and 4 Pillar colors (`Strength`, `Cardio`, `Mobility`, `Sports`) in `src/constants/theme.ts`, and replace default starter tabs with `Home`, `Activities`, `Log`, and `Progress`.
+- [ ] **`1.2` SQLite Client, Migrations & Repositories** — Implement `src/db/client.ts` (`WAL` mode, `foreign_keys = ON`, `PRAGMA user_version` migrations for all 7 tables) and typed repositories (`settingsRepo.ts`, `programRepo.ts`, `sessionRepo.ts`).
+- [ ] **`1.3` Starter Seed Content (`src/db/seed.ts`)** — Seed starter exercises and 1–2 guided programs per category across all 9 categories (`Gym`, `Strength`, `Bodyweight`, `Home`, `Cardio`, `Running`, `Yoga`, `Stretching`, `Sports`).
+- [ ] **`1.4` 3-Step Onboarding & Settings Screen** — Build no-login first-launch onboarding (`src/app/onboarding.tsx`) and Settings (`src/app/settings.tsx`) persisted in `user_settings`.
+
+### Phase 2: Home Dashboard, Activities & Smart Suggestions
+- [ ] **`2.1` Weekly 4-Pillar Balance & Zero-Guilt Streak Logic** — Implement `src/services/streakService.ts` and `src/services/unitConverter.ts`.
+- [ ] **`2.2` Offline Smart Suggestion Engine** — Implement `src/services/suggestionEngine.ts` (7-day pillar deficit + Time `10m`/`25m`/`45m` × Energy `High`/`Normal`/`Tired` ranking).
+- [ ] **`2.3` Home Tab Dashboard** — Build `src/app/(tabs)/index.tsx` (Weekly Goal pill, 4-Pillar Balance card, Mood/Time pills, Suggested for Today card, Quick Actions, and Resume banner).
+- [ ] **`2.4` Activities Library & Program Preview** — Build `src/app/(tabs)/activities.tsx` (search, 9 category chips, quick-start grid, guided programs, saved templates) and `src/app/program/[id].tsx`.
+
+### Phase 3: Engine A (Set & Rep Tracker) + Crash Recovery
+- [ ] **`3.1` Active Workout Store & Crash Recovery** — Build `src/store/workoutStore.ts` with `active_draft` SQLite snapshot persistence and Home's `"Resume Unfinished Workout"` banner.
+- [ ] **`3.2` Engine A Player (`src/app/workout/strength.tsx`)** — Exercise card + form tip, editable Set/Weight/Reps table, previous-session hints, `+ Add Set`/`+ Add Exercise`, and sticky bottom-40% Rest Timer (`-15s`/`+15s`/`Skip`) + `Complete Set` CTA.
+- [ ] **`3.3` Transactional Save & PR Detection** — Save completed sessions + sets atomically in `sessionRepo.ts` and flag new personal records (`is_pr`).
+
+### Phase 4: Engine B (Guided Timer), Engine C (Session Logger) & Background Polish
+- [ ] **`4.1` Background-Safe Timer & Hardware Service** — Implement `src/services/timerService.ts` using epoch timestamp math, `AppState` foreground reconciliation, `expo-notifications`, `expo-haptics`, `expo-audio`, and `expo-keep-awake`.
+- [ ] **`4.2` Engine B Player (`src/app/workout/timer.tsx`)** — Large circular countdown ring, movement title + breathing/form cue, `Up Next` card, and bottom-40% `Previous / Pause / Skip` controls.
+- [ ] **`4.3` Engine C Player (`src/app/workout/session.tsx`)** — Live Stopwatch + Laps mode, Manual Past-Session toggle, Distance input, Perceived Effort pills (`Easy`/`Moderate`/`Hard`), and notes.
+- [ ] **`4.4` Quick Log Hub, Custom Template Builder & Summary** — Build `src/app/(tabs)/log.tsx`, `src/app/builder.tsx`, and `src/app/workout/summary.tsx`.
+
+### Phase 5: Progress, Calendar, History & Backup
+- [ ] **`5.1` Progress Tab (`src/app/(tabs)/progress.tsx`)** — Weekly Streak card, Mon–Sun bar, pillar-dot Monthly Calendar, 2×2 Stats grid, PR strip, and Recent Sessions list.
+- [ ] **`5.2` Past Session Detail / Edit / Delete (`src/app/session/[id].tsx`)** — Inspect completed workouts, edit notes/reps, or delete entries safely.
+- [ ] **`5.3` Local JSON Export & Import Backup** — Add full JSON backup export (`expo-file-system` + `expo-sharing`) and restore (`expo-document-picker`) in Settings.
+
+### Phase 6: Testing & Mobile Polish
+- [ ] **`6.1` Unit Tests for Domain Logic** — Add Jest tests for `suggestionEngine`, `streakService`, and `unitConverter`.
+- [ ] **`6.2` Real-Device / Emulator Field & Edge-Case Audit** — Test real workouts, screen lock during timers, `KeyboardAvoidingView` on set inputs, small-screen (`360dp`) layouts, and empty states.
+
+### Phase 7: Play Store Build & Launch
+- [ ] **`7.1` Brand Assets & Store Graphics** — Finalize app icon, adaptive Android icon, splash screen, and Google Play screenshots.
+- [ ] **`7.2` Privacy Policy & Play Data Safety** — Publish Privacy Policy page and complete Google Play Data Safety declarations (confirming zero ads, local-only data).
+- [ ] **`7.3` EAS Production `.aab` Build & Play Store Release** — Configure `eas.json`, build signed `.aab`, run Google Play Internal & Closed Testing, and submit to Production.
+
+---
+
+## 3. Running Change Log
+
+| Date | Step | Change Summary | Files Touched | Commit |
+| :--- | :--- | :--- | :--- | :--- |
+| 2026-12-16 | `0.1`–`0.4` | Scaffolded Expo SDK 58 app, installed latest feature packages (`expo-doctor` 20/20), added 4 planning docs in `doc/`, and pushed to GitHub. | `app.json`, `package.json`, `package-lock.json`, `doc/PRD.md`, `doc/SCREEN_FLOW.md`, `doc/SYSTEM_AND_DB_DESIGN.md`, `doc/ROADMAP.md` | `7caa14d`, `8f39cb2` |
+| 2026-12-16 | `0.2`, `0.5` | Configured Windows `ANDROID_HOME` & `Path`, verified Android SDK & `Medium_Phone_API_37.0` emulator, installed Expo Go `58.0.7`, and verified live Metro starter boot. | *(System & Emulator setup; no repo file changes)* | `—` |
+| 2026-12-16 | `—` | Created living `PROJECT_STATUS.md` tracking all 26 steps and future project changes. | `doc/PROJECT_STATUS.md` | `Step 1.1 push` |
+| 2026-12-16 | `1.1` + Review | Installed 3 Stitch Google Fonts (`Lexend`, `Sofia Sans Semi Condensed`, `Source Code Pro`), configured ESLint, updated `app.json` + `.gitignore` + strict `AppTheme` OLED tokens, extracted `ScreenContainer` & `SurfaceCard`, added `SafeAreaProvider` + splash/tab polish, removed 12 unused starter files, built 4-tab OLED skeleton, and verified `tsc`, `lint`, `expo-doctor` (20/20), and all 4 tabs live on `emulator-5554`. | `.gitignore`, `app.json`, `package.json`, `package-lock.json`, `eslint.config.js`, `src/constants/theme.ts`, `src/hooks/use-theme.ts`, `src/components/ui/screen-container.tsx`, `src/components/ui/surface-card.tsx`, `src/app/_layout.tsx`, `src/app/(tabs)/_layout.tsx`, `src/app/(tabs)/*.tsx`, `doc/PROJECT_STATUS.md` | `Step 1.1 push` |
+
+---
+
+## 4. Implemented Feature Details
+
+### Step `1.1` — OLED Dark Theme, Stitch Typography & 4-Tab Skeleton
+- **Design System Tokens (`src/constants/theme.ts`, `src/hooks/use-theme.ts`):**
+  - Defaulted app theme to OLED Charcoal (`#0F1115`), Card Surface (`#1A1E26`), Elevated Container (`#232833`), Borders (`#2F3035` / `#5F6064`), Primary Electric Lime (`#C8F550` / `#151F00`), and Light Mode fallback tokens for Settings.
+  - Defined 4 Pillar theme pairs (`Strength` `#FF6B6B`, `Cardio` `#38BDF8`, `Mobility` `#A78BFA`, `Sports` `#FBBF24`) with matching pill container & text tokens.
+  - Added mobile ergonomics constants (`Radii.lg = 20`, `TouchTargets.minTap = 48`, `TouchTargets.primaryCtaHeight = 56`).
+- **Google Fonts & Splash Setup (`src/app/_layout.tsx`, `app.json`):**
+  - Installed and preloaded `SofiaSansSemiCondensed` (`600`, `700`), `Lexend` (`400`, `500`, `600`), and `SourceCodePro` (`600`, `700`) via `useFonts`, keeping the `#0F1115` splash screen visible until fonts finish loading.
+  - Replaced starter overlay with a root `<Stack>` (`headerShown: false`) so future full-screen workout players slide cleanly above the bottom tabs.
+- **4-Tab Navigation & Skeleton Screens (`src/app/(tabs)/`):**
+  - `_layout.tsx`: Styled bottom bar (`#1A1E26` background, `#2F3035` top border, `#C8F550` active tint, `lucide-react-native` icons, safe-area inset handling).
+  - `index.tsx` (**Home**): Greeting header, `0/4 Days` pill, 4-Pillar Weekly Balance preview bars, Mobility suggestion preview card, and quick navigation buttons.
+  - `activities.tsx` (**Activities**): Color-coded category chips for all 9 activities + Guided Programs placeholder card.
+  - `log.tsx` (**Log**): Launcher preview cards for all 3 workout engines (Set & Rep, Guided Timer, Session Logger).
+  - `progress.tsx` (**Progress**): Zero-Guilt Weekly Streak preview card (`0 Weeks` + M–S day boxes).
+  - Added shared UI primitives (`src/components/ui/screen-container.tsx`, `src/components/ui/surface-card.tsx`) and strict `AppTheme` typing (`satisfies Record<'dark' | 'light', AppTheme>` with zero type casts).
+  - Removed all unused Expo starter template files (`src/app/index.tsx`, `src/app/explore.tsx`, `src/components/app-tabs*`, `animated-icon*`, `external-link.tsx`, `hint-row.tsx`, `themed-text.tsx`, `themed-view.tsx`, `web-badge.tsx`, `ui/collapsible.tsx`, `global.css`, `hooks/use-color-scheme*`).
