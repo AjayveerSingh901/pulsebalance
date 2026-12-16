@@ -1,0 +1,175 @@
+import * as SQLite from 'expo-sqlite';
+
+const DB_NAME = 'pulsebalance.db';
+const CURRENT_SCHEMA_VERSION = 1;
+
+let dbInstance: SQLite.SQLiteDatabase | null = null;
+let initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+
+export async function ensureDefaultSettings(
+  db: Pick<SQLite.SQLiteDatabase, 'runAsync'>
+): Promise<void> {
+  const now = Date.now();
+  await db.runAsync(
+    `INSERT OR IGNORE INTO user_settings (
+      id, weekly_goal, weight_unit, distance_unit, default_rest_sec,
+      sound_enabled, haptics_enabled, keep_awake_enabled, theme,
+      onboarding_done, favorite_categories_json, updated_at
+    ) VALUES (1, 4, 'kg', 'km', 90, 1, 1, 1, 'dark', 0, '[]', ?)`,
+    [now]
+  );
+}
+
+async function migrateToV1(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.execAsync(`
+      CREATE TABLE IF NOT EXISTS user_settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        weekly_goal INTEGER NOT NULL DEFAULT 4,
+        weight_unit TEXT NOT NULL DEFAULT 'kg',
+        distance_unit TEXT NOT NULL DEFAULT 'km',
+        default_rest_sec INTEGER NOT NULL DEFAULT 90,
+        sound_enabled INTEGER NOT NULL DEFAULT 1,
+        haptics_enabled INTEGER NOT NULL DEFAULT 1,
+        keep_awake_enabled INTEGER NOT NULL DEFAULT 1,
+        theme TEXT NOT NULL DEFAULT 'dark',
+        onboarding_done INTEGER NOT NULL DEFAULT 0,
+        favorite_categories_json TEXT NOT NULL DEFAULT '[]',
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS exercises (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        category_9 TEXT NOT NULL,
+        pillar_4 TEXT NOT NULL,
+        engine_type TEXT NOT NULL,
+        equipment TEXT NOT NULL DEFAULT 'None',
+        form_cue TEXT NOT NULL DEFAULT '',
+        is_custom INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS programs (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        category_9 TEXT NOT NULL,
+        pillar_4 TEXT NOT NULL,
+        engine_type TEXT NOT NULL,
+        duration_min INTEGER NOT NULL DEFAULT 20,
+        difficulty TEXT NOT NULL DEFAULT 'beginner',
+        equipment TEXT NOT NULL DEFAULT 'None',
+        is_custom INTEGER NOT NULL DEFAULT 0,
+        is_seed INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS program_items (
+        id TEXT PRIMARY KEY NOT NULL,
+        program_id TEXT NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
+        exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE RESTRICT,
+        order_index INTEGER NOT NULL,
+        target_sets INTEGER NOT NULL DEFAULT 3,
+        target_reps INTEGER NOT NULL DEFAULT 10,
+        work_sec INTEGER NOT NULL DEFAULT 45,
+        rest_sec INTEGER NOT NULL DEFAULT 60,
+        notes TEXT NOT NULL DEFAULT ''
+      );
+
+      CREATE TABLE IF NOT EXISTS workout_sessions (
+        id TEXT PRIMARY KEY NOT NULL,
+        program_id TEXT REFERENCES programs(id) ON DELETE SET NULL,
+        title TEXT NOT NULL,
+        category_9 TEXT NOT NULL,
+        pillar_4 TEXT NOT NULL,
+        engine_type TEXT NOT NULL,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER NOT NULL,
+        duration_sec INTEGER NOT NULL DEFAULT 0,
+        distance_meters REAL,
+        effort TEXT,
+        notes TEXT NOT NULL DEFAULT '',
+        is_completed INTEGER NOT NULL DEFAULT 1,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS set_logs (
+        id TEXT PRIMARY KEY NOT NULL,
+        session_id TEXT NOT NULL REFERENCES workout_sessions(id) ON DELETE CASCADE,
+        exercise_id TEXT REFERENCES exercises(id) ON DELETE SET NULL,
+        exercise_name_snap TEXT NOT NULL,
+        set_number INTEGER NOT NULL,
+        weight_kg REAL,
+        reps INTEGER,
+        duration_sec INTEGER,
+        is_completed INTEGER NOT NULL DEFAULT 1,
+        is_pr INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS active_draft (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        engine_type TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_program_items_program
+        ON program_items (program_id, order_index);
+
+      CREATE INDEX IF NOT EXISTS idx_sessions_started
+        ON workout_sessions (started_at DESC);
+
+      CREATE INDEX IF NOT EXISTS idx_sessions_pillar
+        ON workout_sessions (pillar_4, started_at DESC);
+
+      CREATE INDEX IF NOT EXISTS idx_set_logs_session
+        ON set_logs (session_id, set_number);
+
+      CREATE INDEX IF NOT EXISTS idx_set_logs_exercise
+        ON set_logs (exercise_id);
+    `);
+
+    await ensureDefaultSettings(txn);
+    await txn.execAsync(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION};`);
+  });
+}
+
+async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
+  const db = await SQLite.openDatabaseAsync(DB_NAME);
+  await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;');
+  const currentVersion = row?.user_version ?? 0;
+
+  if (currentVersion < 1) {
+    await migrateToV1(db);
+  }
+
+  dbInstance = db;
+  return db;
+}
+
+/**
+ * Initializes the local SQLite database once and runs any pending schema migrations.
+ */
+export async function initDatabase(): Promise<SQLite.SQLiteDatabase> {
+  if (dbInstance) {
+    return dbInstance;
+  }
+  if (!initPromise) {
+    initPromise = openAndMigrate().catch((err) => {
+      initPromise = null;
+      throw err;
+    });
+  }
+  return initPromise;
+}
+
+/**
+ * Returns the initialized SQLite database handle for repository queries.
+ */
+export async function getDb(): Promise<SQLite.SQLiteDatabase> {
+  return initDatabase();
+}

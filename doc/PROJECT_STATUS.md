@@ -11,10 +11,10 @@
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
 | **Current Phase** | Phase 1 — Foundation, Database & Core Navigation |
-| **Next Active Step** | `1.2` SQLite Client, Migrations & Repositories |
-| **Progress** | **6 / 26 steps complete** (Phase 1 in progress) |
+| **Next Active Step** | `1.3` Starter Seed Content (`src/db/seed.ts`) |
+| **Progress** | **7 / 26 steps complete** (Phase 1 in progress) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
-| **Last Committed Hash** | `Step 1.1 pushed` |
+| **Last Committed Hash** | `Step 1.2 pushed` |
 | **Environment Health** | Expo SDK `~58.1.3` • `expo-doctor` `20/20` • Emulator `Medium_Phone_API_37.0` verified |
 
 ---
@@ -30,7 +30,7 @@
 
 ### Phase 1: Foundation, Database & Core Navigation
 - [x] **`1.1` OLED Dark Theme & 4-Tab Skeleton** — Define PulseBalance OLED Charcoal (`#0F1115`), Card (`#1A1E26`), Electric Lime (`#C8F550`), and 4 Pillar colors (`Strength`, `Cardio`, `Mobility`, `Sports`) in `src/constants/theme.ts`, and replace default starter tabs with `Home`, `Activities`, `Log`, and `Progress`.
-- [ ] **`1.2` SQLite Client, Migrations & Repositories** — Implement `src/db/client.ts` (`WAL` mode, `foreign_keys = ON`, `PRAGMA user_version` migrations for all 7 tables) and typed repositories (`settingsRepo.ts`, `programRepo.ts`, `sessionRepo.ts`).
+- [x] **`1.2` SQLite Client, Migrations & Repositories** — Implement `src/db/client.ts` (`WAL` mode, `foreign_keys = ON`, `PRAGMA user_version` migrations for all 7 tables) and typed repositories (`settingsRepo.ts`, `programRepo.ts`, `sessionRepo.ts`).
 - [ ] **`1.3` Starter Seed Content (`src/db/seed.ts`)** — Seed starter exercises and 1–2 guided programs per category across all 9 categories (`Gym`, `Strength`, `Bodyweight`, `Home`, `Cardio`, `Running`, `Yoga`, `Stretching`, `Sports`).
 - [ ] **`1.4` 3-Step Onboarding & Settings Screen** — Build no-login first-launch onboarding (`src/app/onboarding.tsx`) and Settings (`src/app/settings.tsx`) persisted in `user_settings`.
 
@@ -74,7 +74,8 @@
 | 2026-12-16 | `0.1`–`0.4` | Scaffolded Expo SDK 58 app, installed latest feature packages (`expo-doctor` 20/20), added 4 planning docs in `doc/`, and pushed to GitHub. | `app.json`, `package.json`, `package-lock.json`, `doc/PRD.md`, `doc/SCREEN_FLOW.md`, `doc/SYSTEM_AND_DB_DESIGN.md`, `doc/ROADMAP.md` | `7caa14d`, `8f39cb2` |
 | 2026-12-16 | `0.2`, `0.5` | Configured Windows `ANDROID_HOME` & `Path`, verified Android SDK & `Medium_Phone_API_37.0` emulator, installed Expo Go `58.0.7`, and verified live Metro starter boot. | *(System & Emulator setup; no repo file changes)* | `—` |
 | 2026-12-16 | `—` | Created living `PROJECT_STATUS.md` tracking all 26 steps and future project changes. | `doc/PROJECT_STATUS.md` | `Step 1.1 push` |
-| 2026-12-16 | `1.1` + Review | Installed 3 Stitch Google Fonts (`Lexend`, `Sofia Sans Semi Condensed`, `Source Code Pro`), configured ESLint, updated `app.json` + `.gitignore` + strict `AppTheme` OLED tokens, extracted `ScreenContainer` & `SurfaceCard`, added `SafeAreaProvider` + splash/tab polish, removed 12 unused starter files, built 4-tab OLED skeleton, and verified `tsc`, `lint`, `expo-doctor` (20/20), and all 4 tabs live on `emulator-5554`. | `.gitignore`, `app.json`, `package.json`, `package-lock.json`, `eslint.config.js`, `src/constants/theme.ts`, `src/hooks/use-theme.ts`, `src/components/ui/screen-container.tsx`, `src/components/ui/surface-card.tsx`, `src/app/_layout.tsx`, `src/app/(tabs)/_layout.tsx`, `src/app/(tabs)/*.tsx`, `doc/PROJECT_STATUS.md` | `Step 1.1 push` |
+| 2026-12-16 | `1.1` + Review | Installed 3 Stitch Google Fonts (`Lexend`, `Sofia Sans Semi Condensed`, `Source Code Pro`), configured ESLint, updated `app.json` + `.gitignore` + strict `AppTheme` OLED tokens, extracted `ScreenContainer` & `SurfaceCard`, added `SafeAreaProvider` + splash/tab polish, removed 12 unused starter files, built 4-tab OLED skeleton, and verified `tsc`, `lint`, `expo-doctor` (20/20), and all 4 tabs live on `emulator-5554`. | `.gitignore`, `app.json`, `package.json`, `package-lock.json`, `eslint.config.js`, `src/constants/theme.ts`, `src/hooks/use-theme.ts`, `src/components/ui/screen-container.tsx`, `src/components/ui/surface-card.tsx`, `src/app/_layout.tsx`, `src/app/(tabs)/_layout.tsx`, `src/app/(tabs)/*.tsx`, `doc/PROJECT_STATUS.md` | `4fbce0d` |
+| 2026-12-16 | `1.2` + Review | Added domain types (`src/types/workout.ts`), offline UUID helper (`src/utils/id.ts`), SQLite client with 7-table schema migration (`src/db/client.ts`), typed repositories (`settingsRepo.ts`, `programRepo.ts`, `sessionRepo.ts`), applied 4 code-review fixes (workout-order `rowid` sorting, single-PR-per-exercise detection, shared `ensureDefaultSettings`, input clamping/validation), wired DB startup into `_layout.tsx`, and verified `tsc`, `lint`, and `expo-doctor` (20/20). | `src/types/workout.ts`, `src/utils/id.ts`, `src/db/client.ts`, `src/db/settingsRepo.ts`, `src/db/programRepo.ts`, `src/db/sessionRepo.ts`, `src/app/_layout.tsx`, `doc/PROJECT_STATUS.md` | `Step 1.2 push` |
 
 ---
 
@@ -96,3 +97,17 @@
   - `progress.tsx` (**Progress**): Zero-Guilt Weekly Streak preview card (`0 Weeks` + M–S day boxes).
   - Added shared UI primitives (`src/components/ui/screen-container.tsx`, `src/components/ui/surface-card.tsx`) and strict `AppTheme` typing (`satisfies Record<'dark' | 'light', AppTheme>` with zero type casts).
   - Removed all unused Expo starter template files (`src/app/index.tsx`, `src/app/explore.tsx`, `src/components/app-tabs*`, `animated-icon*`, `external-link.tsx`, `hint-row.tsx`, `themed-text.tsx`, `themed-view.tsx`, `web-badge.tsx`, `ui/collapsible.tsx`, `global.css`, `hooks/use-color-scheme*`).
+
+### Step `1.2` — SQLite Client, Migrations & Repositories
+- **Domain Types & Offline IDs (`src/types/workout.ts`, `src/utils/id.ts`):**
+  - Defined strict TypeScript models for all 9 categories, 4 pillars (`CATEGORY_TO_PILLAR` map), 3 engines (`set_rep`, `guided_timer`, `session_log`), `UserSettings`, `Exercise`, `Program`, `ProgramItem`, `WorkoutSession`, `SetLog`, and `ActiveDraft`.
+  - Added zero-dependency UUID v4 `createId()` helper using `crypto.randomUUID` / `crypto.getRandomValues` with fallback.
+- **SQLite Client & Versioned Migration (`src/db/client.ts`):**
+  - Opens `pulsebalance.db` via `expo-sqlite`, enables `PRAGMA journal_mode = WAL` and `PRAGMA foreign_keys = ON`, and runs an exclusive transactional v1 migration (`PRAGMA user_version = 1`) creating all 7 tables (`user_settings`, `exercises`, `programs`, `program_items`, `workout_sessions`, `set_logs`, `active_draft`) and 5 query indexes.
+  - Seeds default `user_settings (id = 1)` row (`4 days/week`, `kg`, `km`, `90s` rest, `sound/haptics/keep_awake = on`, `theme = 'dark'`, `onboarding_done = 0`).
+- **Typed Repositories (`src/db/settingsRepo.ts`, `src/db/programRepo.ts`, `src/db/sessionRepo.ts`):**
+  - `settingsRepo.ts`: Reads/updates singleton `user_settings`, reuses shared `ensureDefaultSettings(db)`, and clamps `weeklyGoal` (`1–7`) and `defaultRestSec` (`0–600`).
+  - `programRepo.ts`: Queries exercises & programs by category, pillar, duration, or search text; loads ordered `program_items`; supports custom exercise and custom program template creation/deletion with non-empty title/item validation.
+  - `sessionRepo.ts`: Atomically saves completed `workout_sessions` + `set_logs` inside `withExclusiveTransactionAsync`, flags only the single heaviest PR set per exercise when beating a prior session best (`priorBest > 0`), preserves workout set order via `ORDER BY rowid ASC`, clears `active_draft`, fetches previous exercise set hints, supports session edits/deletes, and persists `active_draft` for crash recovery.
+- **App Startup Integration (`src/app/_layout.tsx`):**
+  - Initializes `initDatabase()` alongside Google Font preloading before hiding the splash screen, with an OLED-styled retry screen if database startup fails.
