@@ -11,11 +11,21 @@
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
 | **Current Phase** | Phase 1 — Foundation, Database & Core Navigation |
-| **Next Active Step** | `1.3` Starter Seed Content (`src/db/seed.ts`) |
-| **Progress** | **7 / 26 steps complete** (Phase 1 in progress) |
+| **Next Active Step** | `1.4` 3-Step Onboarding & Settings Screen |
+| **Progress** | **8 / 26 steps complete** (Phase 1 in progress) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
-| **Last Committed Hash** | `Step 1.2 pushed` |
+| **Last Committed Hash** | `Step 1.3 pushed` |
 | **Environment Health** | Expo SDK `~58.1.3` • `expo-doctor` `20/20` • Emulator `Medium_Phone_API_37.0` verified |
+
+---
+
+## Standing 5-Stage Feature Workflow
+Every step follows this exact loop in order:
+1. **Discuss** — Align on requirements, UI/data details, and edge cases before coding.
+2. **Code** — Implement the feature and verify `tsc`, `lint`, and `expo-doctor`.
+3. **Code Review** — Inspect all modified files for bugs, types, and cleanup; fix findings.
+4. **Manual Test** — Test interactions, filters, scrolling, tabs, and logs live on `Medium_Phone_API_37.0` (or physical phone) before committing.
+5. **Commit & Push** — Update `PROJECT_STATUS.md`, commit cleanly, and push to GitHub.
 
 ---
 
@@ -31,7 +41,7 @@
 ### Phase 1: Foundation, Database & Core Navigation
 - [x] **`1.1` OLED Dark Theme & 4-Tab Skeleton** — Define PulseBalance OLED Charcoal (`#0F1115`), Card (`#1A1E26`), Electric Lime (`#C8F550`), and 4 Pillar colors (`Strength`, `Cardio`, `Mobility`, `Sports`) in `src/constants/theme.ts`, and replace default starter tabs with `Home`, `Activities`, `Log`, and `Progress`.
 - [x] **`1.2` SQLite Client, Migrations & Repositories** — Implement `src/db/client.ts` (`WAL` mode, `foreign_keys = ON`, `PRAGMA user_version` migrations for all 7 tables) and typed repositories (`settingsRepo.ts`, `programRepo.ts`, `sessionRepo.ts`).
-- [ ] **`1.3` Starter Seed Content (`src/db/seed.ts`)** — Seed starter exercises and 1–2 guided programs per category across all 9 categories (`Gym`, `Strength`, `Bodyweight`, `Home`, `Cardio`, `Running`, `Yoga`, `Stretching`, `Sports`).
+- [x] **`1.3` Starter Seed Content (`src/db/seed.ts`)** — Seed starter exercises and 1–2 guided programs per category across all 9 categories (`Gym`, `Strength`, `Bodyweight`, `Home`, `Cardio`, `Running`, `Yoga`, `Stretching`, `Sports`).
 - [ ] **`1.4` 3-Step Onboarding & Settings Screen** — Build no-login first-launch onboarding (`src/app/onboarding.tsx`) and Settings (`src/app/settings.tsx`) persisted in `user_settings`.
 
 ### Phase 2: Home Dashboard, Activities & Smart Suggestions
@@ -75,7 +85,8 @@
 | 2026-12-16 | `0.2`, `0.5` | Configured Windows `ANDROID_HOME` & `Path`, verified Android SDK & `Medium_Phone_API_37.0` emulator, installed Expo Go `58.0.7`, and verified live Metro starter boot. | *(System & Emulator setup; no repo file changes)* | `—` |
 | 2026-12-16 | `—` | Created living `PROJECT_STATUS.md` tracking all 26 steps and future project changes. | `doc/PROJECT_STATUS.md` | `Step 1.1 push` |
 | 2026-12-16 | `1.1` + Review | Installed 3 Stitch Google Fonts (`Lexend`, `Sofia Sans Semi Condensed`, `Source Code Pro`), configured ESLint, updated `app.json` + `.gitignore` + strict `AppTheme` OLED tokens, extracted `ScreenContainer` & `SurfaceCard`, added `SafeAreaProvider` + splash/tab polish, removed 12 unused starter files, built 4-tab OLED skeleton, and verified `tsc`, `lint`, `expo-doctor` (20/20), and all 4 tabs live on `emulator-5554`. | `.gitignore`, `app.json`, `package.json`, `package-lock.json`, `eslint.config.js`, `src/constants/theme.ts`, `src/hooks/use-theme.ts`, `src/components/ui/screen-container.tsx`, `src/components/ui/surface-card.tsx`, `src/app/_layout.tsx`, `src/app/(tabs)/_layout.tsx`, `src/app/(tabs)/*.tsx`, `doc/PROJECT_STATUS.md` | `4fbce0d` |
-| 2026-12-16 | `1.2` + Review | Added domain types (`src/types/workout.ts`), offline UUID helper (`src/utils/id.ts`), SQLite client with 7-table schema migration (`src/db/client.ts`), typed repositories (`settingsRepo.ts`, `programRepo.ts`, `sessionRepo.ts`), applied 4 code-review fixes (workout-order `rowid` sorting, single-PR-per-exercise detection, shared `ensureDefaultSettings`, input clamping/validation), wired DB startup into `_layout.tsx`, and verified `tsc`, `lint`, and `expo-doctor` (20/20). | `src/types/workout.ts`, `src/utils/id.ts`, `src/db/client.ts`, `src/db/settingsRepo.ts`, `src/db/programRepo.ts`, `src/db/sessionRepo.ts`, `src/app/_layout.tsx`, `doc/PROJECT_STATUS.md` | `Step 1.2 push` |
+| 2026-12-16 | `1.2` + Review | Added domain types (`src/types/workout.ts`), offline UUID helper (`src/utils/id.ts`), SQLite client with 7-table schema migration (`src/db/client.ts`), typed repositories (`settingsRepo.ts`, `programRepo.ts`, `sessionRepo.ts`), applied 4 code-review fixes (workout-order `rowid` sorting, single-PR-per-exercise detection, shared `ensureDefaultSettings`, input clamping/validation), wired DB startup into `_layout.tsx`, and verified `tsc`, `lint`, and `expo-doctor` (20/20). | `src/types/workout.ts`, `src/utils/id.ts`, `src/db/client.ts`, `src/db/settingsRepo.ts`, `src/db/programRepo.ts`, `src/db/sessionRepo.ts`, `src/app/_layout.tsx`, `doc/PROJECT_STATUS.md` | `b2d7cf2` |
+| 2026-12-16 | `1.3` + Review + Test | Created `src/db/seed.ts` (43 starter exercises + 18 guided programs across all 9 categories with count-check short-circuit), wired `seedStarterCatalog` into `src/db/client.ts`, added `CATEGORY_LABELS` / `DIFFICULTY_LABELS` in `src/types/workout.ts`, updated `src/app/(tabs)/activities.tsx` with clean labels, error/empty states, narrow-screen header flex, and live SQLite filters (`18 Routines`), passed `tsc`/`lint`/`expo-doctor`, and passed live manual testing on `emulator-5554`. Added 5-stage workflow rule to `PROJECT_STATUS.md`. | `src/types/workout.ts`, `src/db/seed.ts`, `src/db/client.ts`, `src/app/(tabs)/activities.tsx`, `doc/PROJECT_STATUS.md` | `Step 1.3 push` |
 
 ---
 
@@ -111,3 +122,14 @@
   - `sessionRepo.ts`: Atomically saves completed `workout_sessions` + `set_logs` inside `withExclusiveTransactionAsync`, flags only the single heaviest PR set per exercise when beating a prior session best (`priorBest > 0`), preserves workout set order via `ORDER BY rowid ASC`, clears `active_draft`, fetches previous exercise set hints, supports session edits/deletes, and persists `active_draft` for crash recovery.
 - **App Startup Integration (`src/app/_layout.tsx`):**
   - Initializes `initDatabase()` alongside Google Font preloading before hiding the splash screen, with an OLED-styled retry screen if database startup fails.
+
+### Step `1.3` — Starter Seed Content & Live Activities Preview
+- **Starter Catalog (`src/db/seed.ts`):**
+  - Seeded **43 starter exercises** with equipment tags and concise 1-line `formCue` tips across all 9 categories and 3 workout engines.
+  - Seeded **18 guided programs** (2 per category across `Gym`, `Strength`, `Bodyweight`, `Home`, `Cardio`, `Running`, `Yoga`, `Stretching`, `Sports`) covering `10m`–`45m` durations, including `15-Min Hip & Back Recovery Flow`.
+  - Uses deterministic `seed-*` IDs, count-check short-circuiting on repeat boots, and `INSERT OR IGNORE` inside `withExclusiveTransactionAsync` so seeding is fast, idempotent, and never overwrites user-created routines.
+- **Database Boot Seeding (`src/db/client.ts`):**
+  - Runs `seedStarterCatalog(db)` inside `openAndMigrate()` on app startup.
+- **Live Activities Preview (`src/app/(tabs)/activities.tsx`, `src/types/workout.ts`):**
+  - Added `CATEGORY_LABELS` and `DIFFICULTY_LABELS` maps for consistent UI labels (`Home Workout`, `All Levels`, etc.).
+  - Replaced the static placeholder with live `listPrograms()` SQLite queries, horizontal category filter chips (`All` + all 9 categories), a live `18 Routines` counter pill, narrow-screen header flex, inline error/empty state cards, and OLED cards showing pillar badges, duration, description, category, difficulty, and equipment.

@@ -31,6 +31,24 @@ export const CATEGORY_TO_PILLAR: Record<Category9, Pillar4> = {
   sports: 'sports',
 };
 
+export const CATEGORY_LABELS: Record<Category9, string> = {
+  gym: 'Gym',
+  strength: 'Strength',
+  bodyweight: 'Bodyweight',
+  home: 'Home Workout',
+  cardio: 'Cardio',
+  running: 'Running',
+  yoga: 'Yoga',
+  stretching: 'Stretching',
+  sports: 'Sports',
+};
+
+export const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
+  beginner: 'Beginner',
+  intermediate: 'Intermediate',
+  all: 'All Levels',
+};
+
 export interface UserSettings {
   id: 1;
   weeklyGoal: number;

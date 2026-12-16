@@ -1,5 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 
+import { seedStarterCatalog } from '@/db/seed';
+
 const DB_NAME = 'pulsebalance.db';
 const CURRENT_SCHEMA_VERSION = 1;
 
@@ -146,6 +148,8 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
   if (currentVersion < 1) {
     await migrateToV1(db);
   }
+
+  await seedStarterCatalog(db);
 
   dbInstance = db;
   return db;
