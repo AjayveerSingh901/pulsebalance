@@ -11,8 +11,8 @@
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
 | **Current Phase** | Phase 2 — Home Dashboard, Activities & Smart Suggestions |
-| **Next Active Step** | `2.3` Home Tab Dashboard |
-| **Progress** | **11 / 26 steps complete** (Step `2.2` reviewed, tested & pushed) |
+| **Next Active Step** | `2.4` Activities Library & Program Preview |
+| **Progress** | **12 / 26 steps complete** (Step `2.3` reviewed, tested & pushed) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
 | **Last Committed Hash** | `01c1f84` (`feat(step-2.2): add offline smart suggestion engine with review guards`) |
 | **Environment Health** | Expo SDK `~58.1.4` • `expo-doctor` `20/20` • Emulator `Medium_Phone_API_37.0` verified |
@@ -47,7 +47,7 @@ Every step follows this exact loop in order:
 ### Phase 2: Home Dashboard, Activities & Smart Suggestions
 - [x] **`2.1` Weekly 4-Pillar Balance & Zero-Guilt Streak Logic** — Implement `src/services/streakService.ts` and `src/services/unitConverter.ts`.
 - [x] **`2.2` Offline Smart Suggestion Engine** — Implement `src/services/suggestionEngine.ts` (7-day pillar deficit + Time `10m`/`25m`/`45m` × Energy `High`/`Normal`/`Tired` ranking).
-- [ ] **`2.3` Home Tab Dashboard** — Build `src/app/(tabs)/index.tsx` (Weekly Goal pill, 4-Pillar Balance card, Mood/Time pills, Suggested for Today card, Quick Actions, and Resume banner).
+- [x] **`2.3` Home Tab Dashboard** — Build `src/app/(tabs)/index.tsx` (Weekly Goal pill, 4-Pillar Balance card, Mood/Time pills, Suggested for Today card, Quick Actions, and Resume banner).
 - [ ] **`2.4` Activities Library & Program Preview** — Build `src/app/(tabs)/activities.tsx` (search, 9 category chips, quick-start grid, guided programs, saved templates) and `src/app/program/[id].tsx`.
 
 ### Phase 3: Engine A (Set & Rep Tracker) + Crash Recovery
@@ -90,6 +90,7 @@ Every step follows this exact loop in order:
 | 2026-12-16 | `1.4` + Review + Test | Added `SettingsContext` (with serialized write queue), live `useTheme` reading `settings.theme`, 3-step no-login `onboarding.tsx` (with `BackHandler`, `gestureEnabled: false`, responsive 3-col goal grid), full `settings.tsx`, shared `SegmentedControl` & `SettingSwitchRow` UI primitives (with Android Electric Lime switch thumb polish), Home gear button + live goal pill, and RootLayout first-launch onboarding gate; verified `tsc`, `lint`, `expo-doctor` (20/20), and passed live manual testing on `emulator-5554` (onboarding flow, Light/Dark theme, unit & stepper updates, and restart persistence). | `src/context/settings-context.tsx`, `src/hooks/use-theme.ts`, `src/components/ui/segmented-control.tsx`, `src/components/ui/setting-switch-row.tsx`, `src/app/onboarding.tsx`, `src/app/settings.tsx`, `src/app/(tabs)/index.tsx`, `src/app/_layout.tsx`, `doc/PROJECT_STATUS.md` | `6239ab2` |
 | 2026-12-17 | `2.1` + Review + Test | Implemented pure unit/time conversion helpers (`src/services/unitConverter.ts`), DST-safe Monday–Sunday Zero-Guilt Weekly Streak + 4-Pillar Balance engine (`src/services/streakService.ts`), added 3 Stage 3 defensive guards (`resolveNowMs`, finite timestamp/duration & runtime `pillar4` checks, `getWeekStartKey` cleanup), updated 5 SDK 58 packages (`npx expo install --fix`), passed `tsc`/`lint`/`expo-doctor` (20/20), and passed 8/8 manual behavioral test groups. | `src/services/unitConverter.ts`, `src/services/streakService.ts`, `package.json`, `package-lock.json`, `doc/PROJECT_STATUS.md` | `a000d9e` |
 | 2026-12-17 | `2.2` + Review + Test | Implemented offline rule-based smart workout recommendation engine (`src/services/suggestionEngine.ts`) combining 7-day 4-pillar deficit, Time (`10m`/`25m`/`45m`) and Energy (`High`/`Normal`/`Tired`) scoring, onboarding favorite boosts, anti-repeat guard, and 1-line explanations; applied Stage 3 runtime `pillar4` guard + single `focusPillar` cleanup, passed `tsc`/`lint`/`expo-doctor` (20/20), and passed 7/7 manual test scenarios. | `src/services/suggestionEngine.ts`, `doc/PROJECT_STATUS.md` | `01c1f84` |
+| 2026-12-17 | `2.3` + Review + Test | Built live Home Dashboard (`src/app/(tabs)/index.tsx`) and Routine Preview Modal (`src/components/home/routine-preview-modal.tsx`) wired to SQLite sessions/programs/active draft, weekly streak pill, 4-pillar balance bars with inline session counts, Time (`10m`/`25m`/`45m`) & Energy (`High`/`Normal`/`Tired`) instant filters, and Resume/Discard draft recovery banner; applied 4 Stage 3 fixes (Android bottom safe-area inset + stacked card rx row, `formatWorkDuration` precision, `Discard` confirmation dialog, backdrop tap-to-dismiss) plus focus-synced `nowMs` purity fix, passed `tsc`/`lint`/`expo-doctor` (20/20), and passed live emulator testing on `emulator-5554`. | `src/app/(tabs)/index.tsx`, `src/components/home/routine-preview-modal.tsx`, `doc/PROJECT_STATUS.md` | `Committed` |
 
 ---
 
@@ -163,3 +164,10 @@ Every step follows this exact loop in order:
 - **Smart Suggestion Scorer (`src/services/suggestionEngine.ts`):**
   - Pure offline `suggestWorkout(programs, recentSessions, options)` ranking catalog programs using rolling 7-day completed session counts per `Pillar4`, soft duration fit (`10m` / `25m` / `45m`), Energy alignment (`high` / `normal` / `tired`), onboarding `favoriteCategories` tie-breakers, and an anti-repeat penalty against the most recently logged `programId`.
   - Returns `{ primary, alternatives, windowCounts, focusPillar }` along with dynamic 1-line explanations tailored to recent pillars, energy state, and chosen time slot (plus runtime `pillar4` lookup fallbacks verified across 7/7 test scenarios).
+
+### Step `2.3` — Home Tab Dashboard
+- **Live Home Dashboard (`src/app/(tabs)/index.tsx`):**
+  - Reloads `listSessions({ limit: 200 })`, `listPrograms()`, and `getActiveDraft()` on screen focus (`useFocusEffect`) with inline retry recovery on failure.
+  - Displays live local date, tappable Weekly Streak/Goal pill (`{active}/{goal} Days • {streakWeeks}w` linking to Progress), Settings gear button, conditional unfinished-draft Recovery Banner (`Resume` / `Discard`), Weekly 4-Pillar Balance card with inline counts and minutes, reusable `SegmentedControl` Time (`10m`/`25m`/`45m`) and Energy (`High`/`Normal`/`Tired`) filters, and live Suggested for Today card powered by `suggestWorkout`.
+- **In-Screen Routine Preview Modal (`src/components/home/routine-preview-modal.tsx`):**
+  - Fetches ordered exercises and form cues via `getProgramWithItems(program.id)` cleanly with race-condition guards, applies `useSafeAreaInsets().bottom` padding, stacks exercise titles cleanly on narrow `360dp` widths, formats mixed-minute intervals (`formatWorkDuration`), supports backdrop dismissal, and navigates to `Activities` or closes back to Home (verified live on `emulator-5554`).
