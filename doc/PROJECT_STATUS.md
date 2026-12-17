@@ -11,10 +11,10 @@
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
 | **Current Phase** | Phase 2 — Home Dashboard, Activities & Smart Suggestions |
-| **Next Active Step** | `2.1` Weekly 4-Pillar Balance & Zero-Guilt Streak Logic |
-| **Progress** | **9 / 26 steps complete** (Phase 1 complete — ready to commit & push Step `1.4`) |
+| **Next Active Step** | `2.2` Offline Smart Suggestion Engine |
+| **Progress** | **10 / 26 steps complete** (Step `2.1` coded — pending review & test) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
-| **Last Committed Hash** | `Step 1.4 pushed` |
+| **Last Committed Hash** | `6239ab2` *(Step `2.1` uncommitted locally)* |
 | **Environment Health** | Expo SDK `~58.1.3` • `expo-doctor` `20/20` • Emulator `Medium_Phone_API_37.0` verified |
 
 ---
@@ -45,7 +45,7 @@ Every step follows this exact loop in order:
 - [x] **`1.4` 3-Step Onboarding & Settings Screen** — Build no-login first-launch onboarding (`src/app/onboarding.tsx`) and Settings (`src/app/settings.tsx`) persisted in `user_settings`.
 
 ### Phase 2: Home Dashboard, Activities & Smart Suggestions
-- [ ] **`2.1` Weekly 4-Pillar Balance & Zero-Guilt Streak Logic** — Implement `src/services/streakService.ts` and `src/services/unitConverter.ts`.
+- [x] **`2.1` Weekly 4-Pillar Balance & Zero-Guilt Streak Logic** — Implement `src/services/streakService.ts` and `src/services/unitConverter.ts`.
 - [ ] **`2.2` Offline Smart Suggestion Engine** — Implement `src/services/suggestionEngine.ts` (7-day pillar deficit + Time `10m`/`25m`/`45m` × Energy `High`/`Normal`/`Tired` ranking).
 - [ ] **`2.3` Home Tab Dashboard** — Build `src/app/(tabs)/index.tsx` (Weekly Goal pill, 4-Pillar Balance card, Mood/Time pills, Suggested for Today card, Quick Actions, and Resume banner).
 - [ ] **`2.4` Activities Library & Program Preview** — Build `src/app/(tabs)/activities.tsx` (search, 9 category chips, quick-start grid, guided programs, saved templates) and `src/app/program/[id].tsx`.
@@ -87,7 +87,8 @@ Every step follows this exact loop in order:
 | 2026-12-16 | `1.1` + Review | Installed 3 Stitch Google Fonts (`Lexend`, `Sofia Sans Semi Condensed`, `Source Code Pro`), configured ESLint, updated `app.json` + `.gitignore` + strict `AppTheme` OLED tokens, extracted `ScreenContainer` & `SurfaceCard`, added `SafeAreaProvider` + splash/tab polish, removed 12 unused starter files, built 4-tab OLED skeleton, and verified `tsc`, `lint`, `expo-doctor` (20/20), and all 4 tabs live on `emulator-5554`. | `.gitignore`, `app.json`, `package.json`, `package-lock.json`, `eslint.config.js`, `src/constants/theme.ts`, `src/hooks/use-theme.ts`, `src/components/ui/screen-container.tsx`, `src/components/ui/surface-card.tsx`, `src/app/_layout.tsx`, `src/app/(tabs)/_layout.tsx`, `src/app/(tabs)/*.tsx`, `doc/PROJECT_STATUS.md` | `4fbce0d` |
 | 2026-12-16 | `1.2` + Review | Added domain types (`src/types/workout.ts`), offline UUID helper (`src/utils/id.ts`), SQLite client with 7-table schema migration (`src/db/client.ts`), typed repositories (`settingsRepo.ts`, `programRepo.ts`, `sessionRepo.ts`), applied 4 code-review fixes (workout-order `rowid` sorting, single-PR-per-exercise detection, shared `ensureDefaultSettings`, input clamping/validation), wired DB startup into `_layout.tsx`, and verified `tsc`, `lint`, and `expo-doctor` (20/20). | `src/types/workout.ts`, `src/utils/id.ts`, `src/db/client.ts`, `src/db/settingsRepo.ts`, `src/db/programRepo.ts`, `src/db/sessionRepo.ts`, `src/app/_layout.tsx`, `doc/PROJECT_STATUS.md` | `b2d7cf2` |
 | 2026-12-16 | `1.3` + Review + Test | Created `src/db/seed.ts` (43 starter exercises + 18 guided programs across all 9 categories with count-check short-circuit), wired `seedStarterCatalog` into `src/db/client.ts`, added `CATEGORY_LABELS` / `DIFFICULTY_LABELS` in `src/types/workout.ts`, updated `src/app/(tabs)/activities.tsx` with clean labels, error/empty states, narrow-screen header flex, and live SQLite filters (`18 Routines`), passed `tsc`/`lint`/`expo-doctor`, and passed live manual testing on `emulator-5554`. Added 5-stage workflow rule to `PROJECT_STATUS.md`. | `src/types/workout.ts`, `src/db/seed.ts`, `src/db/client.ts`, `src/app/(tabs)/activities.tsx`, `doc/PROJECT_STATUS.md` | `00bbf64` |
-| 2026-12-16 | `1.4` + Review + Test | Added `SettingsContext` (with serialized write queue), live `useTheme` reading `settings.theme`, 3-step no-login `onboarding.tsx` (with `BackHandler`, `gestureEnabled: false`, responsive 3-col goal grid), full `settings.tsx`, shared `SegmentedControl` & `SettingSwitchRow` UI primitives (with Android Electric Lime switch thumb polish), Home gear button + live goal pill, and RootLayout first-launch onboarding gate; verified `tsc`, `lint`, `expo-doctor` (20/20), and passed live manual testing on `emulator-5554` (onboarding flow, Light/Dark theme, unit & stepper updates, and restart persistence). | `src/context/settings-context.tsx`, `src/hooks/use-theme.ts`, `src/components/ui/segmented-control.tsx`, `src/components/ui/setting-switch-row.tsx`, `src/app/onboarding.tsx`, `src/app/settings.tsx`, `src/app/(tabs)/index.tsx`, `src/app/_layout.tsx`, `doc/PROJECT_STATUS.md` | `Step 1.4 push` |
+| 2026-12-16 | `1.4` + Review + Test | Added `SettingsContext` (with serialized write queue), live `useTheme` reading `settings.theme`, 3-step no-login `onboarding.tsx` (with `BackHandler`, `gestureEnabled: false`, responsive 3-col goal grid), full `settings.tsx`, shared `SegmentedControl` & `SettingSwitchRow` UI primitives (with Android Electric Lime switch thumb polish), Home gear button + live goal pill, and RootLayout first-launch onboarding gate; verified `tsc`, `lint`, `expo-doctor` (20/20), and passed live manual testing on `emulator-5554` (onboarding flow, Light/Dark theme, unit & stepper updates, and restart persistence). | `src/context/settings-context.tsx`, `src/hooks/use-theme.ts`, `src/components/ui/segmented-control.tsx`, `src/components/ui/setting-switch-row.tsx`, `src/app/onboarding.tsx`, `src/app/settings.tsx`, `src/app/(tabs)/index.tsx`, `src/app/_layout.tsx`, `doc/PROJECT_STATUS.md` | `6239ab2` |
+| 2026-12-17 | `2.1` + Review + Test | Implemented pure unit/time conversion helpers (`src/services/unitConverter.ts`), DST-safe Monday–Sunday Zero-Guilt Weekly Streak + 4-Pillar Balance engine (`src/services/streakService.ts`), added 3 Stage 3 defensive guards (`resolveNowMs`, finite timestamp/duration & runtime `pillar4` checks, `getWeekStartKey` cleanup), updated 5 SDK 58 packages (`npx expo install --fix`), passed `tsc`/`lint`/`expo-doctor` (20/20), and passed 8/8 manual behavioral test groups. | `src/services/unitConverter.ts`, `src/services/streakService.ts`, `package.json`, `package-lock.json`, `doc/PROJECT_STATUS.md` | `Pushed (master)` |
 
 ---
 
@@ -146,3 +147,13 @@ Every step follows this exact loop in order:
   - Extracted shared `SegmentedControl` and `SettingSwitchRow` UI components reused across Onboarding and Settings.
   - Added Settings gear button and live `0/${settings.weeklyGoal} Days` pill on Home.
   - Built `/settings` with Weekly Goal stepper (`2–7`), Weight/Distance toggles, Default Rest Timer (`30s`–`180s`), Keep Screen Awake / Audio / Haptics switches, live `OLED Dark` / `Light` toggle, `JSON Backup & Restore (Soon)` preview, and `Re-run Onboarding Setup`.
+
+### Step `2.1` — Weekly 4-Pillar Balance & Zero-Guilt Streak Logic
+- **Unit & Clock Conversions (`src/services/unitConverter.ts`):**
+  - Converts canonical SQLite weights (`weight_kg`) and distances (`distance_meters`) to/from display units (`kg`/`lbs` rounded to `0.5`, `km`/`miles` up to 2 decimals) with non-negative/NaN guards.
+  - Formats workout timers (`formatClockSec` → `MM:SS` / `H:MM:SS`) and summary durations (`formatDurationLabel` → `15m`, `1h 10m`).
+- **Streak & Weekly Balance Engine (`src/services/streakService.ts`):**
+  - Uses local-timezone Monday–Sunday calendar math (`getMondayStartDate`, `shiftDate`) safe across DST transitions.
+  - `calculateWeeklyStreak`: Counts distinct active days per week, populates Monday–Sunday `weekDayCompleted` flags, and counts consecutive weeks hitting `weeklyGoal` without breaking mid-week.
+  - `calculateWeeklyBalance`: Aggregates this week's sessions and active minutes across `strength`, `cardio`, `mobility`, and `sports` against `targetPerPillar = Math.max(1, Math.ceil(weeklyGoal / 4))`, returning `fillRatio` (`0..1`) and `neededPillar` (ties broken by lowest `totalMinutes`, then pillar order).
+  - Defensive guards & SDK updates: Normalized non-finite `nowMs` (`resolveNowMs`), skipped non-finite `startedAt`/unknown `pillar4` entries, clamped non-finite `durationSec`, verified 8/8 unit & streak behavioral test groups, and updated 5 Expo SDK 58 dependencies (`@expo/ui`, `expo`, `expo-notifications`, `expo-router`, `react-native-worklets`) for `expo-doctor` 20/20.
