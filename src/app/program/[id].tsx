@@ -1,0 +1,642 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ArrowLeft, Copy, Play, Trash2 } from 'lucide-react-native';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { SurfaceCard } from '@/components/ui/surface-card';
+import {
+  Fonts,
+  FontSizes,
+  Pillars,
+  Radii,
+  Spacing,
+  TouchTargets,
+} from '@/constants/theme';
+import {
+  createCustomProgram,
+  deleteCustomProgram,
+  getProgramWithItems,
+} from '@/db/programRepo';
+import { useTheme } from '@/hooks/use-theme';
+import { formatWorkDuration } from '@/services/unitConverter';
+import {
+  CATEGORY_LABELS,
+  DIFFICULTY_LABELS,
+  type EngineType,
+  type ProgramWithItems,
+} from '@/types/workout';
+
+const ENGINE_LABELS: Record<EngineType, string> = {
+  set_rep: 'Engine A • Set & Rep Tracker',
+  guided_timer: 'Engine B • Guided Timer',
+  session_log: 'Engine C • Session Logger',
+};
+
+export default function ProgramPreviewScreen() {
+  const theme = useTheme();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const programId = Array.isArray(params.id) ? params.id[0] : params.id;
+
+  const [program, setProgram] = useState<ProgramWithItems | null>(null);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [mutating, setMutating] = useState(false);
+
+  const loading = Boolean(programId) && loadedId !== programId;
+
+  useEffect(() => {
+    let active = true;
+    void reloadTick;
+
+    if (!programId) {
+      return () => {
+        active = false;
+      };
+    }
+
+    getProgramWithItems(programId)
+      .then((loaded) => {
+        if (!active) {
+          return;
+        }
+        setLoadedId(programId);
+        if (!loaded) {
+          setProgram(null);
+          setLoadError('This routine could not be found.');
+        } else {
+          setProgram(loaded);
+          setLoadError(null);
+        }
+      })
+      .catch((err) => {
+        if (!active) {
+          return;
+        }
+        setLoadedId(programId);
+        setProgram(null);
+        setLoadError(err instanceof Error ? err.message : 'Unable to load routine.');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [programId, reloadTick]);
+
+  const effectiveError = !programId ? 'Missing routine ID.' : loadError;
+
+  const handleSaveCopy = useCallback(async () => {
+    if (!program || mutating) {
+      return;
+    }
+    if (program.items.length === 0) {
+      Alert.alert(
+        'Cannot Copy Empty Routine',
+        'Custom templates require at least one exercise or movement.'
+      );
+      return;
+    }
+
+    setMutating(true);
+    try {
+      const baseTitle = program.title.replace(/ \(Custom\)$/i, '');
+      const created = await createCustomProgram({
+        title: `${baseTitle} (Custom)`,
+        description: program.description,
+        category9: program.category9,
+        pillar4: program.pillar4,
+        engineType: program.engineType,
+        durationMin: program.durationMin,
+        difficulty: program.difficulty,
+        equipment: program.equipment,
+        items: program.items.map((item) => ({
+          exerciseId: item.exerciseId,
+          targetSets: item.targetSets,
+          targetReps: item.targetReps,
+          workSec: item.workSec,
+          restSec: item.restSec,
+          notes: item.notes,
+        })),
+      });
+
+      Alert.alert(
+        'Saved to My Templates',
+        `"${created.title}" is now saved under My Templates in Activities.`,
+        [
+          {
+            text: 'View Copy',
+            onPress: () =>
+              router.replace({ pathname: '/program/[id]', params: { id: created.id } }),
+          },
+          { text: 'OK', style: 'cancel' },
+        ]
+      );
+    } catch (err) {
+      Alert.alert(
+        'Could Not Save Copy',
+        err instanceof Error ? err.message : 'Failed to create custom template.'
+      );
+    } finally {
+      setMutating(false);
+    }
+  }, [program, mutating, router]);
+
+  const handleDeleteCustom = useCallback(() => {
+    if (!program || !program.isCustom || mutating) {
+      return;
+    }
+    Alert.alert(
+      'Delete Template?',
+      `Delete "${program.title}" from My Templates? Existing workout history stays intact.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            setMutating(true);
+            void deleteCustomProgram(program.id)
+              .then(() => {
+                router.back();
+              })
+              .catch((err) => {
+                Alert.alert(
+                  'Could Not Delete',
+                  err instanceof Error ? err.message : 'Failed to delete template.'
+                );
+                setMutating(false);
+              });
+          },
+        },
+      ]
+    );
+  }, [program, mutating, router]);
+
+  const handleStartWorkout = useCallback(() => {
+    if (!program) {
+      return;
+    }
+    Alert.alert(
+      'Workout Player Next in Phase 3',
+      `"${program.title}" runs on ${ENGINE_LABELS[program.engineType]}. Live interactive workout players launch in Phases 3–4.`
+    );
+  }, [program]);
+
+  const pillar = program ? Pillars[program.pillar4] : Pillars.mobility;
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.surface }]} edges={['top']}>
+      {/* Top Bar */}
+      <View style={styles.topBar}>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityLabel="Go Back"
+          style={({ pressed }) => [
+            styles.backBtn,
+            {
+              backgroundColor: theme.surfaceContainer,
+              borderColor: theme.outlineVariant,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}>
+          <ArrowLeft color={theme.onSurface} size={20} />
+        </Pressable>
+
+        <Text style={[styles.topBarLabel, { color: theme.onSurfaceVariant }]}>
+          Program Preview
+        </Text>
+
+        <View style={styles.topBarRight}>
+          {program?.isCustom ? (
+            <View style={[styles.customPill, { backgroundColor: theme.primaryContainer }]}>
+              <Text style={[styles.customPillText, { color: theme.onPrimaryContainer }]}>
+                Custom
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      {loading ? (
+        <View style={styles.centerState}>
+          <ActivityIndicator color={theme.primary} size="large" />
+          <Text style={[styles.stateText, { color: theme.onSurfaceVariant }]}>
+            Loading routine...
+          </Text>
+        </View>
+      ) : effectiveError || !program ? (
+        <View style={styles.errorWrap}>
+          <SurfaceCard>
+            <Text style={[styles.errorTitle, { color: Pillars.strength.color }]}>
+              Unable to Open Routine
+            </Text>
+            <Text style={[styles.description, { color: theme.onSurfaceVariant }]}>
+              {effectiveError ?? 'Routine details unavailable.'}
+            </Text>
+            <View style={styles.errorBtnRow}>
+              <Pressable
+                onPress={() => {
+                  setLoadedId(null);
+                  setLoadError(null);
+                  setReloadTick((t) => t + 1);
+                }}
+                style={({ pressed }) => [
+                  styles.secondaryBtn,
+                  {
+                    borderColor: theme.outline,
+                    backgroundColor: theme.surfaceContainerHigh,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}>
+                <Text style={[styles.secondaryBtnText, { color: theme.onSurface }]}>Retry</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.back()}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  { backgroundColor: theme.primary, opacity: pressed ? 0.88 : 1 },
+                ]}>
+                <Text style={[styles.primaryBtnText, { color: theme.onPrimary }]}>Go Back</Text>
+              </Pressable>
+            </View>
+          </SurfaceCard>
+        </View>
+      ) : (
+        <>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}>
+            {/* Hero Overview */}
+            <SurfaceCard>
+              <View style={styles.badgeRow}>
+                <View style={[styles.badge, { backgroundColor: pillar.container }]}>
+                  <View style={[styles.dot, { backgroundColor: pillar.color }]} />
+                  <Text style={[styles.badgeText, { color: pillar.onContainer }]}>
+                    {CATEGORY_LABELS[program.category9]}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.metaChip,
+                    { backgroundColor: theme.surfaceContainerHigh },
+                  ]}>
+                  <Text style={[styles.metaChipText, { color: theme.onSurface }]}>
+                    {program.durationMin}m
+                  </Text>
+                </View>
+              </View>
+
+              <Text style={[styles.title, { color: theme.onSurface }]}>{program.title}</Text>
+              <Text style={[styles.description, { color: theme.onSurfaceVariant }]}>
+                {program.description}
+              </Text>
+
+              <View
+                style={[styles.divider, { backgroundColor: theme.outlineVariant }]}
+              />
+
+              <Text style={[styles.metaLine, { color: theme.onSurfaceVariant }]}>
+                {DIFFICULTY_LABELS[program.difficulty]} • {program.equipment}
+              </Text>
+              <Text style={[styles.engineLine, { color: theme.primary }]}>
+                {ENGINE_LABELS[program.engineType]}
+              </Text>
+            </SurfaceCard>
+
+            {/* Exercise / Step Breakdown */}
+            <View style={styles.listHeader}>
+              <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
+                Exercise Breakdown
+              </Text>
+              <Text style={[styles.sectionCount, { color: theme.onSurfaceVariant }]}>
+                {program.items.length} {program.items.length === 1 ? 'step' : 'steps'}
+              </Text>
+            </View>
+
+            {program.items.length > 0 ? (
+              <View style={styles.itemList}>
+                {program.items.map((item, idx) => {
+                  const isSetRep = program.engineType === 'set_rep';
+                  const rx = isSetRep
+                    ? `${item.targetSets} × ${item.targetReps} reps`
+                    : item.workSec > 0
+                      ? formatWorkDuration(item.workSec)
+                      : `${item.targetSets} round`;
+                  const restSuffix = item.restSec > 0 ? ` • ${item.restSec}s rest` : '';
+
+                  return (
+                    <SurfaceCard key={item.id} style={styles.itemCard}>
+                      <View style={styles.itemTitleRow}>
+                        <Text style={[styles.itemIndex, { color: theme.primary }]}>
+                          {String(idx + 1).padStart(2, '0')}
+                        </Text>
+                        <Text style={[styles.itemTitle, { color: theme.onSurface }]}>
+                          {item.exerciseName}
+                        </Text>
+                      </View>
+                      <Text style={[styles.itemRx, { color: theme.onSurface }]}>
+                        {rx}
+                        {restSuffix}
+                      </Text>
+                      {item.notes ? (
+                        <Text style={[styles.itemNotes, { color: theme.primary }]}>
+                          Note: {item.notes}
+                        </Text>
+                      ) : null}
+                      {item.formCue ? (
+                        <Text style={[styles.itemCue, { color: theme.onSurfaceVariant }]}>
+                          {item.formCue}
+                        </Text>
+                      ) : null}
+                    </SurfaceCard>
+                  );
+                })}
+              </View>
+            ) : (
+              <SurfaceCard>
+                <Text style={[styles.description, { color: theme.onSurfaceVariant }]}>
+                  Open-ended workout — track time, distance, and perceived effort directly.
+                </Text>
+              </SurfaceCard>
+            )}
+          </ScrollView>
+
+          {/* Sticky Bottom Action Bar */}
+          <View
+            style={[
+              styles.bottomBar,
+              {
+                backgroundColor: theme.surfaceContainer,
+                borderTopColor: theme.outlineVariant,
+                paddingBottom: Math.max(Spacing.three, insets.bottom + 8),
+              },
+            ]}>
+            {program.isCustom ? (
+              <Pressable
+                disabled={mutating}
+                onPress={handleDeleteCustom}
+                style={({ pressed }) => [
+                  styles.secondaryBtn,
+                  {
+                    borderColor: Pillars.strength.color,
+                    backgroundColor: theme.surface,
+                    opacity: pressed || mutating ? 0.7 : 1,
+                  },
+                ]}>
+                <Trash2 color={Pillars.strength.color} size={16} />
+                <Text style={[styles.secondaryBtnText, { color: Pillars.strength.color }]}>
+                  Delete
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                disabled={mutating}
+                onPress={() => void handleSaveCopy()}
+                style={({ pressed }) => [
+                  styles.secondaryBtn,
+                  {
+                    borderColor: theme.outlineVariant,
+                    backgroundColor: theme.surfaceContainerHigh,
+                    opacity: pressed || mutating ? 0.7 : 1,
+                  },
+                ]}>
+                <Copy color={theme.onSurface} size={16} />
+                <Text style={[styles.secondaryBtnText, { color: theme.onSurface }]}>
+                  Save Copy
+                </Text>
+              </Pressable>
+            )}
+
+            <Pressable
+              onPress={handleStartWorkout}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { backgroundColor: theme.primary, opacity: pressed ? 0.88 : 1 },
+              ]}>
+              <Play color={theme.onPrimary} size={18} fill={theme.onPrimary} />
+              <Text style={[styles.primaryBtnText, { color: theme.onPrimary }]}>
+                Start Workout
+              </Text>
+            </Pressable>
+          </View>
+        </>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.pageMargin,
+    paddingVertical: Spacing.two,
+    gap: 10,
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topBarLabel: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.titleSm,
+  },
+  topBarRight: {
+    minWidth: 44,
+    alignItems: 'flex-end',
+  },
+  customPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radii.full,
+  },
+  customPillText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelSm,
+  },
+  centerState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  stateText: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodyMd,
+  },
+  errorWrap: {
+    paddingHorizontal: Spacing.pageMargin,
+    paddingTop: Spacing.four,
+  },
+  errorTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleMd,
+  },
+  errorBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 6,
+  },
+  scrollContent: {
+    paddingHorizontal: Spacing.pageMargin,
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.five,
+    gap: Spacing.three,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radii.full,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: Radii.full,
+  },
+  badgeText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelSm,
+  },
+  metaChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radii.full,
+  },
+  metaChipText: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.labelSm,
+  },
+  title: {
+    fontFamily: Fonts.display,
+    fontSize: FontSizes.displayLg,
+    lineHeight: 34,
+  },
+  description: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodyMd,
+    lineHeight: 20,
+  },
+  divider: {
+    height: 1,
+    marginVertical: 2,
+  },
+  metaLine: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.bodySm,
+  },
+  engineLine: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.labelSm,
+  },
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  sectionTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleMd,
+  },
+  sectionCount: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.labelMd,
+  },
+  itemList: {
+    gap: 10,
+  },
+  itemCard: {
+    gap: 5,
+  },
+  itemTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  itemIndex: {
+    fontFamily: Fonts.monoBold,
+    fontSize: FontSizes.labelMd,
+  },
+  itemTitle: {
+    flex: 1,
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleSm,
+  },
+  itemRx: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.labelMd,
+  },
+  itemNotes: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.bodySm,
+  },
+  itemCue: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
+    lineHeight: 18,
+  },
+  bottomBar: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: Spacing.pageMargin,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+  secondaryBtn: {
+    flex: 1,
+    minHeight: TouchTargets.primaryCtaHeight,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  secondaryBtnText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelLg,
+  },
+  primaryBtn: {
+    flex: 1.3,
+    minHeight: TouchTargets.primaryCtaHeight,
+    borderRadius: Radii.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+  },
+  primaryBtnText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelLg,
+  },
+});

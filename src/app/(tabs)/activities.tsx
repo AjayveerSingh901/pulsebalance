@@ -1,15 +1,25 @@
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { ChevronRight, Dumbbell, Flame, Footprints, Search, Trophy, X } from 'lucide-react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ui/screen-container';
 import { SurfaceCard } from '@/components/ui/surface-card';
-import { Fonts, FontSizes, Pillars, Radii, type PillarKey } from '@/constants/theme';
+import {
+  Fonts,
+  FontSizes,
+  Pillars,
+  Radii,
+  TouchTargets,
+  type PillarKey,
+} from '@/constants/theme';
 import { listPrograms } from '@/db/programRepo';
 import { useTheme } from '@/hooks/use-theme';
 import {
   CATEGORY_LABELS,
   DIFFICULTY_LABELS,
   type Category9,
+  type Pillar4,
   type Program,
 } from '@/types/workout';
 
@@ -26,33 +36,164 @@ const CATEGORY_CHIPS: { key: 'all' | Category9; label: string; pillar?: PillarKe
   { key: 'sports', label: CATEGORY_LABELS.sports, pillar: 'sports' },
 ];
 
+interface QuickStartTile {
+  key: Pillar4;
+  title: string;
+  subtitle: string;
+  pillar: PillarKey;
+}
+
+const QUICK_START_TILES: QuickStartTile[] = [
+  { key: 'strength', title: 'Gym & Strength', subtitle: 'Sets, reps & weights', pillar: 'strength' },
+  { key: 'cardio', title: 'Cardio & Run', subtitle: 'Timer & steady pace', pillar: 'cardio' },
+  { key: 'mobility', title: 'Yoga & Mobility', subtitle: 'Guided recovery flow', pillar: 'mobility' },
+  { key: 'sports', title: 'Sports & Agility', subtitle: 'Court, field & drills', pillar: 'sports' },
+];
+
+function QuickTileIcon({ pillar, color }: { pillar: PillarKey; color: string }) {
+  if (pillar === 'strength') {
+    return <Dumbbell color={color} size={18} />;
+  }
+  if (pillar === 'cardio') {
+    return <Footprints color={color} size={18} />;
+  }
+  if (pillar === 'mobility') {
+    return <Flame color={color} size={18} />;
+  }
+  return <Trophy color={color} size={18} />;
+}
+
+function ProgramListCard({
+  prog,
+  onPress,
+}: {
+  prog: Program;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  const pillar = Pillars[prog.pillar4];
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [{ opacity: pressed ? 0.84 : 1 }]}>
+      <SurfaceCard style={styles.programCard}>
+        <View style={styles.cardTopRow}>
+          <View style={styles.cardBadgeGroup}>
+            <View style={[styles.badge, { backgroundColor: pillar.container }]}>
+              <View style={[styles.dot, { backgroundColor: pillar.color }]} />
+              <Text style={[styles.badgeText, { color: pillar.onContainer }]}>
+                {pillar.label}
+              </Text>
+            </View>
+            {prog.isCustom ? (
+              <View
+                style={[
+                  styles.customTag,
+                  { backgroundColor: theme.primaryContainer },
+                ]}>
+                <Text style={[styles.customTagText, { color: theme.onPrimaryContainer }]}>
+                  Custom
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.cardRightMeta}>
+            <Text style={[styles.metaMono, { color: theme.onSurfaceVariant }]}>
+              {prog.durationMin} min
+            </Text>
+            <ChevronRight color={theme.onSurfaceVariant} size={16} />
+          </View>
+        </View>
+
+        <Text style={[styles.cardTitle, { color: theme.onSurface }]}>{prog.title}</Text>
+        <Text style={[styles.cardBody, { color: theme.onSurfaceVariant }]}>
+          {prog.description}
+        </Text>
+
+        <Text style={[styles.cardFooter, { color: theme.onSurfaceVariant }]}>
+          {CATEGORY_LABELS[prog.category9]} • {DIFFICULTY_LABELS[prog.difficulty]} •{' '}
+          {prog.equipment}
+        </Text>
+      </SurfaceCard>
+    </Pressable>
+  );
+}
+
 export default function ActivitiesScreen() {
   const theme = useTheme();
+  const router = useRouter();
+
   const [selectedCategory, setSelectedCategory] = useState<'all' | Category9>('all');
-  const [programs, setPrograms] = useState<Program[]>([]);
+  const [selectedPillar, setSelectedPillar] = useState<Pillar4 | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [allPrograms, setAllPrograms] = useState<Program[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
-  useEffect(() => {
-    let active = true;
-    listPrograms(selectedCategory === 'all' ? {} : { category9: selectedCategory })
-      .then((rows) => {
-        if (active) {
-          setPrograms(rows);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void reloadTick;
+
+      listPrograms()
+        .then((rows) => {
+          if (!active) {
+            return;
+          }
+          setAllPrograms(rows);
           setLoadError(null);
           setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (active) {
+        })
+        .catch((err) => {
+          if (!active) {
+            return;
+          }
           setLoadError(err instanceof Error ? err.message : 'Unable to load routines.');
           setLoading(false);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [selectedCategory]);
+        });
+
+      return () => {
+        active = false;
+      };
+    }, [reloadTick])
+  );
+
+  const filteredPrograms = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return allPrograms.filter((prog) => {
+      if (selectedPillar && prog.pillar4 !== selectedPillar) {
+        return false;
+      }
+      if (selectedCategory !== 'all' && prog.category9 !== selectedCategory) {
+        return false;
+      }
+      if (!query) {
+        return true;
+      }
+      const catLabel = CATEGORY_LABELS[prog.category9].toLowerCase();
+      return (
+        prog.title.toLowerCase().includes(query) ||
+        prog.description.toLowerCase().includes(query) ||
+        prog.equipment.toLowerCase().includes(query) ||
+        catLabel.includes(query)
+      );
+    });
+  }, [allPrograms, selectedCategory, selectedPillar, searchQuery]);
+
+  const customTemplates = useMemo(
+    () => filteredPrograms.filter((p) => p.isCustom),
+    [filteredPrograms]
+  );
+
+  const guidedPrograms = useMemo(
+    () => filteredPrograms.filter((p) => !p.isCustom),
+    [filteredPrograms]
+  );
+
+  const isDefaultBrowse =
+    selectedCategory === 'all' && selectedPillar === null && searchQuery.trim().length === 0;
 
   return (
     <ScreenContainer>
@@ -60,7 +201,7 @@ export default function ActivitiesScreen() {
         <View style={styles.headerText}>
           <Text style={[styles.title, { color: theme.onSurface }]}>Activities</Text>
           <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
-            9 workout categories • Offline starter library
+            9 workout categories • Offline library
           </Text>
         </View>
         <View
@@ -69,22 +210,57 @@ export default function ActivitiesScreen() {
             { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant },
           ]}>
           <Text style={[styles.countText, { color: theme.primary }]}>
-            {loading ? '...' : `${programs.length} Routines`}
+            {loading ? '...' : `${filteredPrograms.length} Routines`}
           </Text>
         </View>
       </View>
 
+      {/* Search Input */}
+      <View
+        style={[
+          styles.searchBox,
+          {
+            backgroundColor: theme.surfaceContainer,
+            borderColor: theme.outlineVariant,
+          },
+        ]}>
+        <Search color={theme.onSurfaceVariant} size={18} />
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search gym, yoga, running, sports..."
+          placeholderTextColor={theme.onSurfaceVariant}
+          returnKeyType="search"
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={[styles.searchInput, { color: theme.onSurface }]}
+        />
+        {searchQuery.length > 0 ? (
+          <Pressable
+            onPress={() => setSearchQuery('')}
+            accessibilityLabel="Clear Search"
+            hitSlop={8}
+            style={styles.clearBtn}>
+            <X color={theme.onSurfaceVariant} size={16} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {/* 9 Category Filter Chips */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chipRow}>
         {CATEGORY_CHIPS.map((chip) => {
-          const active = selectedCategory === chip.key;
+          const active = selectedPillar === null && selectedCategory === chip.key;
           const dotColor = chip.pillar ? Pillars[chip.pillar].color : theme.primary;
           return (
             <Pressable
               key={chip.key}
-              onPress={() => setSelectedCategory(chip.key)}
+              onPress={() => {
+                setSelectedPillar(null);
+                setSelectedCategory(chip.key);
+              }}
               style={[
                 styles.chip,
                 {
@@ -112,51 +288,175 @@ export default function ActivitiesScreen() {
         })}
       </ScrollView>
 
+      {/* Section A: Quick-Start 2x2 Grid */}
+      {isDefaultBrowse && !loadError ? (
+        <View style={styles.sectionBlock}>
+          <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>Quick Focus</Text>
+          <View style={styles.quickGrid}>
+            {QUICK_START_TILES.map((tile) => {
+              const p = Pillars[tile.pillar];
+              return (
+                <Pressable
+                  key={tile.key}
+                  onPress={() => {
+                    setSelectedCategory('all');
+                    setSelectedPillar(tile.key);
+                  }}
+                  style={({ pressed }) => [
+                    styles.quickTile,
+                    {
+                      backgroundColor: theme.surfaceContainer,
+                      borderColor: theme.outlineVariant,
+                      opacity: pressed ? 0.82 : 1,
+                    },
+                  ]}>
+                  <View style={[styles.quickIconCircle, { backgroundColor: p.container }]}>
+                    <QuickTileIcon pillar={tile.pillar} color={p.color} />
+                  </View>
+                  <Text style={[styles.quickTitle, { color: theme.onSurface }]}>
+                    {tile.title}
+                  </Text>
+                  <Text style={[styles.quickSubtitle, { color: theme.onSurfaceVariant }]}>
+                    {tile.subtitle}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : selectedPillar ? (
+        <View
+          style={[
+            styles.pillarBanner,
+            {
+              backgroundColor: Pillars[selectedPillar].container,
+              borderColor: Pillars[selectedPillar].color,
+            },
+          ]}>
+          <View style={styles.pillarBannerLeft}>
+            <View
+              style={[styles.dot, { backgroundColor: Pillars[selectedPillar].color }]}
+            />
+            <Text
+              style={[
+                styles.pillarBannerText,
+                { color: Pillars[selectedPillar].onContainer },
+              ]}>
+              {Pillars[selectedPillar].label} Pillar
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => setSelectedPillar(null)}
+            hitSlop={8}
+            style={styles.pillarClearBtn}>
+            <X color={Pillars[selectedPillar].onContainer} size={14} />
+            <Text
+              style={[
+                styles.pillarBannerText,
+                { color: Pillars[selectedPillar].onContainer },
+              ]}>
+              Clear
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       {loadError ? (
         <SurfaceCard style={styles.programCard}>
           <Text style={[styles.cardTitle, { color: Pillars.strength.color }]}>
             Could not load routines
           </Text>
           <Text style={[styles.cardBody, { color: theme.onSurfaceVariant }]}>{loadError}</Text>
+          <Pressable
+            onPress={() => setReloadTick((t) => t + 1)}
+            style={({ pressed }) => [
+              styles.resetBtn,
+              {
+                borderColor: theme.outline,
+                backgroundColor: theme.surfaceContainerHigh,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}>
+            <Text style={[styles.resetBtnText, { color: theme.onSurface }]}>Retry</Text>
+          </Pressable>
         </SurfaceCard>
-      ) : !loading && programs.length === 0 ? (
+      ) : !loading && filteredPrograms.length === 0 ? (
         <SurfaceCard style={styles.programCard}>
           <Text style={[styles.cardTitle, { color: theme.onSurface }]}>No routines found</Text>
           <Text style={[styles.cardBody, { color: theme.onSurfaceVariant }]}>
-            Try another category chip above.
+            Try another keyword or clear your category filter.
           </Text>
+          <Pressable
+            onPress={() => {
+              setSelectedCategory('all');
+              setSelectedPillar(null);
+              setSearchQuery('');
+            }}
+            style={({ pressed }) => [
+              styles.resetBtn,
+              {
+                borderColor: theme.outline,
+                backgroundColor: theme.surfaceContainerHigh,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}>
+            <Text style={[styles.resetBtnText, { color: theme.onSurface }]}>
+              Reset Filters
+            </Text>
+          </Pressable>
         </SurfaceCard>
       ) : (
-        <View style={styles.list}>
-          {programs.map((prog) => {
-            const pillar = Pillars[prog.pillar4];
-            return (
-              <SurfaceCard key={prog.id} style={styles.programCard}>
-                <View style={styles.cardTopRow}>
-                  <View style={[styles.badge, { backgroundColor: pillar.container }]}>
-                    <View style={[styles.dot, { backgroundColor: pillar.color }]} />
-                    <Text style={[styles.badgeText, { color: pillar.onContainer }]}>
-                      {pillar.label}
-                    </Text>
-                  </View>
-                  <Text style={[styles.metaMono, { color: theme.onSurfaceVariant }]}>
-                    {prog.durationMin} min
-                  </Text>
-                </View>
-
-                <Text style={[styles.cardTitle, { color: theme.onSurface }]}>{prog.title}</Text>
-                <Text style={[styles.cardBody, { color: theme.onSurfaceVariant }]}>
-                  {prog.description}
+        <>
+          {/* Section B: My Templates (hidden until user creates or copies a routine) */}
+          {customTemplates.length > 0 ? (
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeader}>
+                <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
+                  My Templates
                 </Text>
-
-                <Text style={[styles.cardFooter, { color: theme.onSurfaceVariant }]}>
-                  {CATEGORY_LABELS[prog.category9]} • {DIFFICULTY_LABELS[prog.difficulty]} •{' '}
-                  {prog.equipment}
+                <Text style={[styles.sectionCount, { color: theme.primary }]}>
+                  {customTemplates.length}
                 </Text>
-              </SurfaceCard>
-            );
-          })}
-        </View>
+              </View>
+              <View style={styles.list}>
+                {customTemplates.map((prog) => (
+                  <ProgramListCard
+                    key={prog.id}
+                    prog={prog}
+                    onPress={() =>
+                      router.push({ pathname: '/program/[id]', params: { id: prog.id } })
+                    }
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {/* Section C: Guided Programs List */}
+          {guidedPrograms.length > 0 ? (
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeader}>
+                <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
+                  Guided Programs
+                </Text>
+                <Text style={[styles.sectionCount, { color: theme.onSurfaceVariant }]}>
+                  {guidedPrograms.length}
+                </Text>
+              </View>
+              <View style={styles.list}>
+                {guidedPrograms.map((prog) => (
+                  <ProgramListCard
+                    key={prog.id}
+                    prog={prog}
+                    onPress={() =>
+                      router.push({ pathname: '/program/[id]', params: { id: prog.id } })
+                    }
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+        </>
       )}
     </ScreenContainer>
   );
@@ -192,6 +492,24 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.mono,
     fontSize: FontSizes.labelMd,
   },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: TouchTargets.minTap,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodyMd,
+    paddingVertical: 10,
+  },
+  clearBtn: {
+    padding: 4,
+  },
   chipRow: {
     gap: 8,
     paddingVertical: 2,
@@ -214,6 +532,74 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodyMedium,
     fontSize: FontSizes.labelMd,
   },
+  sectionBlock: {
+    gap: 10,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleMd,
+  },
+  sectionCount: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.labelMd,
+  },
+  quickGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  quickTile: {
+    width: '48%',
+    flexGrow: 1,
+    borderRadius: Radii.lg,
+    borderWidth: 1,
+    padding: 14,
+    gap: 6,
+  },
+  quickIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: Radii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleSm,
+    marginTop: 2,
+  },
+  quickSubtitle: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
+  },
+  pillarBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+  },
+  pillarBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  pillarBannerText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelMd,
+  },
+  pillarClearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   list: {
     gap: 12,
   },
@@ -224,6 +610,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
+  },
+  cardBadgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   badge: {
     flexDirection: 'row',
@@ -236,6 +628,20 @@ const styles = StyleSheet.create({
   badgeText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: FontSizes.labelSm,
+  },
+  customTag: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radii.full,
+  },
+  customTagText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelSm,
+  },
+  cardRightMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   metaMono: {
     fontFamily: Fonts.mono,
@@ -254,5 +660,17 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodyMedium,
     fontSize: FontSizes.labelSm,
     marginTop: 2,
+  },
+  resetBtn: {
+    minHeight: TouchTargets.minTap,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  resetBtnText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelMd,
   },
 });

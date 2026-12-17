@@ -19,7 +19,7 @@ import {
   TouchTargets,
 } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatClockSec, formatDurationLabel } from '@/services/unitConverter';
+import { formatWorkDuration } from '@/services/unitConverter';
 import {
   CATEGORY_LABELS,
   DIFFICULTY_LABELS,
@@ -35,13 +35,6 @@ interface RoutinePreviewModalProps {
   error: string | null;
   onClose: () => void;
   onBrowseAll: () => void;
-}
-
-function formatWorkDuration(workSec: number): string {
-  if (workSec > 60 && workSec % 60 !== 0) {
-    return formatClockSec(workSec);
-  }
-  return formatDurationLabel(workSec);
 }
 
 export function RoutinePreviewModal({

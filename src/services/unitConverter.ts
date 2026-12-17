@@ -77,3 +77,14 @@ export function formatDurationLabel(totalSec: number): string {
   const remMins = totalMins % 60;
   return remMins === 0 ? `${hours}h` : `${hours}h ${remMins}m`;
 }
+
+/**
+ * Preserves exact MM:SS timing for mixed-minute intervals (e.g. 150s -> 02:30).
+ */
+export function formatWorkDuration(workSec: number): string {
+  const safe = Number.isFinite(workSec) && workSec > 0 ? Math.floor(workSec) : 0;
+  if (safe > 60 && safe % 60 !== 0) {
+    return formatClockSec(safe);
+  }
+  return formatDurationLabel(safe);
+}

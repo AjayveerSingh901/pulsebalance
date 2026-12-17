@@ -19,6 +19,7 @@ export function ScreenContainer({ children, contentStyle }: ScreenContainerProps
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.surface }]} edges={['top']}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.scrollContent, contentStyle]}
         showsVerticalScrollIndicator={false}>
         {children}
