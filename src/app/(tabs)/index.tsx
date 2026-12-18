@@ -251,12 +251,16 @@ export default function HomeScreen() {
       );
       return;
     }
+    if (restored.engineType === 'set_rep') {
+      router.push('/workout/strength');
+      return;
+    }
     const summary = formatActiveDraftSummary(activeDraft);
     Alert.alert(
       'Workout Draft Restored',
-      `Restored "${restored.title}" (${summary.progressLabel}) into the active workout store. Live workout players open starting in Step 3.2.`
+      `Restored "${restored.title}" (${summary.progressLabel}) into the active workout store. Timer & Session Logger players open in Phase 4.`
     );
-  }, [activeDraft]);
+  }, [activeDraft, router]);
 
   const primarySuggestion = suggestion.primary;
   const suggestedProgram = primarySuggestion?.program ?? null;

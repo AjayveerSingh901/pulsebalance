@@ -830,6 +830,7 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
             const match = prevSets.find((p) => p.setNumber === s.setNumber) ?? prevSets[sIdx];
             return {
               ...s,
+              id: createId(),
               isCompleted: false,
               prevWeightKg: match?.weightKg ?? null,
               prevReps: match?.reps ?? null,

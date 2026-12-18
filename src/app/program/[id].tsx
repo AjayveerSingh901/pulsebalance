@@ -21,13 +21,16 @@ import {
   Spacing,
   TouchTargets,
 } from '@/constants/theme';
+import { useSettings } from '@/context/settings-context';
 import {
   createCustomProgram,
   deleteCustomProgram,
   getProgramWithItems,
 } from '@/db/programRepo';
+import { getActiveDraft } from '@/db/sessionRepo';
 import { useTheme } from '@/hooks/use-theme';
 import { formatWorkDuration } from '@/services/unitConverter';
+import { useWorkoutStore } from '@/store/workoutStore';
 import {
   CATEGORY_LABELS,
   DIFFICULTY_LABELS,
@@ -45,6 +48,7 @@ export default function ProgramPreviewScreen() {
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { settings } = useSettings();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const programId = Array.isArray(params.id) ? params.id[0] : params.id;
 
@@ -183,15 +187,52 @@ export default function ProgramPreviewScreen() {
     );
   }, [program, mutating, router]);
 
-  const handleStartWorkout = useCallback(() => {
-    if (!program) {
+  const launchStrengthWorkout = useCallback(async () => {
+    if (!program || mutating) {
+      return;
+    }
+    setMutating(true);
+    try {
+      await useWorkoutStore
+        .getState()
+        .startFromProgram(program, settings.defaultRestSec);
+      router.push('/workout/strength');
+    } catch (err) {
+      Alert.alert(
+        'Could Not Start Workout',
+        err instanceof Error ? err.message : 'Unable to start workout.'
+      );
+    } finally {
+      setMutating(false);
+    }
+  }, [program, mutating, settings.defaultRestSec, router]);
+
+  const handleStartWorkout = useCallback(async () => {
+    if (!program || mutating) {
+      return;
+    }
+    if (program.engineType === 'set_rep') {
+      const existing =
+        useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
+      if (existing) {
+        Alert.alert(
+          'Replace Unfinished Workout?',
+          'You already have an unfinished workout draft saved. Starting this routine will replace it.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Start New', onPress: () => void launchStrengthWorkout() },
+          ]
+        );
+        return;
+      }
+      await launchStrengthWorkout();
       return;
     }
     Alert.alert(
-      'Workout Player Next in Phase 3',
-      `"${program.title}" runs on ${ENGINE_LABELS[program.engineType]}. Live interactive workout players launch in Phases 3–4.`
+      'Workout Player Next in Phase 4',
+      `"${program.title}" runs on ${ENGINE_LABELS[program.engineType]}. Live Timer and Session Logger players launch in Phase 4.`
     );
-  }, [program]);
+  }, [program, mutating, launchStrengthWorkout]);
 
   const pillar = program ? Pillars[program.pillar4] : Pillars.mobility;
 
@@ -419,10 +460,11 @@ export default function ProgramPreviewScreen() {
             )}
 
             <Pressable
-              onPress={handleStartWorkout}
+              disabled={mutating}
+              onPress={() => void handleStartWorkout()}
               style={({ pressed }) => [
                 styles.primaryBtn,
-                { backgroundColor: theme.primary, opacity: pressed ? 0.88 : 1 },
+                { backgroundColor: theme.primary, opacity: pressed || mutating ? 0.88 : 1 },
               ]}>
               <Play color={theme.onPrimary} size={18} fill={theme.onPrimary} />
               <Text style={[styles.primaryBtnText, { color: theme.onPrimary }]}>

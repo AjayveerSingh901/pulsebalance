@@ -1,0 +1,1148 @@
+import * as Haptics from 'expo-haptics';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useRouter } from 'expo-router';
+import {
+  ArrowLeftRight,
+  Check,
+  ChevronDown,
+  Minus,
+  Plus,
+  SkipForward,
+  Timer,
+  Trash2,
+} from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Alert,
+  AppState,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { SurfaceCard } from '@/components/ui/surface-card';
+import { ExercisePickerModal } from '@/components/workout/exercise-picker-modal';
+import {
+  Fonts,
+  FontSizes,
+  Radii,
+  Spacing,
+  TouchTargets,
+} from '@/constants/theme';
+import { useSettings } from '@/context/settings-context';
+import { useTheme } from '@/hooks/use-theme';
+import {
+  formatClockSec,
+  formatDurationLabel,
+  toCanonicalKg,
+  toDisplayWeight,
+} from '@/services/unitConverter';
+import { useWorkoutStore } from '@/store/workoutStore';
+import { type Exercise } from '@/types/workout';
+
+const KEEP_AWAKE_TAG = 'pulsebalance-engine-a';
+
+interface SetNumericInputProps {
+  value: number | null;
+  placeholder: string;
+  decimal: boolean;
+  onChangeValue: (next: number | null) => void;
+  accessibilityLabel: string;
+}
+
+function sanitizeNumericText(raw: string, decimal: boolean): string {
+  if (!decimal) {
+    return raw.replace(/[^0-9]/g, '');
+  }
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  const dotIdx = cleaned.indexOf('.');
+  if (dotIdx === -1) {
+    return cleaned;
+  }
+  const before = cleaned.slice(0, dotIdx + 1);
+  const after = cleaned.slice(dotIdx + 1).replace(/\./g, '').slice(0, 2);
+  return `${before}${after}`;
+}
+
+function SetNumericInput({
+  value,
+  placeholder,
+  decimal,
+  onChangeValue,
+  accessibilityLabel,
+}: SetNumericInputProps) {
+  const theme = useTheme();
+  const [focused, setFocused] = useState(false);
+  const [textDraft, setTextDraft] = useState('');
+
+  const displayText = focused
+    ? textDraft
+    : value !== null
+      ? String(value)
+      : '';
+
+  return (
+    <TextInput
+      value={displayText}
+      placeholder={placeholder}
+      placeholderTextColor={theme.onSurfaceVariant}
+      keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
+      accessibilityLabel={accessibilityLabel}
+      onFocus={() => {
+        setFocused(true);
+        setTextDraft(value !== null ? String(value) : '');
+      }}
+      onChangeText={(raw) => {
+        const cleaned = sanitizeNumericText(raw, decimal);
+        setTextDraft(cleaned);
+        if (!cleaned || cleaned === '.') {
+          onChangeValue(null);
+          return;
+        }
+        const parsed = Number(cleaned);
+        if (Number.isFinite(parsed) && parsed >= 0) {
+          onChangeValue(parsed);
+        }
+      }}
+      onBlur={() => {
+        setFocused(false);
+      }}
+      selectTextOnFocus
+      style={[
+        styles.numInput,
+        {
+          backgroundColor: theme.surfaceContainerHigh,
+          borderColor: focused ? theme.primary : theme.outlineVariant,
+          color: theme.onSurface,
+        },
+      ]}
+    />
+  );
+}
+
+export default function StrengthWorkoutScreen() {
+  const theme = useTheme();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { settings } = useSettings();
+
+  const draft = useWorkoutStore((s) => s.draft);
+  const saving = useWorkoutStore((s) => s.saving);
+  const toggleSetComplete = useWorkoutStore((s) => s.toggleSetComplete);
+  const updateSetInput = useWorkoutStore((s) => s.updateSetInput);
+  const addSet = useWorkoutStore((s) => s.addSet);
+  const removeSet = useWorkoutStore((s) => s.removeSet);
+  const addExercise = useWorkoutStore((s) => s.addExercise);
+  const swapExercise = useWorkoutStore((s) => s.swapExercise);
+  const startRestTimer = useWorkoutStore((s) => s.startRestTimer);
+  const adjustRestTimer = useWorkoutStore((s) => s.adjustRestTimer);
+  const skipRestTimer = useWorkoutStore((s) => s.skipRestTimer);
+  const flushDraftPersistence = useWorkoutStore((s) => s.flushDraftPersistence);
+  const finishWorkout = useWorkoutStore((s) => s.finishWorkout);
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [pickerState, setPickerState] = useState<
+    { visible: true; mode: 'add' } | { visible: true; mode: 'swap'; exerciseIndex: number } | { visible: false }
+  >({ visible: false });
+
+  const prevRestSecRef = useRef(0);
+
+  // Keep screen awake while active workout is open (if enabled in Settings)
+  useEffect(() => {
+    if (!draft || !settings.keepAwakeEnabled) {
+      return;
+    }
+    void activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+    return () => {
+      void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+    };
+  }, [draft, settings.keepAwakeEnabled]);
+
+  // Background flush + foreground timestamp resync + 1s UI tick
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        setNowMs(Date.now());
+      } else {
+        void flushDraftPersistence();
+      }
+    });
+
+    return () => {
+      clearInterval(interval);
+      sub.remove();
+      void flushDraftPersistence();
+    };
+  }, [flushDraftPersistence]);
+
+  const remainingRestSec = useMemo(() => {
+    const targetEnd = draft?.restTimer.targetEndMs ?? null;
+    if (targetEnd === null) {
+      return 0;
+    }
+    return Math.max(0, Math.ceil((targetEnd - nowMs) / 1000));
+  }, [draft?.restTimer.targetEndMs, nowMs]);
+
+  // Haptic alert when rest timer hits 00:00
+  useEffect(() => {
+    const prev = prevRestSecRef.current;
+    prevRestSecRef.current = remainingRestSec;
+    if (prev > 0 && remainingRestSec === 0) {
+      if (settings.hapticsEnabled) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+          () => {}
+        );
+      }
+      skipRestTimer();
+    }
+  }, [remainingRestSec, settings.hapticsEnabled, skipRestTimer]);
+
+  const { completedSets, totalSets, nextIncomplete } = useMemo(() => {
+    if (!draft) {
+      return {
+        completedSets: 0,
+        totalSets: 0,
+        nextIncomplete: null as {
+          exerciseIndex: number;
+          setIndex: number;
+          setNumber: number;
+          exerciseName: string;
+        } | null,
+      };
+    }
+
+    let completed = 0;
+    let total = 0;
+    let firstOpen: {
+      exerciseIndex: number;
+      setIndex: number;
+      setNumber: number;
+      exerciseName: string;
+    } | null = null;
+
+    draft.exercises.forEach((ex, exIdx) => {
+      ex.sets.forEach((s, setIdx) => {
+        total += 1;
+        if (s.isCompleted) {
+          completed += 1;
+        } else if (!firstOpen) {
+          firstOpen = {
+            exerciseIndex: exIdx,
+            setIndex: setIdx,
+            setNumber: s.setNumber,
+            exerciseName: ex.name,
+          };
+        }
+      });
+    });
+
+    return {
+      completedSets: completed,
+      totalSets: total,
+      nextIncomplete: firstOpen,
+    };
+  }, [draft]);
+
+  const triggerSetHaptic = useCallback(() => {
+    if (settings.hapticsEnabled) {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    }
+  }, [settings.hapticsEnabled]);
+
+  const handleMinimize = useCallback(() => {
+    void flushDraftPersistence().finally(() => {
+      router.back();
+    });
+  }, [flushDraftPersistence, router]);
+
+  const executeSaveWorkout = useCallback(async () => {
+    try {
+      const result = await finishWorkout();
+      const prLine =
+        result.newPrCount > 0
+          ? `\nNew Weight PRs: ${result.newPrCount}!`
+          : '';
+      const completedCount = result.sets.filter((s) => s.isCompleted).length;
+      const setLabel = completedCount === 1 ? 'set' : 'sets';
+      Alert.alert(
+        'Workout Complete',
+        `Saved "${result.session.title}" (${formatDurationLabel(
+          result.session.durationSec
+        )}, ${completedCount} ${setLabel} logged).${prLine}`,
+        [
+          {
+            text: 'Back to Home',
+            onPress: () => {
+              if (router.canDismiss()) {
+                router.dismissAll();
+              }
+              router.replace('/(tabs)');
+            },
+          },
+        ]
+      );
+    } catch (err) {
+      Alert.alert(
+        'Could Not Save Workout',
+        err instanceof Error ? err.message : 'Please try finishing again.'
+      );
+    }
+  }, [finishWorkout, router]);
+
+  const handleFinishPress = useCallback(() => {
+    if (!draft || saving) {
+      return;
+    }
+    if (completedSets === 0) {
+      Alert.alert(
+        'No Sets Completed Yet',
+        'Check off at least one set first, or finish to log the session anyway.',
+        [
+          { text: 'Keep Training', style: 'cancel' },
+          { text: 'Finish Anyway', onPress: () => void executeSaveWorkout() },
+        ]
+      );
+      return;
+    }
+    if (completedSets < totalSets) {
+      Alert.alert(
+        'Finish Workout Early?',
+        `${completedSets} of ${totalSets} sets are marked complete. Save completed sets now?`,
+        [
+          { text: 'Keep Training', style: 'cancel' },
+          { text: 'Finish & Save', onPress: () => void executeSaveWorkout() },
+        ]
+      );
+      return;
+    }
+    void executeSaveWorkout();
+  }, [draft, saving, completedSets, totalSets, executeSaveWorkout]);
+
+  const handlePrimaryCta = useCallback(() => {
+    if (!draft || saving) {
+      return;
+    }
+    if (nextIncomplete) {
+      triggerSetHaptic();
+      toggleSetComplete(nextIncomplete.exerciseIndex, nextIncomplete.setIndex);
+      return;
+    }
+    handleFinishPress();
+  }, [draft, saving, nextIncomplete, triggerSetHaptic, toggleSetComplete, handleFinishPress]);
+
+  const handleSelectExercise = useCallback(
+    (exercise: Exercise) => {
+      if (!pickerState.visible) {
+        return;
+      }
+      if (pickerState.mode === 'swap') {
+        void swapExercise(pickerState.exerciseIndex, exercise);
+      } else {
+        addExercise(exercise);
+      }
+    },
+    [pickerState, swapExercise, addExercise]
+  );
+
+  if (!draft) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: theme.surface }]}>
+        <View style={styles.emptyWrap}>
+          <SurfaceCard>
+            <Text style={[styles.emptyTitle, { color: theme.onSurface }]}>
+              No Active Workout
+            </Text>
+            <Text style={[styles.emptyDesc, { color: theme.onSurfaceVariant }]}>
+              Start a Strength or Gym program from Activities, or resume a saved draft from Home.
+            </Text>
+            <View style={styles.emptyBtns}>
+              <Pressable
+                onPress={() => router.replace('/(tabs)/activities')}
+                style={({ pressed }) => [
+                  styles.emptyPrimaryBtn,
+                  { backgroundColor: theme.primary, opacity: pressed ? 0.88 : 1 },
+                ]}>
+                <Text style={[styles.emptyPrimaryText, { color: theme.onPrimary }]}>
+                  Browse Activities
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.replace('/(tabs)')}
+                style={({ pressed }) => [
+                  styles.emptySecondaryBtn,
+                  {
+                    borderColor: theme.outlineVariant,
+                    backgroundColor: theme.surfaceContainerHigh,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}>
+                <Text style={[styles.emptySecondaryText, { color: theme.onSurface }]}>
+                  Go Home
+                </Text>
+              </Pressable>
+            </View>
+          </SurfaceCard>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const elapsedSec = Math.max(0, Math.floor((nowMs - draft.startedAtMs) / 1000));
+  const weightUnit = settings.weightUnit;
+
+  return (
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: theme.surface }]}
+      edges={['top']}>
+      {/* Top Bar */}
+      <View
+        style={[
+          styles.topBar,
+          { borderBottomColor: theme.outlineVariant },
+        ]}>
+        <Pressable
+          onPress={handleMinimize}
+          accessibilityLabel="Minimize Workout"
+          style={({ pressed }) => [
+            styles.iconBtn,
+            {
+              backgroundColor: theme.surfaceContainer,
+              borderColor: theme.outlineVariant,
+              opacity: pressed ? 0.78 : 1,
+            },
+          ]}>
+          <ChevronDown color={theme.onSurface} size={20} />
+        </Pressable>
+
+        <View style={styles.topCenter}>
+          <Text
+            style={[styles.workoutTitle, { color: theme.onSurface }]}
+            numberOfLines={1}>
+            {draft.title}
+          </Text>
+          <View style={styles.topMetaRow}>
+            <Text style={[styles.clockMono, { color: theme.primary }]}>
+              {formatClockSec(elapsedSec)}
+            </Text>
+            <Text style={[styles.topMetaSep, { color: theme.onSurfaceVariant }]}>
+              • {completedSets}/{totalSets} sets
+            </Text>
+          </View>
+        </View>
+
+        <Pressable
+          disabled={saving}
+          onPress={handleFinishPress}
+          style={({ pressed }) => [
+            styles.finishPill,
+            {
+              backgroundColor: theme.primaryContainer,
+              borderColor: theme.primary,
+              opacity: pressed || saving ? 0.78 : 1,
+            },
+          ]}>
+          <Text style={[styles.finishPillText, { color: theme.onPrimaryContainer }]}>
+            {saving ? 'Saving...' : 'Finish'}
+          </Text>
+        </Pressable>
+      </View>
+
+      <KeyboardAvoidingView
+        style={styles.flexOne}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          style={styles.flexOne}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+          {draft.exercises.map((ex, exIdx) => (
+            <SurfaceCard key={ex.id} style={styles.exerciseCard}>
+              <View style={styles.exerciseHeader}>
+                <View style={styles.exerciseTitleWrap}>
+                  <Text style={[styles.exerciseName, { color: theme.onSurface }]}>
+                    {ex.name}
+                  </Text>
+                  <Text style={[styles.exerciseEquip, { color: theme.onSurfaceVariant }]}>
+                    {ex.equipment} • {ex.restSec}s rest
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={() =>
+                    setPickerState({
+                      visible: true,
+                      mode: 'swap',
+                      exerciseIndex: exIdx,
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.swapBtn,
+                    {
+                      backgroundColor: theme.surfaceContainerHigh,
+                      borderColor: theme.outlineVariant,
+                      opacity: pressed ? 0.78 : 1,
+                    },
+                  ]}>
+                  <ArrowLeftRight color={theme.onSurface} size={14} />
+                  <Text style={[styles.swapText, { color: theme.onSurface }]}>Swap</Text>
+                </Pressable>
+              </View>
+
+              {ex.formCue ? (
+                <Text style={[styles.formCue, { color: theme.onSurfaceVariant }]}>
+                  {ex.formCue}
+                </Text>
+              ) : null}
+
+              {/* Table Header */}
+              <View style={styles.tableHeader}>
+                <Text style={[styles.colSet, styles.colLabel, { color: theme.onSurfaceVariant }]}>
+                  SET
+                </Text>
+                <Text style={[styles.colPrev, styles.colLabel, { color: theme.onSurfaceVariant }]}>
+                  PREV
+                </Text>
+                <Text style={[styles.colNum, styles.colLabel, { color: theme.onSurfaceVariant }]}>
+                  {weightUnit.toUpperCase()}
+                </Text>
+                <Text style={[styles.colNum, styles.colLabel, { color: theme.onSurfaceVariant }]}>
+                  REPS
+                </Text>
+                <Text style={[styles.colDone, styles.colLabel, { color: theme.onSurfaceVariant }]}>
+                  ✓
+                </Text>
+              </View>
+
+              {/* Set Rows */}
+              <View style={styles.setList}>
+                {ex.sets.map((s, sIdx) => {
+                  const displayWeight =
+                    s.weightKg !== null ? toDisplayWeight(s.weightKg, weightUnit) : null;
+                  const prevLabel =
+                    s.prevWeightKg !== null && s.prevReps !== null
+                      ? `${toDisplayWeight(s.prevWeightKg, weightUnit)}×${s.prevReps}`
+                      : s.prevReps !== null
+                        ? `${s.prevReps}r`
+                        : '—';
+
+                  const isActiveTarget =
+                    nextIncomplete?.exerciseIndex === exIdx &&
+                    nextIncomplete?.setIndex === sIdx;
+
+                  return (
+                    <View
+                      key={s.id}
+                      style={[
+                        styles.setRow,
+                        s.isCompleted && {
+                          backgroundColor: theme.primaryContainer,
+                          borderColor: theme.primary,
+                        },
+                        !s.isCompleted &&
+                          isActiveTarget && {
+                            backgroundColor: theme.surfaceContainerHigh,
+                            borderColor: theme.outline,
+                          },
+                        !s.isCompleted &&
+                          !isActiveTarget && {
+                            borderColor: 'transparent',
+                          },
+                      ]}>
+                      <Text style={[styles.colSet, styles.setNumberText, { color: theme.onSurface }]}>
+                        {s.setNumber}
+                      </Text>
+
+                      <Text
+                        style={[styles.colPrev, styles.prevText, { color: theme.onSurfaceVariant }]}
+                        numberOfLines={1}>
+                        {prevLabel}
+                      </Text>
+
+                      <View style={styles.colNum}>
+                        <SetNumericInput
+                          value={displayWeight}
+                          placeholder="0"
+                          decimal
+                          accessibilityLabel={`${ex.name} Set ${s.setNumber} weight`}
+                          onChangeValue={(nextDisplay) => {
+                            const nextKg =
+                              nextDisplay !== null
+                                ? toCanonicalKg(nextDisplay, weightUnit)
+                                : null;
+                            updateSetInput(exIdx, sIdx, { weightKg: nextKg });
+                          }}
+                        />
+                      </View>
+
+                      <View style={styles.colNum}>
+                        <SetNumericInput
+                          value={s.reps}
+                          placeholder="0"
+                          decimal={false}
+                          accessibilityLabel={`${ex.name} Set ${s.setNumber} reps`}
+                          onChangeValue={(nextReps) => {
+                            updateSetInput(exIdx, sIdx, { reps: nextReps });
+                          }}
+                        />
+                      </View>
+
+                      <View style={styles.colDone}>
+                        <Pressable
+                          onPress={() => {
+                            triggerSetHaptic();
+                            toggleSetComplete(exIdx, sIdx);
+                          }}
+                          accessibilityLabel={`Mark ${ex.name} Set ${s.setNumber} complete`}
+                          style={[
+                            styles.checkBtn,
+                            {
+                              backgroundColor: s.isCompleted
+                                ? theme.primary
+                                : theme.surfaceContainerHigh,
+                              borderColor: s.isCompleted
+                                ? theme.primary
+                                : theme.outlineVariant,
+                            },
+                          ]}>
+                          <Check
+                            color={s.isCompleted ? theme.onPrimary : theme.onSurfaceVariant}
+                            size={16}
+                            strokeWidth={2.5}
+                          />
+                        </Pressable>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+
+              {/* Card Set Actions */}
+              <View style={styles.cardActions}>
+                <Pressable
+                  onPress={() => addSet(exIdx)}
+                  style={({ pressed }) => [
+                    styles.cardActionBtn,
+                    {
+                      backgroundColor: theme.surfaceContainerHigh,
+                      borderColor: theme.outlineVariant,
+                      opacity: pressed ? 0.78 : 1,
+                    },
+                  ]}>
+                  <Plus color={theme.primary} size={15} />
+                  <Text style={[styles.cardActionText, { color: theme.onSurface }]}>
+                    Add Set
+                  </Text>
+                </Pressable>
+
+                {ex.sets.length > 1 ? (
+                  <Pressable
+                    onPress={() => removeSet(exIdx, ex.sets.length - 1)}
+                    accessibilityLabel={`Remove last set from ${ex.name}`}
+                    style={({ pressed }) => [
+                      styles.removeSetBtn,
+                      {
+                        backgroundColor: theme.surfaceContainerHigh,
+                        borderColor: theme.outlineVariant,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}>
+                    <Trash2 color={theme.onSurfaceVariant} size={15} />
+                  </Pressable>
+                ) : null}
+              </View>
+            </SurfaceCard>
+          ))}
+
+          {/* + Add Exercise */}
+          <Pressable
+            onPress={() => setPickerState({ visible: true, mode: 'add' })}
+            style={({ pressed }) => [
+              styles.addExerciseBtn,
+              {
+                borderColor: theme.outline,
+                backgroundColor: theme.surfaceContainer,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}>
+            <Plus color={theme.primary} size={18} />
+            <Text style={[styles.addExerciseText, { color: theme.onSurface }]}>
+              Add Exercise
+            </Text>
+          </Pressable>
+        </ScrollView>
+
+        {/* Sticky One-Thumb Bottom Zone */}
+        <View
+          style={[
+            styles.bottomDock,
+            {
+              backgroundColor: theme.surfaceContainer,
+              borderTopColor: theme.outlineVariant,
+              paddingBottom: Math.max(Spacing.three, insets.bottom + 8),
+            },
+          ]}>
+          {/* Rest Timer Bar */}
+          {remainingRestSec > 0 ? (
+            <View
+              style={[
+                styles.restBar,
+                {
+                  backgroundColor: theme.surfaceContainerHigh,
+                  borderColor: theme.primary,
+                },
+              ]}>
+              <View style={styles.restLeft}>
+                <Timer color={theme.primary} size={16} />
+                <Text style={[styles.restClock, { color: theme.primary }]}>
+                  {formatClockSec(remainingRestSec)}
+                </Text>
+              </View>
+
+              <View style={styles.restControls}>
+                <Pressable
+                  onPress={() => adjustRestTimer(-15)}
+                  style={({ pressed }) => [
+                    styles.restChipBtn,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.outlineVariant,
+                      opacity: pressed ? 0.75 : 1,
+                    },
+                  ]}>
+                  <Minus color={theme.onSurface} size={12} />
+                  <Text style={[styles.restChipText, { color: theme.onSurface }]}>15s</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => adjustRestTimer(15)}
+                  style={({ pressed }) => [
+                    styles.restChipBtn,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.outlineVariant,
+                      opacity: pressed ? 0.75 : 1,
+                    },
+                  ]}>
+                  <Plus color={theme.onSurface} size={12} />
+                  <Text style={[styles.restChipText, { color: theme.onSurface }]}>15s</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={skipRestTimer}
+                  style={({ pressed }) => [
+                    styles.restChipBtn,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.outlineVariant,
+                      opacity: pressed ? 0.75 : 1,
+                    },
+                  ]}>
+                  <SkipForward color={theme.onSurfaceVariant} size={12} />
+                  <Text style={[styles.restChipText, { color: theme.onSurfaceVariant }]}>
+                    Skip
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <View
+              style={[
+                styles.restIdleBar,
+                {
+                  backgroundColor: theme.surfaceContainerHigh,
+                  borderColor: theme.outlineVariant,
+                },
+              ]}>
+              <View style={styles.restLeft}>
+                <Timer color={theme.onSurfaceVariant} size={15} />
+                <Text style={[styles.restIdleText, { color: theme.onSurfaceVariant }]}>
+                  Rest Timer ({formatClockSec(draft.defaultRestSec)})
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => startRestTimer(draft.defaultRestSec)}
+                style={({ pressed }) => [
+                  styles.restStartChip,
+                  {
+                    borderColor: theme.outlineVariant,
+                    backgroundColor: theme.surface,
+                    opacity: pressed ? 0.75 : 1,
+                  },
+                ]}>
+                <Text style={[styles.restChipText, { color: theme.onSurface }]}>Start</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {/* Extra-Large One-Thumb Primary CTA */}
+          <Pressable
+            disabled={saving}
+            onPress={handlePrimaryCta}
+            style={({ pressed }) => [
+              styles.primaryCta,
+              {
+                backgroundColor: theme.primary,
+                opacity: pressed || saving ? 0.86 : 1,
+              },
+            ]}>
+            <Check color={theme.onPrimary} size={18} strokeWidth={2.5} />
+            <Text
+              style={[styles.primaryCtaText, { color: theme.onPrimary }]}
+              numberOfLines={1}>
+              {nextIncomplete
+                ? `Complete Set ${nextIncomplete.setNumber} • ${nextIncomplete.exerciseName}`
+                : 'All Sets Done • Finish Workout'}
+            </Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+
+      <ExercisePickerModal
+        visible={pickerState.visible}
+        mode={pickerState.visible ? pickerState.mode : 'add'}
+        onClose={() => setPickerState({ visible: false })}
+        onSelect={handleSelectExercise}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+  },
+  flexOne: {
+    flex: 1,
+  },
+  emptyWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.pageMargin,
+  },
+  emptyTitle: {
+    fontFamily: Fonts.display,
+    fontSize: FontSizes.headlineMd,
+  },
+  emptyDesc: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodyMd,
+    lineHeight: 20,
+  },
+  emptyBtns: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 6,
+  },
+  emptyPrimaryBtn: {
+    flex: 1,
+    minHeight: TouchTargets.minTap,
+    borderRadius: Radii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyPrimaryText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelLg,
+  },
+  emptySecondaryBtn: {
+    flex: 1,
+    minHeight: TouchTargets.minTap,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptySecondaryText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelMd,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.pageMargin,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  iconBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topCenter: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  workoutTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleMd,
+  },
+  topMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+  },
+  clockMono: {
+    fontFamily: Fonts.monoBold,
+    fontSize: FontSizes.labelMd,
+  },
+  topMetaSep: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.labelSm,
+  },
+  finishPill: {
+    minHeight: 38,
+    paddingHorizontal: 14,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  finishPillText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelMd,
+  },
+  scrollContent: {
+    paddingHorizontal: Spacing.pageMargin,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.five,
+    gap: Spacing.three,
+  },
+  exerciseCard: {
+    gap: 10,
+  },
+  exerciseHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  exerciseTitleWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  exerciseName: {
+    fontFamily: Fonts.display,
+    fontSize: FontSizes.headlineMd,
+    lineHeight: 26,
+  },
+  exerciseEquip: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.bodySm,
+  },
+  swapBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+  },
+  swapText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelSm,
+  },
+  formCue: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
+    lineHeight: 18,
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    marginTop: 2,
+  },
+  colLabel: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.labelSm,
+    textAlign: 'center',
+  },
+  colSet: {
+    width: 34,
+    textAlign: 'center',
+  },
+  colPrev: {
+    flex: 1.1,
+    textAlign: 'center',
+  },
+  colNum: {
+    flex: 1,
+    paddingHorizontal: 3,
+  },
+  colDone: {
+    width: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  setList: {
+    gap: 6,
+  },
+  setRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+  },
+  setNumberText: {
+    fontFamily: Fonts.monoBold,
+    fontSize: FontSizes.labelMd,
+  },
+  prevText: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.labelSm,
+  },
+  numInput: {
+    minHeight: 40,
+    borderRadius: Radii.default,
+    borderWidth: 1,
+    textAlign: 'center',
+    fontFamily: Fonts.monoBold,
+    fontSize: FontSizes.monoMd,
+    paddingHorizontal: 4,
+    paddingVertical: 6,
+  },
+  checkBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: Radii.default,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 2,
+  },
+  cardActionBtn: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  cardActionText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelMd,
+  },
+  removeSetBtn: {
+    width: 42,
+    minHeight: 42,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addExerciseBtn: {
+    minHeight: TouchTargets.minTap,
+    borderRadius: Radii.lg,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  addExerciseText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelLg,
+  },
+  bottomDock: {
+    paddingHorizontal: Spacing.pageMargin,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    gap: 10,
+  },
+  restBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    gap: 8,
+  },
+  restIdleBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+  },
+  restLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  restClock: {
+    fontFamily: Fonts.monoBold,
+    fontSize: FontSizes.titleMd,
+  },
+  restIdleText: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.labelMd,
+  },
+  restControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  restChipBtn: {
+    minHeight: 36,
+    paddingHorizontal: 10,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  restStartChip: {
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  restChipText: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.labelSm,
+  },
+  primaryCta: {
+    minHeight: TouchTargets.primaryCtaHeight,
+    borderRadius: Radii.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 18,
+  },
+  primaryCtaText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelLg,
+  },
+});
