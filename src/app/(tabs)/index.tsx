@@ -21,7 +21,7 @@ import {
 } from '@/constants/theme';
 import { useSettings } from '@/context/settings-context';
 import { getProgramWithItems, listPrograms } from '@/db/programRepo';
-import { clearActiveDraft, getActiveDraft, listSessions } from '@/db/sessionRepo';
+import { getActiveDraft, listSessions } from '@/db/sessionRepo';
 import { useTheme } from '@/hooks/use-theme';
 import {
   calculateWeeklyBalance,
@@ -33,10 +33,10 @@ import {
   type SuggestionTimeTarget,
 } from '@/services/suggestionEngine';
 import { formatDurationLabel } from '@/services/unitConverter';
+import { formatActiveDraftSummary, useWorkoutStore } from '@/store/workoutStore';
 import {
   CATEGORY_LABELS,
   type ActiveDraft,
-  type EngineType,
   type Program,
   type ProgramWithItems,
   type WorkoutSession,
@@ -73,27 +73,9 @@ const ENERGY_OPTIONS: SegmentedOption<EnergyLevel>[] = [
   { value: 'tired', label: 'Tired' },
 ];
 
-const ENGINE_LABELS: Record<EngineType, string> = {
-  set_rep: 'Set & Rep Workout',
-  guided_timer: 'Guided Timer Routine',
-  session_log: 'Activity Session',
-};
-
 function formatTodayLabel(ms: number): string {
   const d = new Date(ms);
   return `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
-}
-
-function parseDraftLabel(draft: ActiveDraft): string {
-  try {
-    const parsed = JSON.parse(draft.payloadJson) as { title?: unknown };
-    if (typeof parsed.title === 'string' && parsed.title.trim().length > 0) {
-      return parsed.title.trim();
-    }
-  } catch {
-    // Fallback to engine label below
-  }
-  return ENGINE_LABELS[draft.engineType] ?? 'Active Workout';
 }
 
 export default function HomeScreen() {
@@ -209,21 +191,27 @@ export default function HomeScreen() {
     setPreviewLoading(false);
   }, []);
 
+  const draftSummary = useMemo(
+    () => (activeDraft ? formatActiveDraftSummary(activeDraft) : null),
+    [activeDraft]
+  );
+
   const handleDiscardDraft = useCallback(() => {
-    if (!activeDraft) {
+    if (!activeDraft || !draftSummary) {
       return;
     }
-    const label = parseDraftLabel(activeDraft);
     Alert.alert(
       'Discard Unfinished Workout?',
-      `Remove the saved draft for "${label}"? This cannot be undone.`,
+      `Remove the saved draft for "${draftSummary.title}"? This cannot be undone.`,
       [
         { text: 'Keep', style: 'cancel' },
         {
           text: 'Discard',
           style: 'destructive',
           onPress: () => {
-            void clearActiveDraft()
+            void useWorkoutStore
+              .getState()
+              .discardDraft()
               .then(() => setActiveDraft(null))
               .catch(() => {
                 Alert.alert(
@@ -235,16 +223,38 @@ export default function HomeScreen() {
         },
       ]
     );
-  }, [activeDraft]);
+  }, [activeDraft, draftSummary]);
 
   const handleResumeDraft = useCallback(() => {
     if (!activeDraft) {
       return;
     }
-    const label = parseDraftLabel(activeDraft);
+    const restored = useWorkoutStore.getState().hydrateFromDraft(activeDraft);
+    if (!restored) {
+      Alert.alert(
+        'Corrupted Workout Draft',
+        'This saved draft could not be restored cleanly. Would you like to clear it?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Clear Draft',
+            style: 'destructive',
+            onPress: () => {
+              void useWorkoutStore
+                .getState()
+                .discardDraft()
+                .then(() => setActiveDraft(null))
+                .catch(() => {});
+            },
+          },
+        ]
+      );
+      return;
+    }
+    const summary = formatActiveDraftSummary(activeDraft);
     Alert.alert(
-      'Resume Workout',
-      `Your unfinished "${label}" draft is saved safely offline. Full workout player recovery launches in Phase 3.`
+      'Workout Draft Restored',
+      `Restored "${restored.title}" (${summary.progressLabel}) into the active workout store. Live workout players open starting in Step 3.2.`
     );
   }, [activeDraft]);
 
@@ -328,7 +338,7 @@ export default function HomeScreen() {
       ) : null}
 
       {/* Conditional Recovery Banner */}
-      {activeDraft ? (
+      {activeDraft && draftSummary ? (
         <SurfaceCard style={{ borderColor: theme.primary }}>
           <View style={styles.recoveryTop}>
             <View style={styles.recoveryInfo}>
@@ -336,7 +346,10 @@ export default function HomeScreen() {
                 UNFINISHED WORKOUT
               </Text>
               <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
-                {parseDraftLabel(activeDraft)}
+                {draftSummary.title}
+              </Text>
+              <Text style={[styles.cardSubtitle, { color: theme.onSurfaceVariant }]}>
+                {draftSummary.progressLabel}
               </Text>
             </View>
           </View>

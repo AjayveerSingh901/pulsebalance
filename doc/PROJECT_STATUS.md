@@ -11,8 +11,8 @@
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
 | **Current Phase** | Phase 3 — Engine A (Set & Rep Tracker) + Crash Recovery |
-| **Next Active Step** | `3.1` Active Workout Store & Crash Recovery |
-| **Progress** | **13 / 26 steps complete** (Phase 2 complete — Step `2.4` reviewed, tested & pushed) |
+| **Next Active Step** | `3.2` Engine A Player (`src/app/workout/strength.tsx`) |
+| **Progress** | **14 / 26 steps complete** (Step `3.1` reviewed, tested & pushed) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
 | **Last Committed Hash** | `51799e4` (`feat(step-2.4): upgrade Activities Library and add Program Preview screen`) |
 | **Environment Health** | Expo SDK `~58.1.4` • `expo-doctor` `20/20` • Emulator `Medium_Phone_API_37.0` verified |
@@ -51,7 +51,7 @@ Every step follows this exact loop in order:
 - [x] **`2.4` Activities Library & Program Preview** — Build `src/app/(tabs)/activities.tsx` (search, 9 category chips, quick-start grid, guided programs, saved templates) and `src/app/program/[id].tsx`.
 
 ### Phase 3: Engine A (Set & Rep Tracker) + Crash Recovery
-- [ ] **`3.1` Active Workout Store & Crash Recovery** — Build `src/store/workoutStore.ts` with `active_draft` SQLite snapshot persistence and Home's `"Resume Unfinished Workout"` banner.
+- [x] **`3.1` Active Workout Store & Crash Recovery** — Build `src/store/workoutStore.ts` with `active_draft` SQLite snapshot persistence and Home's `"Resume Unfinished Workout"` banner.
 - [ ] **`3.2` Engine A Player (`src/app/workout/strength.tsx`)** — Exercise card + form tip, editable Set/Weight/Reps table, previous-session hints, `+ Add Set`/`+ Add Exercise`, and sticky bottom-40% Rest Timer (`-15s`/`+15s`/`Skip`) + `Complete Set` CTA.
 - [ ] **`3.3` Transactional Save & PR Detection** — Save completed sessions + sets atomically in `sessionRepo.ts` and flag new personal records (`is_pr`).
 
@@ -92,6 +92,7 @@ Every step follows this exact loop in order:
 | 2026-12-17 | `2.2` + Review + Test | Implemented offline rule-based smart workout recommendation engine (`src/services/suggestionEngine.ts`) combining 7-day 4-pillar deficit, Time (`10m`/`25m`/`45m`) and Energy (`High`/`Normal`/`Tired`) scoring, onboarding favorite boosts, anti-repeat guard, and 1-line explanations; applied Stage 3 runtime `pillar4` guard + single `focusPillar` cleanup, passed `tsc`/`lint`/`expo-doctor` (20/20), and passed 7/7 manual test scenarios. | `src/services/suggestionEngine.ts`, `doc/PROJECT_STATUS.md` | `01c1f84` |
 | 2026-12-17 | `2.3` + Review + Test | Built live Home Dashboard (`src/app/(tabs)/index.tsx`) and Routine Preview Modal (`src/components/home/routine-preview-modal.tsx`) wired to SQLite sessions/programs/active draft, weekly streak pill, 4-pillar balance bars with inline session counts, Time (`10m`/`25m`/`45m`) & Energy (`High`/`Normal`/`Tired`) instant filters, and Resume/Discard draft recovery banner; applied 4 Stage 3 fixes (Android bottom safe-area inset + stacked card rx row, `formatWorkDuration` precision, `Discard` confirmation dialog, backdrop tap-to-dismiss) plus focus-synced `nowMs` purity fix, passed `tsc`/`lint`/`expo-doctor` (20/20), and passed live emulator testing on `emulator-5554`. | `src/app/(tabs)/index.tsx`, `src/components/home/routine-preview-modal.tsx`, `doc/PROJECT_STATUS.md` | `6cd9400` |
 | 2026-12-17 | `2.4` + Review + Test | Upgraded Activities Library (`src/app/(tabs)/activities.tsx`) with focus-synced SQLite queries, live search input, 2×2 Quick Focus pillar tiles (`Pillar4` filtering + Clear pill), conditional `My Templates` section, and tappable cards; created `src/app/program/[id].tsx` with ordered movement breakdown, shared `formatWorkDuration`, real `Save Copy` (`createCustomProgram`) & custom `Delete` (`deleteCustomProgram`); added `keyboardShouldPersistTaps="handled"` to `ScreenContainer` (`src/components/ui/screen-container.tsx`) and `slide_from_right` default transition in `_layout.tsx`; passed `tsc`/`lint`/`expo-doctor` (20/20) and live emulator flow (`Quick Focus`, search with open keyboard, `Save Copy`, `My Templates`, `Delete`) on `emulator-5554`. | `src/services/unitConverter.ts`, `src/components/home/routine-preview-modal.tsx`, `src/components/ui/screen-container.tsx`, `src/app/_layout.tsx`, `src/app/(tabs)/activities.tsx`, `src/app/program/[id].tsx`, `doc/PROJECT_STATUS.md` | `51799e4` |
+| 2026-12-18 | `3.1` + Review + Test | Built Zustand active workout store (`src/store/workoutStore.ts`) with serialized SQLite `active_draft` persistence, debounced input saving + flush/discard race protection, epoch rest timers, previous-set hints, transactional `finishWorkout()`, and draft schema parser/summarizer; wired Home's Unfinished Workout recovery banner (`src/app/(tabs)/index.tsx`) to `formatActiveDraftSummary`, `hydrateFromDraft`, and `discardDraft`; applied Stage 3 fixes (async `draftId`/`blockId` guards in `addExercise`/`swapExercise`, `saving` double-tap guard in `finishWorkout`, `sanitizeNullableNonNegative` + `manualDurationSec` validation), passed `tsc`/`lint`/`expo-doctor` (20/20), passed 7/7 store behavioral test groups, and verified live bundle render on `emulator-5554` (`3895 modules`). | `src/store/workoutStore.ts`, `src/app/(tabs)/index.tsx`, `doc/PROJECT_STATUS.md` | `Committed` |
 
 ---
 
@@ -178,3 +179,11 @@ Every step follows this exact loop in order:
   - Reloads all SQLite routines on screen focus (`useFocusEffect`), supports live search (by title, description, equipment, or category label) with a clear button and first-tap Android keyboard handling (`keyboardShouldPersistTaps="handled"`), horizontal 9-category filter chips, 2×2 `Quick Focus` tiles filtering by `Pillar4` with an active Clear pill, a conditional `My Templates` section when custom routines exist, and tappable cards linking to `/program/[id]`.
 - **Program Preview (`src/app/program/[id].tsx`, `src/app/_layout.tsx`):**
   - Loads ordered exercises via `getProgramWithItems(id)` using derived `loadedId` loading state with error/retry recovery, displays sets × reps or exact mixed-minute intervals via shared `formatWorkDuration` in `src/services/unitConverter.ts`, sets root `<Stack>` `animation: 'slide_from_right'`, and wires sticky bottom actions for `Save Copy` (`createCustomProgram`), `Delete` (`deleteCustomProgram` with confirmation), and `Start Workout` (verified live on `emulator-5554`).
+
+### Step `3.1` — Active Workout Store & Crash Recovery
+- **Zustand Workout Store (`src/store/workoutStore.ts`):**
+  - Unified `ActiveWorkoutDraft` (`version: 1`) state across Engine A (`exercises[]`, canonical `weightKg`/`reps`, `prevWeightKg`/`prevReps` hints), epoch rest timer (`restTimer`), guided cursor (`guidedCursor`), and stopwatch (`stopwatch`).
+  - Serialized SQLite write queue (`persistQueue`) with `400ms` debounce on rapid text inputs, immediate persistence on structural changes (`toggleSetComplete`, `addSet`, `removeSet`, `addExercise`, `swapExercise`, `startRestTimer`, `adjustRestTimer`, `skipRestTimer`), `flushDraftPersistence()`, race-safe `discardDraft()`, `hydrateFromDraft()`, and transactional `finishWorkout()` calling `saveCompletedSession()`.
+  - Exports `parseActiveDraftPayload()` and `formatActiveDraftSummary()` with corrupted-JSON fallback, plus async `draftId`/`blockId` race guards, double-tap `saving` protection, and `sanitizeNullableNonNegative` input clamping (verified 7/7 store test groups + live `emulator-5554` bundle boot).
+- **Home Recovery Integration (`src/app/(tabs)/index.tsx`):**
+  - Displays dynamic draft title + progress (`"4/12 sets done"`, `"Step X of Y"`, or logged duration) on Home's Recovery Banner and routes **`Resume`** / **`Discard`** cleanly through `useWorkoutStore`.
