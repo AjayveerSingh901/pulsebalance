@@ -105,12 +105,112 @@ export interface SaveSessionInput {
   }[];
 }
 
+export interface PrHighlight {
+  exerciseId: string;
+  exerciseName: string;
+  weightKg: number | null;
+  reps: number | null;
+  kind: 'weight' | 'reps';
+}
+
+export interface PriorExerciseBest {
+  bestWeightKg: number;
+  bestRepsAtTopWeight: number;
+  bestBodyweightReps: number;
+}
+
+export interface SaveSessionResult {
+  session: WorkoutSession;
+  sets: SetLog[];
+  newPrCount: number;
+  prHighlights: PrHighlight[];
+}
+
+function safeNonNegative(value: number | null | undefined, roundInt = false): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    return null;
+  }
+  return roundInt ? Math.round(value) : value;
+}
+
 /**
- * Atomically saves a completed workout session, detects weight PRs, and clears active_draft.
+ * Picks at most one winning PR set for a single exercise within a session.
+ * Never flags a first-ever session as a PR (requires prior completed history).
+ */
+export function selectBestPrSetForExercise(
+  sets: {
+    index: number;
+    weightKg: number | null;
+    reps: number | null;
+    durationSec?: number | null;
+    isCompleted: boolean;
+  }[],
+  prior: PriorExerciseBest
+): { index: number; kind: 'weight' | 'reps' } | null {
+  const hasPriorHistory = prior.bestWeightKg > 0 || prior.bestBodyweightReps > 0;
+  if (!hasPriorHistory) {
+    return null;
+  }
+
+  let best: {
+    index: number;
+    kind: 'weight' | 'reps';
+    weight: number;
+    reps: number;
+  } | null = null;
+
+  for (const s of sets) {
+    if (!s.isCompleted) {
+      continue;
+    }
+    const w = typeof s.weightKg === 'number' && Number.isFinite(s.weightKg) && s.weightKg > 0 ? s.weightKg : 0;
+    const r = typeof s.reps === 'number' && Number.isFinite(s.reps) && s.reps > 0 ? Math.round(s.reps) : 0;
+    const dur =
+      typeof s.durationSec === 'number' && Number.isFinite(s.durationSec) && s.durationSec > 0
+        ? Math.round(s.durationSec)
+        : 0;
+
+    let candidateKind: 'weight' | 'reps' | null = null;
+    if (w > 0 && (r > 0 || dur > 0) && w > prior.bestWeightKg) {
+      candidateKind = 'weight';
+    } else if (
+      prior.bestWeightKg > 0 &&
+      w === prior.bestWeightKg &&
+      r > prior.bestRepsAtTopWeight
+    ) {
+      candidateKind = 'reps';
+    } else if (
+      prior.bestWeightKg === 0 &&
+      w === 0 &&
+      prior.bestBodyweightReps > 0 &&
+      r > prior.bestBodyweightReps
+    ) {
+      candidateKind = 'reps';
+    }
+
+    if (!candidateKind) {
+      continue;
+    }
+
+    if (
+      !best ||
+      (candidateKind === 'weight' && best.kind !== 'weight') ||
+      (candidateKind === best.kind &&
+        (w > best.weight || (w === best.weight && r > best.reps)))
+    ) {
+      best = { index: s.index, kind: candidateKind, weight: w, reps: r };
+    }
+  }
+
+  return best ? { index: best.index, kind: best.kind } : null;
+}
+
+/**
+ * Atomically saves a completed workout session, detects weight & rep PRs, and clears active_draft.
  */
 export async function saveCompletedSession(
   input: SaveSessionInput
-): Promise<{ session: WorkoutSession; sets: SetLog[]; newPrCount: number }> {
+): Promise<SaveSessionResult> {
   const trimmedTitle = input.title.trim();
   if (!trimmedTitle) {
     throw new Error('Workout session title cannot be empty.');
@@ -120,7 +220,19 @@ export async function saveCompletedSession(
   const sessionId = createId();
   const now = Date.now();
   const savedSets: SetLog[] = [];
+  const prHighlights: PrHighlight[] = [];
   let newPrCount = 0;
+
+  const safeDurationSec =
+    Number.isFinite(input.durationSec) && input.durationSec > 0
+      ? Math.round(input.durationSec)
+      : 0;
+  const safeDistanceMeters =
+    typeof input.distanceMeters === 'number' &&
+    Number.isFinite(input.distanceMeters) &&
+    input.distanceMeters >= 0
+      ? input.distanceMeters
+      : null;
 
   const session: WorkoutSession = {
     id: sessionId,
@@ -129,11 +241,10 @@ export async function saveCompletedSession(
     category9: input.category9,
     pillar4: input.pillar4,
     engineType: input.engineType,
-    startedAt: input.startedAt,
-    endedAt: input.endedAt,
-    durationSec: Math.max(0, Math.round(input.durationSec)),
-    distanceMeters:
-      typeof input.distanceMeters === 'number' ? Math.max(0, input.distanceMeters) : null,
+    startedAt: Number.isFinite(input.startedAt) ? input.startedAt : now,
+    endedAt: Number.isFinite(input.endedAt) ? input.endedAt : now,
+    durationSec: safeDurationSec,
+    distanceMeters: safeDistanceMeters,
     effort: input.effort ?? null,
     notes: input.notes?.trim() ?? '',
     isCompleted: true,
@@ -164,43 +275,95 @@ export async function saveCompletedSession(
       ]
     );
 
-    const inputSets = input.sets ?? [];
-    const priorBestByExercise = new Map<string, number>();
-    const peakIndexByExercise = new Map<string, number>();
-    const peakWeightByExercise = new Map<string, number>();
+    const sanitizedSets = (input.sets ?? []).map((s, idx) => ({
+      index: idx,
+      exerciseId: s.exerciseId,
+      exerciseNameSnap: s.exerciseNameSnap.trim() || 'Exercise',
+      setNumber:
+        Number.isFinite(s.setNumber) && s.setNumber > 0
+          ? Math.round(s.setNumber)
+          : idx + 1,
+      weightKg: safeNonNegative(s.weightKg),
+      reps: safeNonNegative(s.reps, true),
+      durationSec: safeNonNegative(s.durationSec, true),
+      isCompleted: Boolean(s.isCompleted),
+    }));
 
-    for (let idx = 0; idx < inputSets.length; idx += 1) {
-      const s = inputSets[idx];
-      if (!s.isCompleted || !s.exerciseId || typeof s.weightKg !== 'number' || s.weightKg <= 0) {
+    const setsByExercise = new Map<string, typeof sanitizedSets>();
+    for (const s of sanitizedSets) {
+      if (!s.isCompleted || !s.exerciseId) {
         continue;
       }
+      const list = setsByExercise.get(s.exerciseId) ?? [];
+      list.push(s);
+      setsByExercise.set(s.exerciseId, list);
+    }
 
-      let priorBest = priorBestByExercise.get(s.exerciseId);
-      if (priorBest === undefined) {
-        const row = await txn.getFirstAsync<{ best_weight: number | null }>(
-          `SELECT MAX(weight_kg) AS best_weight
-           FROM set_logs
-           WHERE exercise_id = ? AND is_completed = 1 AND weight_kg IS NOT NULL`,
-          [s.exerciseId]
-        );
-        priorBest = row?.best_weight ?? 0;
-        priorBestByExercise.set(s.exerciseId, priorBest);
+    const prKindByIndex = new Map<number, 'weight' | 'reps'>();
+
+    for (const [exerciseId, exSets] of setsByExercise.entries()) {
+      const priorRows = await txn.getAllAsync<{
+        weight_kg: number | null;
+        reps: number | null;
+      }>(
+        `SELECT sl.weight_kg, sl.reps
+         FROM set_logs sl
+         INNER JOIN workout_sessions ws ON ws.id = sl.session_id
+         WHERE sl.exercise_id = ?
+           AND sl.is_completed = 1
+           AND ws.is_completed = 1
+           AND ws.id != ?`,
+        [exerciseId, sessionId]
+      );
+
+      let bestWeightKg = 0;
+      let bestRepsAtTopWeight = 0;
+      let bestBodyweightReps = 0;
+
+      for (const r of priorRows) {
+        const w =
+          typeof r.weight_kg === 'number' && Number.isFinite(r.weight_kg) && r.weight_kg > 0
+            ? r.weight_kg
+            : 0;
+        const reps =
+          typeof r.reps === 'number' && Number.isFinite(r.reps) && r.reps > 0
+            ? Math.round(r.reps)
+            : 0;
+        if (w > 0) {
+          if (w > bestWeightKg) {
+            bestWeightKg = w;
+            bestRepsAtTopWeight = reps;
+          } else if (w === bestWeightKg && reps > bestRepsAtTopWeight) {
+            bestRepsAtTopWeight = reps;
+          }
+        } else if (reps > bestBodyweightReps) {
+          bestBodyweightReps = reps;
+        }
       }
 
-      if (priorBest > 0 && s.weightKg > priorBest) {
-        const currentPeak = peakWeightByExercise.get(s.exerciseId) ?? 0;
-        if (s.weightKg > currentPeak) {
-          peakWeightByExercise.set(s.exerciseId, s.weightKg);
-          peakIndexByExercise.set(s.exerciseId, idx);
-        }
+      const winner = selectBestPrSetForExercise(exSets, {
+        bestWeightKg,
+        bestRepsAtTopWeight,
+        bestBodyweightReps,
+      });
+
+      if (winner) {
+        prKindByIndex.set(winner.index, winner.kind);
       }
     }
 
-    for (let idx = 0; idx < inputSets.length; idx += 1) {
-      const s = inputSets[idx];
-      const isPr = Boolean(s.exerciseId && peakIndexByExercise.get(s.exerciseId) === idx);
-      if (isPr) {
+    for (const s of sanitizedSets) {
+      const prKind = prKindByIndex.get(s.index) ?? null;
+      const isPr = prKind !== null;
+      if (isPr && s.exerciseId) {
         newPrCount += 1;
+        prHighlights.push({
+          exerciseId: s.exerciseId,
+          exerciseName: s.exerciseNameSnap,
+          weightKg: s.weightKg,
+          reps: s.reps,
+          kind: prKind,
+        });
       }
 
       const setLog: SetLog = {
@@ -241,7 +404,7 @@ export async function saveCompletedSession(
     await txn.runAsync('DELETE FROM active_draft WHERE id = 1');
   });
 
-  return { session, sets: savedSets, newPrCount };
+  return { session, sets: savedSets, newPrCount, prHighlights };
 }
 
 export interface SessionFilter {

@@ -10,6 +10,7 @@ import {
   SkipForward,
   Timer,
   Trash2,
+  Trophy,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -40,13 +41,40 @@ import { useTheme } from '@/hooks/use-theme';
 import {
   formatClockSec,
   formatDurationLabel,
+  formatWeight,
   toCanonicalKg,
   toDisplayWeight,
 } from '@/services/unitConverter';
-import { useWorkoutStore } from '@/store/workoutStore';
+import { useWorkoutStore, type WorkoutSetEntry } from '@/store/workoutStore';
 import { type Exercise } from '@/types/workout';
 
 const KEEP_AWAKE_TAG = 'pulsebalance-engine-a';
+
+/**
+ * Fast mid-workout cue comparing a checked set against that row's previous session hint.
+ * Final all-time PR flags are computed authoritatively in saveCompletedSession().
+ */
+function isLiveSetPr(s: WorkoutSetEntry): boolean {
+  if (!s.isCompleted) {
+    return false;
+  }
+  const hasPrev = (s.prevWeightKg ?? 0) > 0 || (s.prevReps ?? 0) > 0;
+  if (!hasPrev) {
+    return false;
+  }
+  const curW = s.weightKg ?? 0;
+  const curR = s.reps ?? 0;
+  const curDur = s.durationSec ?? 0;
+  const prevW = s.prevWeightKg ?? 0;
+  const prevR = s.prevReps ?? 0;
+  if (curW > 0 && (curR > 0 || curDur > 0) && curW > prevW) {
+    return true;
+  }
+  if (prevW > 0 && curW === prevW && curR > prevR) {
+    return true;
+  }
+  return prevW === 0 && curW === 0 && prevR > 0 && curR > prevR;
+}
 
 interface SetNumericInputProps {
   value: number | null;
@@ -268,9 +296,20 @@ export default function StrengthWorkoutScreen() {
   const executeSaveWorkout = useCallback(async () => {
     try {
       const result = await finishWorkout();
-      const prLine =
-        result.newPrCount > 0
-          ? `\nNew Weight PRs: ${result.newPrCount}!`
+      const prLines = result.prHighlights.map((pr) => {
+        const valueLabel =
+          pr.weightKg !== null && pr.weightKg > 0
+            ? `${formatWeight(pr.weightKg, settings.weightUnit)}${
+                pr.reps ? ` × ${pr.reps}` : ''
+              }`
+            : pr.reps
+              ? `${pr.reps} reps`
+              : 'New PR';
+        return `• ${pr.exerciseName} — ${valueLabel}`;
+      });
+      const prBlock =
+        prLines.length > 0
+          ? `\n\nNew Personal Records (${prLines.length}):\n${prLines.join('\n')}`
           : '';
       const completedCount = result.sets.filter((s) => s.isCompleted).length;
       const setLabel = completedCount === 1 ? 'set' : 'sets';
@@ -278,7 +317,7 @@ export default function StrengthWorkoutScreen() {
         'Workout Complete',
         `Saved "${result.session.title}" (${formatDurationLabel(
           result.session.durationSec
-        )}, ${completedCount} ${setLabel} logged).${prLine}`,
+        )}, ${completedCount} ${setLabel} logged).${prBlock}`,
         [
           {
             text: 'Back to Home',
@@ -297,7 +336,7 @@ export default function StrengthWorkoutScreen() {
         err instanceof Error ? err.message : 'Please try finishing again.'
       );
     }
-  }, [finishWorkout, router]);
+  }, [finishWorkout, router, settings.weightUnit]);
 
   const handleFinishPress = useCallback(() => {
     if (!draft || saving) {
@@ -509,7 +548,7 @@ export default function StrengthWorkoutScreen() {
                 <Text style={[styles.colSet, styles.colLabel, { color: theme.onSurfaceVariant }]}>
                   SET
                 </Text>
-                <Text style={[styles.colPrev, styles.colLabel, { color: theme.onSurfaceVariant }]}>
+                <Text style={[styles.colPrevHeader, styles.colLabel, { color: theme.onSurfaceVariant }]}>
                   PREV
                 </Text>
                 <Text style={[styles.colNum, styles.colLabel, { color: theme.onSurfaceVariant }]}>
@@ -562,11 +601,21 @@ export default function StrengthWorkoutScreen() {
                         {s.setNumber}
                       </Text>
 
-                      <Text
-                        style={[styles.colPrev, styles.prevText, { color: theme.onSurfaceVariant }]}
-                        numberOfLines={1}>
-                        {prevLabel}
-                      </Text>
+                      <View style={styles.colPrev}>
+                        <Text
+                          style={[styles.prevText, { color: theme.onSurfaceVariant }]}
+                          numberOfLines={1}>
+                          {prevLabel}
+                        </Text>
+                        {isLiveSetPr(s) ? (
+                          <View style={[styles.prChip, { backgroundColor: theme.primary }]}>
+                            <Trophy color={theme.onPrimary} size={10} />
+                            <Text style={[styles.prChipText, { color: theme.onPrimary }]}>
+                              PR
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
 
                       <View style={styles.colNum}>
                         <SetNumericInput
@@ -978,9 +1027,15 @@ const styles = StyleSheet.create({
     width: 34,
     textAlign: 'center',
   },
-  colPrev: {
+  colPrevHeader: {
     flex: 1.1,
     textAlign: 'center',
+  },
+  colPrev: {
+    flex: 1.1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
   },
   colNum: {
     flex: 1,
@@ -1009,6 +1064,19 @@ const styles = StyleSheet.create({
   prevText: {
     fontFamily: Fonts.mono,
     fontSize: FontSizes.labelSm,
+    textAlign: 'center',
+  },
+  prChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: Radii.full,
+  },
+  prChipText: {
+    fontFamily: Fonts.monoBold,
+    fontSize: 10,
   },
   numInput: {
     minHeight: 40,

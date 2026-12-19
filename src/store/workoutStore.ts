@@ -5,6 +5,7 @@ import {
   getPreviousExerciseSets,
   saveActiveDraft,
   saveCompletedSession,
+  type PrHighlight,
 } from '@/db/sessionRepo';
 import { formatDurationLabel } from '@/services/unitConverter';
 import {
@@ -106,6 +107,7 @@ export interface FinishWorkoutResult {
   session: WorkoutSession;
   sets: SetLog[];
   newPrCount: number;
+  prHighlights: PrHighlight[];
 }
 
 interface WorkoutStoreState {

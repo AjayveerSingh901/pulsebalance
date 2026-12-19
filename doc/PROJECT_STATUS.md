@@ -10,9 +10,9 @@
 | Field | Current Value |
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
-| **Current Phase** | Phase 3 — Engine A (Set & Rep Tracker) + Crash Recovery |
-| **Next Active Step** | `3.3` Transactional Save & PR Detection |
-| **Progress** | **15 / 26 steps complete** (Step `3.2` reviewed, tested & pushed) |
+| **Current Phase** | Phase 4 — Engine B (Guided Timer), Engine C (Session Logger) & Background Polish |
+| **Next Active Step** | `4.1` Background-Safe Timer & Hardware Service |
+| **Progress** | **16 / 26 steps complete** (Phase 3 complete — Step `3.3` reviewed, tested & pushed) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
 | **Last Committed Hash** | `ba56deb` (`feat(step-3.2): build Engine A Set & Rep Player with Exercise Picker and live resume`) |
 | **Environment Health** | Expo SDK `~58.1.4` • `expo-doctor` `20/20` • Emulator `Medium_Phone_API_37.0` verified |
@@ -53,7 +53,7 @@ Every step follows this exact loop in order:
 ### Phase 3: Engine A (Set & Rep Tracker) + Crash Recovery
 - [x] **`3.1` Active Workout Store & Crash Recovery** — Build `src/store/workoutStore.ts` with `active_draft` SQLite snapshot persistence and Home's `"Resume Unfinished Workout"` banner.
 - [x] **`3.2` Engine A Player (`src/app/workout/strength.tsx`)** — Exercise card + form tip, editable Set/Weight/Reps table, previous-session hints, `+ Add Set`/`+ Add Exercise`, and sticky bottom-40% Rest Timer (`-15s`/`+15s`/`Skip`) + `Complete Set` CTA.
-- [ ] **`3.3` Transactional Save & PR Detection** — Save completed sessions + sets atomically in `sessionRepo.ts` and flag new personal records (`is_pr`).
+- [x] **`3.3` Transactional Save & PR Detection** — Save completed sessions + sets atomically in `sessionRepo.ts` and flag new personal records (`is_pr`).
 
 ### Phase 4: Engine B (Guided Timer), Engine C (Session Logger) & Background Polish
 - [ ] **`4.1` Background-Safe Timer & Hardware Service** — Implement `src/services/timerService.ts` using epoch timestamp math, `AppState` foreground reconciliation, `expo-notifications`, `expo-haptics`, `expo-audio`, and `expo-keep-awake`.
@@ -94,6 +94,7 @@ Every step follows this exact loop in order:
 | 2026-12-17 | `2.4` + Review + Test | Upgraded Activities Library (`src/app/(tabs)/activities.tsx`) with focus-synced SQLite queries, live search input, 2×2 Quick Focus pillar tiles (`Pillar4` filtering + Clear pill), conditional `My Templates` section, and tappable cards; created `src/app/program/[id].tsx` with ordered movement breakdown, shared `formatWorkDuration`, real `Save Copy` (`createCustomProgram`) & custom `Delete` (`deleteCustomProgram`); added `keyboardShouldPersistTaps="handled"` to `ScreenContainer` (`src/components/ui/screen-container.tsx`) and `slide_from_right` default transition in `_layout.tsx`; passed `tsc`/`lint`/`expo-doctor` (20/20) and live emulator flow (`Quick Focus`, search with open keyboard, `Save Copy`, `My Templates`, `Delete`) on `emulator-5554`. | `src/services/unitConverter.ts`, `src/components/home/routine-preview-modal.tsx`, `src/components/ui/screen-container.tsx`, `src/app/_layout.tsx`, `src/app/(tabs)/activities.tsx`, `src/app/program/[id].tsx`, `doc/PROJECT_STATUS.md` | `51799e4` |
 | 2026-12-18 | `3.1` + Review + Test | Built Zustand active workout store (`src/store/workoutStore.ts`) with serialized SQLite `active_draft` persistence, debounced input saving + flush/discard race protection, epoch rest timers, previous-set hints, transactional `finishWorkout()`, and draft schema parser/summarizer; wired Home's Unfinished Workout recovery banner (`src/app/(tabs)/index.tsx`) to `formatActiveDraftSummary`, `hydrateFromDraft`, and `discardDraft`; applied Stage 3 fixes (async `draftId`/`blockId` guards in `addExercise`/`swapExercise`, `saving` double-tap guard in `finishWorkout`, `sanitizeNullableNonNegative` + `manualDurationSec` validation), passed `tsc`/`lint`/`expo-doctor` (20/20), passed 7/7 store behavioral test groups, and verified live bundle render on `emulator-5554` (`3895 modules`). | `src/store/workoutStore.ts`, `src/app/(tabs)/index.tsx`, `doc/PROJECT_STATUS.md` | `227a1a1` |
 | 2026-12-18 | `3.2` + Review + Test | Built Engine A Set & Rep Player (`src/app/workout/strength.tsx`) with elapsed clock, `AppState` resync, Keep-Awake & Haptics, editable Weight (`kg`/`lbs`) & Reps table (`SetNumericInput`), `PREV` hints, `+ Add Set`/`Remove Set`/`Swap`/`+ Add Exercise`, sticky `-15s`/`+15s`/`Skip` Rest Timer + `Complete Set` CTA, and Finish flow; created searchable full-screen `ExercisePickerModal` (`src/components/workout/exercise-picker-modal.tsx`); wired `Start Workout` (`src/app/program/[id].tsx`) and `Resume` (`src/app/(tabs)/index.tsx`); applied Stage 3 & live emulator fixes (`sanitizeNumericText` single-dot + `0` display, fresh set IDs in `swapExercise`, `pillarFilter = 'all'`, clean `dismissAll` back stack, Android `adjustResize` fix, full-screen `FlatList` Exercise Picker, and singular/plural set alert label); passed `tsc`/`lint`/`expo-doctor` (20/20) and full end-to-end Engine A → SQLite → Home Balance live flow on `emulator-5554`. | `src/app/workout/strength.tsx`, `src/components/workout/exercise-picker-modal.tsx`, `src/app/program/[id].tsx`, `src/app/(tabs)/index.tsx`, `src/store/workoutStore.ts`, `doc/PROJECT_STATUS.md` | `ba56deb` |
+| 2026-12-19 | `3.3` + Review + Test | Hardened transactional save & PR detection in `src/db/sessionRepo.ts` (`selectBestPrSetForExercise`, completed-session `ws.is_completed = 1 AND ws.id != ?` join, finite/non-negative sanitization, weight + bodyweight/top-weight rep PRs, and `prHighlights[]`); propagated `prHighlights` through `src/store/workoutStore.ts`; added live in-set `PR` Trophy badge and detailed PR summary in `src/app/workout/strength.tsx`; applied Stage 3 fixes (block `0`-rep fake Weight PRs allowing weighted holds via `durationSec > 0`, split `colPrevHeader` style); passed `tsc`/`lint`/`expo-doctor` (20/20), 6/6 PR & save behavioral tests, and live `PR` trophy + `Workout Complete` PR alert flow on `emulator-5554`. | `src/db/sessionRepo.ts`, `src/store/workoutStore.ts`, `src/app/workout/strength.tsx`, `doc/PROJECT_STATUS.md` | `Committed` |
 
 ---
 
@@ -198,3 +199,10 @@ Every step follows this exact loop in order:
   - Shared full-screen OLED `<Modal>` with `FlatList` for `+ Add Exercise` and `Swap`, supporting live search above the Android keyboard, 4-pillar chips (`All` default), and quick custom exercise creation via `createCustomExercise()`.
 - **Launch & Resume Entry Wiring (`src/app/program/[id].tsx`, `src/app/(tabs)/index.tsx`, `src/store/workoutStore.ts`):**
   - Launches `/workout/strength` for `set_rep` routines (guarding against overwriting an existing active draft), routes `set_rep` draft `Resume` directly into Engine A, generates fresh set IDs on `swapExercise`, and verified the entire Launch → Set Log → Swap → Minimize/Resume → Finish → Home Balance update live on `emulator-5554`.
+
+### Step `3.3` — Transactional Save & PR Detection
+- **Hardened Save & PR Engine (`src/db/sessionRepo.ts`):**
+  - Added pure `selectBestPrSetForExercise()` supporting Weight PRs (`weightKg > bestWeightKg`) and Rep PRs (same top weight or bodyweight for more reps), flagging at most 1 peak PR set per exercise per session and never flagging a first-ever session.
+  - Joined `workout_sessions` (`ws.is_completed = 1 AND ws.id != ?`) so abandoned/incomplete rows never skew PR history, sanitized all numeric/name fields against `NaN` and negatives, and returned structured `prHighlights[]` alongside `newPrCount`.
+- **Store & Engine A PR Feedback (`src/store/workoutStore.ts`, `src/app/workout/strength.tsx`):**
+  - Passed `prHighlights` through `FinishWorkoutResult`, added a live `PR` trophy badge on completed set rows beating their `PREV` hint (requiring `reps > 0` or `durationSec > 0` for Weight PRs), separated `colPrevHeader`, and listed exact broken PRs formatted in `kg`/`lbs` inside the Workout Complete alert (verified 6/6 behavioral tests + live `emulator-5554` PR save flow).
