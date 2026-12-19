@@ -1,5 +1,3 @@
-import * as Haptics from 'expo-haptics';
-import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useRouter } from 'expo-router';
 import {
   ArrowLeftRight,
@@ -38,6 +36,15 @@ import {
 } from '@/constants/theme';
 import { useSettings } from '@/context/settings-context';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  cancelTimerAlert,
+  getElapsedSec,
+  getRemainingSec,
+  playCueChime,
+  scheduleTimerAlert,
+  setKeepAwake,
+  triggerHaptic,
+} from '@/services/timerService';
 import {
   formatClockSec,
   formatDurationLabel,
@@ -181,16 +188,35 @@ export default function StrengthWorkoutScreen() {
 
   const prevRestSecRef = useRef(0);
 
+  const hasDraft = draft !== null;
+
   // Keep screen awake while active workout is open (if enabled in Settings)
   useEffect(() => {
-    if (!draft || !settings.keepAwakeEnabled) {
+    if (!hasDraft || !settings.keepAwakeEnabled) {
       return;
     }
-    void activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+    setKeepAwake(KEEP_AWAKE_TAG, true);
     return () => {
-      void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+      setKeepAwake(KEEP_AWAKE_TAG, false);
     };
-  }, [draft, settings.keepAwakeEnabled]);
+  }, [hasDraft, settings.keepAwakeEnabled]);
+
+  const restTargetEndMs = draft?.restTimer.targetEndMs ?? null;
+
+  // Schedule/cancel OS backup notification for active rest countdown
+  useEffect(() => {
+    if (restTargetEndMs !== null) {
+      void scheduleTimerAlert(
+        'rest',
+        restTargetEndMs,
+        'Rest Complete',
+        'Time for your next set!',
+        { sound: settings.soundEnabled }
+      );
+      return;
+    }
+    void cancelTimerAlert('rest');
+  }, [restTargetEndMs, settings.soundEnabled]);
 
   // Background flush + foreground timestamp resync + 1s UI tick
   useEffect(() => {
@@ -213,27 +239,27 @@ export default function StrengthWorkoutScreen() {
     };
   }, [flushDraftPersistence]);
 
-  const remainingRestSec = useMemo(() => {
-    const targetEnd = draft?.restTimer.targetEndMs ?? null;
-    if (targetEnd === null) {
-      return 0;
-    }
-    return Math.max(0, Math.ceil((targetEnd - nowMs) / 1000));
-  }, [draft?.restTimer.targetEndMs, nowMs]);
+  const remainingRestSec = useMemo(
+    () => getRemainingSec(restTargetEndMs, nowMs),
+    [restTargetEndMs, nowMs]
+  );
 
-  // Haptic alert when rest timer hits 00:00
+  // Chime + haptic alert when an active rest timer hits 00:00 (not when skipped/cleared)
   useEffect(() => {
     const prev = prevRestSecRef.current;
     prevRestSecRef.current = remainingRestSec;
-    if (prev > 0 && remainingRestSec === 0) {
-      if (settings.hapticsEnabled) {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
-          () => {}
-        );
-      }
+    if (prev > 0 && remainingRestSec === 0 && restTargetEndMs !== null) {
+      playCueChime(settings.soundEnabled);
+      triggerHaptic('complete', settings.hapticsEnabled);
       skipRestTimer();
     }
-  }, [remainingRestSec, settings.hapticsEnabled, skipRestTimer]);
+  }, [
+    remainingRestSec,
+    restTargetEndMs,
+    settings.soundEnabled,
+    settings.hapticsEnabled,
+    skipRestTimer,
+  ]);
 
   const { completedSets, totalSets, nextIncomplete } = useMemo(() => {
     if (!draft) {
@@ -282,9 +308,7 @@ export default function StrengthWorkoutScreen() {
   }, [draft]);
 
   const triggerSetHaptic = useCallback(() => {
-    if (settings.hapticsEnabled) {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    }
+    triggerHaptic('tap', settings.hapticsEnabled);
   }, [settings.hapticsEnabled]);
 
   const handleMinimize = useCallback(() => {
@@ -436,7 +460,7 @@ export default function StrengthWorkoutScreen() {
     );
   }
 
-  const elapsedSec = Math.max(0, Math.floor((nowMs - draft.startedAtMs) / 1000));
+  const elapsedSec = getElapsedSec(draft.startedAtMs, 0, nowMs);
   const weightUnit = settings.weightUnit;
 
   return (
