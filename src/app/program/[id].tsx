@@ -188,7 +188,7 @@ export default function ProgramPreviewScreen() {
   }, [program, mutating, router]);
 
   const launchProgramWorkout = useCallback(
-    async (targetRoute: '/workout/strength' | '/workout/timer') => {
+    async (targetRoute: '/workout/strength' | '/workout/timer' | '/workout/session') => {
       if (!program || mutating) {
         return;
       }
@@ -214,33 +214,26 @@ export default function ProgramPreviewScreen() {
     if (!program || mutating) {
       return;
     }
-    const targetRoute =
+    const targetRoute: '/workout/strength' | '/workout/timer' | '/workout/session' =
       program.engineType === 'set_rep'
         ? '/workout/strength'
         : program.engineType === 'guided_timer'
           ? '/workout/timer'
-          : null;
-    if (targetRoute) {
-      const existing =
-        useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
-      if (existing) {
-        Alert.alert(
-          'Replace Unfinished Workout?',
-          'You already have an unfinished workout draft saved. Starting this routine will replace it.',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Start New', onPress: () => void launchProgramWorkout(targetRoute) },
-          ]
-        );
-        return;
-      }
-      await launchProgramWorkout(targetRoute);
+          : '/workout/session';
+    const existing =
+      useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
+    if (existing) {
+      Alert.alert(
+        'Replace Unfinished Workout?',
+        'You already have an unfinished workout draft saved. Starting this routine will replace it.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Start New', onPress: () => void launchProgramWorkout(targetRoute) },
+        ]
+      );
       return;
     }
-    Alert.alert(
-      'Session Logger Next in Step 4.3',
-      `"${program.title}" runs on ${ENGINE_LABELS[program.engineType]}. The Session Logger player launches in Step 4.3.`
-    );
+    await launchProgramWorkout(targetRoute);
   }, [program, mutating, launchProgramWorkout]);
 
   const pillar = program ? Pillars[program.pillar4] : Pillars.mobility;

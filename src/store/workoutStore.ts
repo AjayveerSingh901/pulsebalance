@@ -7,7 +7,7 @@ import {
   saveCompletedSession,
   type PrHighlight,
 } from '@/db/sessionRepo';
-import { formatDurationLabel } from '@/services/unitConverter';
+import { formatClockSec, formatDurationLabel } from '@/services/unitConverter';
 import {
   CATEGORY_TO_PILLAR,
   type ActiveDraft,
@@ -1266,17 +1266,41 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
               )
             : Math.max(1, Math.round((endedAt - current.startedAtMs) / 1000));
 
-      const flatSets = current.exercises.flatMap((ex) =>
-        ex.sets.map((s) => ({
-          exerciseId: ex.exerciseId,
-          exerciseNameSnap: ex.name,
-          setNumber: s.setNumber,
-          weightKg: s.weightKg,
-          reps: s.reps,
-          durationSec: s.durationSec,
-          isCompleted: s.isCompleted,
-        }))
-      );
+      const flatSets =
+        current.engineType === 'session_log'
+          ? []
+          : current.exercises.flatMap((ex) =>
+              ex.sets.map((s) => ({
+                exerciseId: ex.exerciseId,
+                exerciseNameSnap: ex.name,
+                setNumber: s.setNumber,
+                weightKg: s.weightKg,
+                reps: s.reps,
+                durationSec: s.durationSec,
+                isCompleted: s.isCompleted,
+              }))
+            );
+
+      const shouldIncludeLaps =
+        current.engineType === 'session_log' &&
+        (manualSec === null || manualSec <= 0) &&
+        current.stopwatch.lapsMs.length > 0;
+      const lapsSummary = shouldIncludeLaps
+        ? current.stopwatch.lapsMs
+            .map((totalMs, idx) => {
+              const prevMs = idx > 0 ? current.stopwatch.lapsMs[idx - 1] : 0;
+              const split = formatClockSec(Math.floor(Math.max(0, totalMs - prevMs) / 1000));
+              const total = formatClockSec(Math.floor(Math.max(0, totalMs) / 1000));
+              return `Lap ${idx + 1}: +${split} (${total})`;
+            })
+            .join('\n')
+        : '';
+      const trimmedNotes = current.notes.trim();
+      const finalNotes = lapsSummary
+        ? trimmedNotes
+          ? `${trimmedNotes}\n\nLaps:\n${lapsSummary}`
+          : `Laps:\n${lapsSummary}`
+        : current.notes;
 
       try {
         const result = await saveCompletedSession({
@@ -1290,7 +1314,7 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
           durationSec: computedElapsedSec,
           distanceMeters: current.distanceMeters,
           effort: current.effort,
-          notes: current.notes,
+          notes: finalNotes,
           sets: flatSets,
         });
         set({ draft: null, saving: false, lastError: null });

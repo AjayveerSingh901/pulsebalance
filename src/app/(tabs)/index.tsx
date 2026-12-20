@@ -259,11 +259,7 @@ export default function HomeScreen() {
       router.push('/workout/timer');
       return;
     }
-    const summary = formatActiveDraftSummary(activeDraft);
-    Alert.alert(
-      'Workout Draft Restored',
-      `Restored "${restored.title}" (${summary.progressLabel}) into the active workout store. The Session Logger player opens in Step 4.3.`
-    );
+    router.push('/workout/session');
   }, [activeDraft, router]);
 
   const primarySuggestion = suggestion.primary;
