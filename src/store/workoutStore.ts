@@ -137,6 +137,11 @@ interface WorkoutStoreState {
   adjustRestTimer: (deltaSec: number) => void;
   skipRestTimer: () => void;
 
+  pauseGuidedTimer: () => void;
+  resumeGuidedTimer: () => void;
+  advanceGuidedStep: () => boolean;
+  prevGuidedStep: () => void;
+
   updateSessionMeta: (
     patch: Partial<
       Pick<ActiveWorkoutDraft, 'title' | 'notes' | 'distanceMeters' | 'effort' | 'stopwatch'>
@@ -238,6 +243,12 @@ function createInitialDraft(params: {
   exercises: WorkoutExerciseBlock[];
 }): ActiveWorkoutDraft {
   const now = Date.now();
+  const firstWorkSec =
+    params.exercises[0]?.workSec && params.exercises[0].workSec > 0
+      ? params.exercises[0].workSec
+      : 30;
+  const shouldAutoStartGuided =
+    params.engineType === 'guided_timer' && params.exercises.length > 0;
   return {
     version: 1,
     draftId: createId(),
@@ -260,7 +271,7 @@ function createInitialDraft(params: {
     guidedCursor: {
       exerciseIndex: 0,
       phase: 'work',
-      targetEndMs: null,
+      targetEndMs: shouldAutoStartGuided ? now + firstWorkSec * 1000 : null,
       pausedRemainingMs: null,
     },
     stopwatch: {
@@ -515,15 +526,24 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
 
       const exercises: WorkoutExerciseBlock[] = program.items.map((item) => {
         const prev = prevMap.get(item.exerciseId) ?? [];
+        const isGuided = program.engineType === 'guided_timer';
+        const effectiveWorkSec = isGuided && item.workSec <= 0 ? 30 : item.workSec;
+        const baseSets = buildSetsFromPrev(item.targetSets, item.targetReps, prev);
         return {
           id: createId(),
           exerciseId: item.exerciseId,
           name: item.exerciseName,
           equipment: item.equipment,
           formCue: item.formCue,
-          workSec: item.workSec,
-          restSec: item.restSec > 0 ? item.restSec : restDefault,
-          sets: buildSetsFromPrev(item.targetSets, item.targetReps, prev),
+          workSec: effectiveWorkSec,
+          restSec: isGuided
+            ? clampRestSec(item.restSec, 0)
+            : item.restSec > 0
+              ? item.restSec
+              : restDefault,
+          sets: isGuided
+            ? baseSets.map((s) => ({ ...s, durationSec: effectiveWorkSec }))
+            : baseSets,
         };
       });
 
@@ -547,17 +567,29 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
       const rawExercises = input.exercises ?? [];
       const prevMap = await fetchPreviousSetsMap(rawExercises.map((item) => item.exercise.id));
 
+      const isGuided = input.engineType === 'guided_timer';
       const exercises: WorkoutExerciseBlock[] = rawExercises.map((item) => {
         const prev = prevMap.get(item.exercise.id) ?? [];
+        const rawWorkSec = item.workSec ?? 45;
+        const effectiveWorkSec = isGuided && rawWorkSec <= 0 ? 30 : rawWorkSec;
+        const baseSets = buildSetsFromPrev(
+          item.targetSets ?? (isGuided ? 1 : 3),
+          item.targetReps ?? (isGuided ? 1 : 10),
+          prev
+        );
         return {
           id: createId(),
           exerciseId: item.exercise.id,
           name: item.exercise.name,
           equipment: item.exercise.equipment,
           formCue: item.exercise.formCue,
-          workSec: item.workSec ?? 45,
-          restSec: clampRestSec(item.restSec, restDefault),
-          sets: buildSetsFromPrev(item.targetSets ?? 3, item.targetReps ?? 10, prev),
+          workSec: effectiveWorkSec,
+          restSec: isGuided
+            ? clampRestSec(item.restSec, 0)
+            : clampRestSec(item.restSec, restDefault),
+          sets: isGuided
+            ? baseSets.map((s) => ({ ...s, durationSec: effectiveWorkSec }))
+            : baseSets,
         };
       });
 
@@ -927,6 +959,244 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
             targetEndMs: null,
             pausedRemainingMs: null,
             totalDurationSec: 0,
+          },
+        },
+      });
+      schedulePersist(0);
+    },
+
+    pauseGuidedTimer: () => {
+      const current = get().draft;
+      if (!current || current.engineType !== 'guided_timer') {
+        return;
+      }
+      const { targetEndMs, pausedRemainingMs } = current.guidedCursor;
+      if (targetEndMs === null) {
+        if (pausedRemainingMs !== null) {
+          return;
+        }
+        const ex = current.exercises[current.guidedCursor.exerciseIndex];
+        const fallbackSec =
+          current.guidedCursor.phase === 'rest'
+            ? clampRestSec(ex?.restSec, 0)
+            : ex && ex.workSec > 0
+              ? ex.workSec
+              : 30;
+        set({
+          draft: {
+            ...current,
+            guidedCursor: {
+              ...current.guidedCursor,
+              targetEndMs: null,
+              pausedRemainingMs: fallbackSec * 1000,
+            },
+          },
+        });
+        schedulePersist(0);
+        return;
+      }
+      const remainingMs = Math.max(0, targetEndMs - Date.now());
+      set({
+        draft: {
+          ...current,
+          guidedCursor: {
+            ...current.guidedCursor,
+            targetEndMs: null,
+            pausedRemainingMs: remainingMs,
+          },
+        },
+      });
+      schedulePersist(0);
+    },
+
+    resumeGuidedTimer: () => {
+      const current = get().draft;
+      if (!current || current.engineType !== 'guided_timer') {
+        return;
+      }
+      const { exerciseIndex, phase, targetEndMs, pausedRemainingMs } =
+        current.guidedCursor;
+      if (targetEndMs !== null) {
+        return;
+      }
+      const ex = current.exercises[exerciseIndex];
+      const fallbackSec =
+        phase === 'rest'
+          ? clampRestSec(ex?.restSec, 0)
+          : ex && ex.workSec > 0
+            ? ex.workSec
+            : 30;
+      const resumeMs =
+        typeof pausedRemainingMs === 'number' &&
+        Number.isFinite(pausedRemainingMs) &&
+        pausedRemainingMs > 0
+          ? pausedRemainingMs
+          : fallbackSec * 1000;
+      set({
+        draft: {
+          ...current,
+          guidedCursor: {
+            exerciseIndex,
+            phase,
+            targetEndMs: Date.now() + resumeMs,
+            pausedRemainingMs: null,
+          },
+        },
+      });
+      schedulePersist(0);
+    },
+
+    advanceGuidedStep: () => {
+      const current = get().draft;
+      if (
+        !current ||
+        current.engineType !== 'guided_timer' ||
+        current.exercises.length === 0
+      ) {
+        return true;
+      }
+      const now = Date.now();
+      const idx = Math.min(
+        current.exercises.length - 1,
+        Math.max(0, current.guidedCursor.exerciseIndex)
+      );
+      const activeEx = current.exercises[idx];
+      const isLast = idx >= current.exercises.length - 1;
+
+      const markCompleted = (exercises: WorkoutExerciseBlock[], targetIdx: number) =>
+        exercises.map((ex, eIdx) => {
+          if (eIdx !== targetIdx) {
+            return ex;
+          }
+          const durationSec = ex.workSec > 0 ? ex.workSec : 30;
+          return {
+            ...ex,
+            sets: ex.sets.map((s, sIdx) =>
+              sIdx === 0 ? { ...s, isCompleted: true, durationSec } : s
+            ),
+          };
+        });
+
+      if (current.guidedCursor.phase === 'work') {
+        const updatedExercises = markCompleted(current.exercises, idx);
+        if (!isLast && activeEx.restSec > 0) {
+          set({
+            draft: {
+              ...current,
+              exercises: updatedExercises,
+              guidedCursor: {
+                exerciseIndex: idx,
+                phase: 'rest',
+                targetEndMs: now + activeEx.restSec * 1000,
+                pausedRemainingMs: null,
+              },
+            },
+          });
+          schedulePersist(0);
+          return false;
+        }
+        if (!isLast) {
+          const nextIdx = idx + 1;
+          const nextWorkSec =
+            updatedExercises[nextIdx].workSec > 0
+              ? updatedExercises[nextIdx].workSec
+              : 30;
+          set({
+            draft: {
+              ...current,
+              exercises: updatedExercises,
+              guidedCursor: {
+                exerciseIndex: nextIdx,
+                phase: 'work',
+                targetEndMs: now + nextWorkSec * 1000,
+                pausedRemainingMs: null,
+              },
+            },
+          });
+          schedulePersist(0);
+          return false;
+        }
+        set({
+          draft: {
+            ...current,
+            exercises: updatedExercises,
+            guidedCursor: {
+              exerciseIndex: idx,
+              phase: 'work',
+              targetEndMs: null,
+              pausedRemainingMs: 0,
+            },
+          },
+        });
+        schedulePersist(0);
+        return true;
+      }
+
+      // Currently in 'rest' -> advance to next movement's 'work' phase
+      if (!isLast) {
+        const nextIdx = idx + 1;
+        const nextWorkSec =
+          current.exercises[nextIdx].workSec > 0
+            ? current.exercises[nextIdx].workSec
+            : 30;
+        set({
+          draft: {
+            ...current,
+            guidedCursor: {
+              exerciseIndex: nextIdx,
+              phase: 'work',
+              targetEndMs: now + nextWorkSec * 1000,
+              pausedRemainingMs: null,
+            },
+          },
+        });
+        schedulePersist(0);
+        return false;
+      }
+
+      set({
+        draft: {
+          ...current,
+          guidedCursor: {
+            exerciseIndex: idx,
+            phase: 'work',
+            targetEndMs: null,
+            pausedRemainingMs: 0,
+          },
+        },
+      });
+      schedulePersist(0);
+      return true;
+    },
+
+    prevGuidedStep: () => {
+      const current = get().draft;
+      if (
+        !current ||
+        current.engineType !== 'guided_timer' ||
+        current.exercises.length === 0
+      ) {
+        return;
+      }
+      const now = Date.now();
+      const idx = Math.min(
+        current.exercises.length - 1,
+        Math.max(0, current.guidedCursor.exerciseIndex)
+      );
+      const targetIdx =
+        current.guidedCursor.phase === 'rest' ? idx : Math.max(0, idx - 1);
+      const targetWorkSec =
+        current.exercises[targetIdx].workSec > 0
+          ? current.exercises[targetIdx].workSec
+          : 30;
+      set({
+        draft: {
+          ...current,
+          guidedCursor: {
+            exerciseIndex: targetIdx,
+            phase: 'work',
+            targetEndMs: now + targetWorkSec * 1000,
+            pausedRemainingMs: null,
           },
         },
       });

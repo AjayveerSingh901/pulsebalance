@@ -255,10 +255,14 @@ export default function HomeScreen() {
       router.push('/workout/strength');
       return;
     }
+    if (restored.engineType === 'guided_timer') {
+      router.push('/workout/timer');
+      return;
+    }
     const summary = formatActiveDraftSummary(activeDraft);
     Alert.alert(
       'Workout Draft Restored',
-      `Restored "${restored.title}" (${summary.progressLabel}) into the active workout store. Timer & Session Logger players open in Phase 4.`
+      `Restored "${restored.title}" (${summary.progressLabel}) into the active workout store. The Session Logger player opens in Step 4.3.`
     );
   }, [activeDraft, router]);
 

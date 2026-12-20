@@ -187,31 +187,40 @@ export default function ProgramPreviewScreen() {
     );
   }, [program, mutating, router]);
 
-  const launchStrengthWorkout = useCallback(async () => {
-    if (!program || mutating) {
-      return;
-    }
-    setMutating(true);
-    try {
-      await useWorkoutStore
-        .getState()
-        .startFromProgram(program, settings.defaultRestSec);
-      router.push('/workout/strength');
-    } catch (err) {
-      Alert.alert(
-        'Could Not Start Workout',
-        err instanceof Error ? err.message : 'Unable to start workout.'
-      );
-    } finally {
-      setMutating(false);
-    }
-  }, [program, mutating, settings.defaultRestSec, router]);
+  const launchProgramWorkout = useCallback(
+    async (targetRoute: '/workout/strength' | '/workout/timer') => {
+      if (!program || mutating) {
+        return;
+      }
+      setMutating(true);
+      try {
+        await useWorkoutStore
+          .getState()
+          .startFromProgram(program, settings.defaultRestSec);
+        router.push(targetRoute);
+      } catch (err) {
+        Alert.alert(
+          'Could Not Start Workout',
+          err instanceof Error ? err.message : 'Unable to start workout.'
+        );
+      } finally {
+        setMutating(false);
+      }
+    },
+    [program, mutating, settings.defaultRestSec, router]
+  );
 
   const handleStartWorkout = useCallback(async () => {
     if (!program || mutating) {
       return;
     }
-    if (program.engineType === 'set_rep') {
+    const targetRoute =
+      program.engineType === 'set_rep'
+        ? '/workout/strength'
+        : program.engineType === 'guided_timer'
+          ? '/workout/timer'
+          : null;
+    if (targetRoute) {
       const existing =
         useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
       if (existing) {
@@ -220,19 +229,19 @@ export default function ProgramPreviewScreen() {
           'You already have an unfinished workout draft saved. Starting this routine will replace it.',
           [
             { text: 'Cancel', style: 'cancel' },
-            { text: 'Start New', onPress: () => void launchStrengthWorkout() },
+            { text: 'Start New', onPress: () => void launchProgramWorkout(targetRoute) },
           ]
         );
         return;
       }
-      await launchStrengthWorkout();
+      await launchProgramWorkout(targetRoute);
       return;
     }
     Alert.alert(
-      'Workout Player Next in Phase 4',
-      `"${program.title}" runs on ${ENGINE_LABELS[program.engineType]}. Live Timer and Session Logger players launch in Phase 4.`
+      'Session Logger Next in Step 4.3',
+      `"${program.title}" runs on ${ENGINE_LABELS[program.engineType]}. The Session Logger player launches in Step 4.3.`
     );
-  }, [program, mutating, launchStrengthWorkout]);
+  }, [program, mutating, launchProgramWorkout]);
 
   const pillar = program ? Pillars[program.pillar4] : Pillars.mobility;
 
