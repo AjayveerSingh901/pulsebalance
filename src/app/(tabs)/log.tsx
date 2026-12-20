@@ -1,65 +1,347 @@
-import { Activity, Dumbbell, Timer } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import {
+  Activity,
+  ChevronRight,
+  Dumbbell,
+  Plus,
+  RotateCcw,
+  Timer,
+} from 'lucide-react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/ui/screen-container';
 import { SurfaceCard } from '@/components/ui/surface-card';
-import { Fonts, FontSizes, Pillars, Radii } from '@/constants/theme';
+import {
+  Fonts,
+  FontSizes,
+  Pillars,
+  Radii,
+  Spacing,
+  TouchTargets,
+} from '@/constants/theme';
+import { useSettings } from '@/context/settings-context';
+import { getActiveDraft } from '@/db/sessionRepo';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  formatActiveDraftSummary,
+  useWorkoutStore,
+} from '@/store/workoutStore';
+import {
+  CATEGORY_LABELS,
+  type ActiveDraft,
+  type Category9,
+} from '@/types/workout';
 
-const ENGINES = [
-  {
-    title: 'Gym, Strength & Bodyweight',
-    subtitle: 'Set & Rep Tracker with automatic rest timers',
-    color: Pillars.strength.color,
-    container: Pillars.strength.container,
-    Icon: Dumbbell,
-  },
-  {
-    title: 'Home, HIIT, Yoga & Stretching',
-    subtitle: 'Guided Interval & Hold Timer with audio/haptic cues',
-    color: Pillars.mobility.color,
-    container: Pillars.mobility.container,
-    Icon: Timer,
-  },
-  {
-    title: 'Cardio, Running & Sports',
-    subtitle: 'Live stopwatch, laps, or quick past-session log',
-    color: Pillars.cardio.color,
-    container: Pillars.cardio.container,
-    Icon: Activity,
-  },
+const SESSION_QUICK_CATS: { category: Category9; label: string; color: string }[] = [
+  { category: 'cardio', label: 'Cardio', color: Pillars.cardio.color },
+  { category: 'running', label: 'Running', color: Pillars.cardio.color },
+  { category: 'sports', label: 'Sports', color: Pillars.sports.color },
 ];
 
 export default function LogHubScreen() {
   const theme = useTheme();
+  const router = useRouter();
+  const { settings } = useSettings();
+
+  const [activeDraft, setActiveDraft] = useState<ActiveDraft | null>(null);
+  const [launching, setLaunching] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getActiveDraft()
+        .then((row) => {
+          if (active) {
+            setActiveDraft(row);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setActiveDraft(null);
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }, [])
+  );
+
+  const draftSummary = useMemo(
+    () => (activeDraft ? formatActiveDraftSummary(activeDraft) : null),
+    [activeDraft]
+  );
+
+  const guardAndLaunch = useCallback(
+    async (action: () => Promise<void>) => {
+      if (launching) {
+        return;
+      }
+      const existing =
+        useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
+      if (existing) {
+        Alert.alert(
+          'Replace Unfinished Workout?',
+          'You already have a saved workout draft. Starting a new quick session will replace it.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Start New',
+              onPress: () => {
+                setLaunching(true);
+                void action()
+                  .catch((err) => {
+                    Alert.alert(
+                      'Could Not Start',
+                      err instanceof Error ? err.message : 'Please try again.'
+                    );
+                  })
+                  .finally(() => setLaunching(false));
+              },
+            },
+          ]
+        );
+        return;
+      }
+      setLaunching(true);
+      try {
+        await action();
+      } catch (err) {
+        Alert.alert(
+          'Could Not Start',
+          err instanceof Error ? err.message : 'Please try again.'
+        );
+      } finally {
+        setLaunching(false);
+      }
+    },
+    [launching]
+  );
+
+  const handleStartEmptyStrength = useCallback(() => {
+    void guardAndLaunch(async () => {
+      await useWorkoutStore.getState().startBlankWorkout({
+        title: 'Quick Strength Session',
+        category9: 'strength',
+        engineType: 'set_rep',
+        defaultRestSec: settings.defaultRestSec,
+      });
+      router.push('/workout/strength');
+    });
+  }, [guardAndLaunch, settings.defaultRestSec, router]);
+
+  const handleStartQuickSession = useCallback(
+    (category: Category9) => {
+      void guardAndLaunch(async () => {
+        await useWorkoutStore.getState().startBlankWorkout({
+          title: `${CATEGORY_LABELS[category]} Session`,
+          category9: category,
+          engineType: 'session_log',
+          defaultRestSec: settings.defaultRestSec,
+        });
+        router.push('/workout/session');
+      });
+    },
+    [guardAndLaunch, settings.defaultRestSec, router]
+  );
+
+  const handleResumeDraft = useCallback(() => {
+    if (!activeDraft) {
+      return;
+    }
+    const restored = useWorkoutStore.getState().hydrateFromDraft(activeDraft);
+    if (!restored) {
+      Alert.alert(
+        'Corrupted Workout Draft',
+        'This saved draft could not be restored cleanly. Would you like to clear it?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Clear Draft',
+            style: 'destructive',
+            onPress: () => {
+              void useWorkoutStore
+                .getState()
+                .discardDraft()
+                .then(() => setActiveDraft(null))
+                .catch(() => {});
+            },
+          },
+        ]
+      );
+      return;
+    }
+    if (restored.engineType === 'set_rep') {
+      router.push('/workout/strength');
+      return;
+    }
+    if (restored.engineType === 'guided_timer') {
+      router.push('/workout/timer');
+      return;
+    }
+    router.push('/workout/session');
+  }, [activeDraft, router]);
 
   return (
     <ScreenContainer>
       <View>
-        <Text style={[styles.title, { color: theme.onSurface }]}>Start or Log a Workout</Text>
+        <Text style={[styles.title, { color: theme.onSurface }]}>
+          Start or Log a Workout
+        </Text>
         <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
           All 9 activities powered by 3 flexible engines
         </Text>
       </View>
 
+      {activeDraft && draftSummary ? (
+        <SurfaceCard style={[styles.resumeCard, { borderColor: theme.primary }]}>
+          <View style={styles.resumeTop}>
+            <RotateCcw color={theme.primary} size={18} />
+            <Text style={[styles.resumeEyebrow, { color: theme.primary }]}>
+              UNFINISHED WORKOUT
+            </Text>
+          </View>
+          <Text style={[styles.resumeTitle, { color: theme.onSurface }]}>
+            {draftSummary.title}
+          </Text>
+          <Text style={[styles.resumeMeta, { color: theme.onSurfaceVariant }]}>
+            {draftSummary.progressLabel}
+          </Text>
+          <Pressable
+            onPress={handleResumeDraft}
+            style={({ pressed }) => [
+              styles.resumeBtn,
+              { backgroundColor: theme.primary, opacity: pressed ? 0.86 : 1 },
+            ]}>
+            <Text style={[styles.resumeBtnText, { color: theme.onPrimary }]}>
+              Resume Workout
+            </Text>
+          </Pressable>
+        </SurfaceCard>
+      ) : null}
+
       <View style={styles.list}>
-        {ENGINES.map((engine) => {
-          const Icon = engine.Icon;
-          return (
-            <SurfaceCard key={engine.title} style={styles.rowCard}>
-              <View style={[styles.iconBox, { backgroundColor: engine.container }]}>
-                <Icon color={engine.color} size={22} />
-              </View>
-              <View style={styles.cardText}>
-                <Text style={[styles.cardTitle, { color: theme.onSurface }]}>{engine.title}</Text>
-                <Text style={[styles.cardSubtitle, { color: theme.onSurfaceVariant }]}>
-                  {engine.subtitle}
+        {/* Engine A: Empty Strength Workout */}
+        <Pressable
+          disabled={launching}
+          onPress={handleStartEmptyStrength}
+          style={({ pressed }) => [{ opacity: pressed || launching ? 0.82 : 1 }]}>
+          <SurfaceCard style={styles.rowCard}>
+            <View
+              style={[
+                styles.iconBox,
+                { backgroundColor: Pillars.strength.container },
+              ]}>
+              <Dumbbell color={Pillars.strength.color} size={22} />
+            </View>
+            <View style={styles.cardText}>
+              <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
+                Empty Strength Workout
+              </Text>
+              <Text
+                style={[styles.cardSubtitle, { color: theme.onSurfaceVariant }]}>
+                Engine A • Add exercises as you go with rest timers
+              </Text>
+            </View>
+            <ChevronRight color={theme.onSurfaceVariant} size={20} />
+          </SurfaceCard>
+        </Pressable>
+
+        {/* Engine B: Guided Timer Flows */}
+        <Pressable
+          onPress={() => router.push('/(tabs)/activities')}
+          style={({ pressed }) => [{ opacity: pressed ? 0.82 : 1 }]}>
+          <SurfaceCard style={styles.rowCard}>
+            <View
+              style={[
+                styles.iconBox,
+                { backgroundColor: Pillars.mobility.container },
+              ]}>
+              <Timer color={Pillars.mobility.color} size={22} />
+            </View>
+            <View style={styles.cardText}>
+              <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
+                Guided Timer Flows
+              </Text>
+              <Text
+                style={[styles.cardSubtitle, { color: theme.onSurfaceVariant }]}>
+                Engine B • Browse Yoga, Stretching, HIIT & Home routines
+              </Text>
+            </View>
+            <ChevronRight color={theme.onSurfaceVariant} size={20} />
+          </SurfaceCard>
+        </Pressable>
+
+        {/* Engine C: Quick Cardio / Running / Sports Logger */}
+        <SurfaceCard style={styles.sessionCard}>
+          <View style={styles.sessionTop}>
+            <View
+              style={[
+                styles.iconBox,
+                { backgroundColor: Pillars.cardio.container },
+              ]}>
+              <Activity color={Pillars.cardio.color} size={22} />
+            </View>
+            <View style={styles.cardText}>
+              <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
+                Cardio, Running & Sports
+              </Text>
+              <Text
+                style={[styles.cardSubtitle, { color: theme.onSurfaceVariant }]}>
+                Engine C • Live stopwatch, laps, or log a past session
+              </Text>
+            </View>
+          </View>
+          <View style={styles.quickCatRow}>
+            {SESSION_QUICK_CATS.map((item) => (
+              <Pressable
+                key={item.category}
+                disabled={launching}
+                onPress={() => handleStartQuickSession(item.category)}
+                style={({ pressed }) => [
+                  styles.quickCatBtn,
+                  {
+                    backgroundColor: theme.surfaceContainerHigh,
+                    borderColor: theme.outlineVariant,
+                    opacity: pressed || launching ? 0.78 : 1,
+                  },
+                ]}>
+                <View
+                  style={[styles.catDot, { backgroundColor: item.color }]}
+                />
+                <Text
+                  style={[styles.quickCatText, { color: theme.onSurface }]}>
+                  {item.label}
                 </Text>
-              </View>
-            </SurfaceCard>
-          );
-        })}
+              </Pressable>
+            ))}
+          </View>
+        </SurfaceCard>
       </View>
+
+      {/* Create Custom Template */}
+      <Pressable
+        onPress={() => router.push('/builder')}
+        style={({ pressed }) => [
+          styles.builderBtn,
+          {
+            backgroundColor: theme.primaryContainer,
+            borderColor: theme.primary,
+            opacity: pressed ? 0.85 : 1,
+          },
+        ]}>
+        <Plus color={theme.primary} size={22} />
+        <View style={styles.builderTextWrap}>
+          <Text style={[styles.builderTitle, { color: theme.onPrimaryContainer }]}>
+            Create Custom Template
+          </Text>
+          <Text
+            style={[styles.builderSubtitle, { color: theme.onSurfaceVariant }]}>
+            Build & save reusable routines offline
+          </Text>
+        </View>
+        <ChevronRight color={theme.primary} size={20} />
+      </Pressable>
     </ScreenContainer>
   );
 }
@@ -75,10 +357,51 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.bodySm,
     marginTop: 4,
   },
+  resumeCard: {
+    borderWidth: 1,
+    gap: 6,
+  },
+  resumeTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  resumeEyebrow: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 11,
+    letterSpacing: 0.8,
+  },
+  resumeTitle: {
+    fontFamily: Fonts.display,
+    fontSize: FontSizes.headlineMd,
+  },
+  resumeMeta: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
+  },
+  resumeBtn: {
+    marginTop: Spacing.one,
+    minHeight: TouchTargets.minTap,
+    borderRadius: Radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resumeBtnText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleSm,
+  },
   list: {
     gap: 12,
   },
   rowCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  sessionCard: {
+    gap: Spacing.two + 4,
+  },
+  sessionTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
@@ -102,5 +425,49 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontSize: FontSizes.bodySm,
     lineHeight: 18,
+  },
+  quickCatRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  quickCatBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  catDot: {
+    width: 8,
+    height: 8,
+    borderRadius: Radii.full,
+  },
+  quickCatText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelMd,
+  },
+  builderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: Radii.lg,
+    padding: Spacing.three,
+    minHeight: 68,
+  },
+  builderTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  builderTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleMd,
+  },
+  builderSubtitle: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
   },
 });

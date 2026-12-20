@@ -44,8 +44,6 @@ import {
 } from '@/services/timerService';
 import {
   formatClockSec,
-  formatDistance,
-  formatDurationLabel,
   toCanonicalMeters,
   toDisplayDistance,
 } from '@/services/unitConverter';
@@ -480,29 +478,9 @@ export default function SessionLoggerScreen() {
     }
 
     try {
-      const result = await finishWorkout();
+      await finishWorkout();
       triggerHaptic('complete', settings.hapticsEnabled);
-      const distLine =
-        result.session.distanceMeters && result.session.distanceMeters > 0
-          ? ` • ${formatDistance(result.session.distanceMeters, distanceUnit)}`
-          : '';
-      Alert.alert(
-        'Session Saved',
-        `Saved "${result.session.title}" (${formatDurationLabel(
-          result.session.durationSec
-        )}${distLine}).`,
-        [
-          {
-            text: 'Back to Home',
-            onPress: () => {
-              if (router.canDismiss()) {
-                router.dismissAll();
-              }
-              router.replace('/(tabs)');
-            },
-          },
-        ]
-      );
+      router.replace('/workout/summary');
     } catch (err) {
       Alert.alert(
         'Could Not Save Session',
@@ -519,7 +497,6 @@ export default function SessionLoggerScreen() {
     updateSessionMeta,
     finishWorkout,
     settings.hapticsEnabled,
-    distanceUnit,
     router,
   ]);
 

@@ -47,8 +47,6 @@ import {
 } from '@/services/timerService';
 import {
   formatClockSec,
-  formatDurationLabel,
-  formatWeight,
   toCanonicalKg,
   toDisplayWeight,
 } from '@/services/unitConverter';
@@ -319,48 +317,15 @@ export default function StrengthWorkoutScreen() {
 
   const executeSaveWorkout = useCallback(async () => {
     try {
-      const result = await finishWorkout();
-      const prLines = result.prHighlights.map((pr) => {
-        const valueLabel =
-          pr.weightKg !== null && pr.weightKg > 0
-            ? `${formatWeight(pr.weightKg, settings.weightUnit)}${
-                pr.reps ? ` × ${pr.reps}` : ''
-              }`
-            : pr.reps
-              ? `${pr.reps} reps`
-              : 'New PR';
-        return `• ${pr.exerciseName} — ${valueLabel}`;
-      });
-      const prBlock =
-        prLines.length > 0
-          ? `\n\nNew Personal Records (${prLines.length}):\n${prLines.join('\n')}`
-          : '';
-      const completedCount = result.sets.filter((s) => s.isCompleted).length;
-      const setLabel = completedCount === 1 ? 'set' : 'sets';
-      Alert.alert(
-        'Workout Complete',
-        `Saved "${result.session.title}" (${formatDurationLabel(
-          result.session.durationSec
-        )}, ${completedCount} ${setLabel} logged).${prBlock}`,
-        [
-          {
-            text: 'Back to Home',
-            onPress: () => {
-              if (router.canDismiss()) {
-                router.dismissAll();
-              }
-              router.replace('/(tabs)');
-            },
-          },
-        ]
-      );
+      await finishWorkout();
+      router.replace('/workout/summary');
     } catch (err) {
       Alert.alert(
         'Could Not Save Workout',
         err instanceof Error ? err.message : 'Please try finishing again.'
       );
     }
-  }, [finishWorkout, router, settings.weightUnit]);
+  }, [finishWorkout, router]);
 
   const handleFinishPress = useCallback(() => {
     if (!draft || saving) {
@@ -395,13 +360,17 @@ export default function StrengthWorkoutScreen() {
     if (!draft || saving) {
       return;
     }
+    if (totalSets === 0) {
+      setPickerState({ visible: true, mode: 'add' });
+      return;
+    }
     if (nextIncomplete) {
       triggerSetHaptic();
       toggleSetComplete(nextIncomplete.exerciseIndex, nextIncomplete.setIndex);
       return;
     }
     handleFinishPress();
-  }, [draft, saving, nextIncomplete, triggerSetHaptic, toggleSetComplete, handleFinishPress]);
+  }, [draft, saving, totalSets, nextIncomplete, triggerSetHaptic, toggleSetComplete, handleFinishPress]);
 
   const handleSelectExercise = useCallback(
     (exercise: Exercise) => {
@@ -868,13 +837,19 @@ export default function StrengthWorkoutScreen() {
                 opacity: pressed || saving ? 0.86 : 1,
               },
             ]}>
-            <Check color={theme.onPrimary} size={18} strokeWidth={2.5} />
+            {totalSets === 0 ? (
+              <Plus color={theme.onPrimary} size={18} strokeWidth={2.5} />
+            ) : (
+              <Check color={theme.onPrimary} size={18} strokeWidth={2.5} />
+            )}
             <Text
               style={[styles.primaryCtaText, { color: theme.onPrimary }]}
               numberOfLines={1}>
-              {nextIncomplete
-                ? `Complete Set ${nextIncomplete.setNumber} • ${nextIncomplete.exerciseName}`
-                : 'All Sets Done • Finish Workout'}
+              {totalSets === 0
+                ? 'Add First Exercise'
+                : nextIncomplete
+                  ? `Complete Set ${nextIncomplete.setNumber} • ${nextIncomplete.exerciseName}`
+                  : 'All Sets Done • Finish Workout'}
             </Text>
           </Pressable>
         </View>

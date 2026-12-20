@@ -42,7 +42,7 @@ import {
   setKeepAwake,
   triggerHaptic,
 } from '@/services/timerService';
-import { formatClockSec, formatDurationLabel } from '@/services/unitConverter';
+import { formatClockSec } from '@/services/unitConverter';
 import { useWorkoutStore } from '@/store/workoutStore';
 
 const KEEP_AWAKE_TAG = 'pulsebalance-engine-b';
@@ -186,24 +186,8 @@ export default function GuidedTimerWorkoutScreen() {
   const executeSaveWorkout = useCallback(async () => {
     try {
       void cancelTimerAlert('guided');
-      const result = await finishWorkout();
-      Alert.alert(
-        'Workout Complete',
-        `Saved "${result.session.title}" (${formatDurationLabel(
-          result.session.durationSec
-        )}).`,
-        [
-          {
-            text: 'Back to Home',
-            onPress: () => {
-              if (router.canDismiss()) {
-                router.dismissAll();
-              }
-              router.replace('/(tabs)');
-            },
-          },
-        ]
-      );
+      await finishWorkout();
+      router.replace('/workout/summary');
     } catch (err) {
       completionPromptedRef.current = false;
       Alert.alert(

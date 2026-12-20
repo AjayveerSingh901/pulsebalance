@@ -114,10 +114,12 @@ interface WorkoutStoreState {
   draft: ActiveWorkoutDraft | null;
   saving: boolean;
   lastError: string | null;
+  lastCompletedSummary: FinishWorkoutResult | null;
 
   startFromProgram: (program: ProgramWithItems, defaultRestSec?: number) => Promise<void>;
   startBlankWorkout: (input: StartBlankWorkoutInput) => Promise<void>;
   hydrateFromDraft: (row: ActiveDraft) => ActiveWorkoutDraft | null;
+  clearLastCompletedSummary: () => void;
 
   toggleSetComplete: (exerciseIndex: number, setIndex: number) => void;
   updateSetInput: (
@@ -518,6 +520,11 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     draft: null,
     saving: false,
     lastError: null,
+    lastCompletedSummary: null,
+
+    clearLastCompletedSummary: () => {
+      set({ lastCompletedSummary: null });
+    },
 
     startFromProgram: async (program, defaultRestSec = 90) => {
       clearDebounceTimer();
@@ -1317,7 +1324,12 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
           notes: finalNotes,
           sets: flatSets,
         });
-        set({ draft: null, saving: false, lastError: null });
+        set({
+          draft: null,
+          saving: false,
+          lastError: null,
+          lastCompletedSummary: result,
+        });
         return result;
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Failed to save workout session.';
