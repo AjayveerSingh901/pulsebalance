@@ -1,0 +1,156 @@
+const { after, describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const Module = require('node:module');
+const path = require('node:path');
+
+const dist = process.env.TEST_DIST_DIR;
+
+const state = {
+  scheduled: [],
+  canceled: [],
+  deferred: [],
+  players: [],
+  haptics: [],
+  keepAwake: [],
+  audioModeCalls: 0,
+  notifId: 1,
+};
+
+const origLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+  if (request === 'expo-notifications') {
+    return {
+      SchedulableTriggerInputTypes: { DATE: 'date' },
+      setNotificationHandler() {},
+      async getPermissionsAsync() {
+        return { granted: true, canAskAgain: true };
+      },
+      async requestPermissionsAsync() {
+        return { granted: true };
+      },
+      async scheduleNotificationAsync(req) {
+        const id = `notif-${state.notifId++}`;
+        if (state.deferred.length > 0) {
+          await state.deferred.shift().promise;
+        }
+        state.scheduled.push({ id, req });
+        return id;
+      },
+      async cancelScheduledNotificationAsync(id) {
+        state.canceled.push(id);
+      },
+    };
+  }
+  if (request === 'expo-audio') {
+    return {
+      async setAudioModeAsync() {
+        state.audioModeCalls += 1;
+      },
+      createAudioPlayer(source) {
+        const p = {
+          source,
+          plays: 0,
+          async seekTo() {},
+          play() {
+            this.plays += 1;
+          },
+        };
+        state.players.push(p);
+        return p;
+      },
+    };
+  }
+  if (request === 'expo-haptics') {
+    return {
+      ImpactFeedbackStyle: { Medium: 'medium' },
+      NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
+      async impactAsync(s) {
+        state.haptics.push(`impact:${s}`);
+      },
+      async notificationAsync(t) {
+        state.haptics.push(`notif:${t}`);
+      },
+    };
+  }
+  if (request === 'expo-keep-awake') {
+    return {
+      async activateKeepAwakeAsync(tag) {
+        state.keepAwake.push(`on:${tag}`);
+      },
+      async deactivateKeepAwake(tag) {
+        state.keepAwake.push(`off:${tag}`);
+      },
+    };
+  }
+  if (request.endsWith('cue_chime.wav')) return 'CHIME';
+  if (request.endsWith('tick_beep.wav')) return 'BEEP';
+  return origLoad.apply(this, arguments);
+};
+
+const timer = require(path.join(dist, 'src', 'services', 'timerService.js'));
+
+describe('timerService', () => {
+  after(() => {
+    Module._load = origLoad;
+  });
+  it('computes drift-free epoch math and sanitizes invalid values', () => {
+    assert.equal(timer.getRemainingMs(10_000, 6_500), 3_500);
+    assert.equal(timer.getRemainingSec(10_000, 6_500), 4);
+    assert.equal(timer.getRemainingSec(null, 6_500), 0);
+    assert.equal(timer.getElapsedMs(10_000, 5_000, 12_400), 7_400);
+    assert.equal(timer.getElapsedSec(10_000, 5_000, 12_400), 7);
+    assert.equal(timer.getTimerProgress(30_000, 60), 0.5);
+    assert.equal(timer.getTimerProgress(0, 60), 1);
+    assert.equal(timer.getTimerProgress(10_000, 0), 0);
+  });
+
+  it('isolates rest/guided slots, honors sound flag, and cancels orphaned race IDs', async () => {
+    const now = Date.now();
+    await timer.scheduleTimerAlert('rest', now + 20_000, 'Rest', 'Go', { sound: false });
+    await timer.scheduleTimerAlert('guided', now + 30_000, 'Guided', 'Next');
+    assert.equal(state.scheduled[0].req.content.sound, false);
+    assert.equal(state.scheduled[1].req.content.sound, true);
+
+    await timer.cancelAllTimerAlerts();
+    assert.ok(state.canceled.includes('notif-1'));
+    assert.ok(state.canceled.includes('notif-2'));
+
+    let resolveDeferred;
+    state.deferred.push({
+      promise: new Promise((res) => {
+        resolveDeferred = res;
+      }),
+    });
+    const pending = timer.scheduleTimerAlert('rest', now + 20_000, 'Old', 'Stale');
+    await new Promise((r) => setTimeout(r, 10));
+    await timer.cancelTimerAlert('rest');
+    resolveDeferred();
+    await pending;
+    assert.ok(state.canceled.includes('notif-3'));
+  });
+
+  it('lazy-caches audio players and skips disabled audio/haptics', async () => {
+    timer.playCueChime(false);
+    timer.triggerHaptic('tap', false);
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(state.players.length, 0);
+    assert.equal(state.haptics.length, 0);
+
+    timer.playCueChime(true);
+    await new Promise((r) => setTimeout(r, 15));
+    timer.playCueChime(true);
+    await new Promise((r) => setTimeout(r, 15));
+    timer.playCountdownTick(true);
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(state.audioModeCalls, 1);
+    assert.equal(state.players.length, 2);
+    assert.equal(state.players[0].plays, 2);
+    assert.equal(state.players[1].plays, 1);
+
+    timer.triggerHaptic('complete', true);
+    timer.setKeepAwake('tag-a', true);
+    timer.setKeepAwake('tag-a', false);
+    assert.deepEqual(state.haptics, ['notif:success']);
+    assert.deepEqual(state.keepAwake, ['on:tag-a', 'off:tag-a']);
+  });
+});

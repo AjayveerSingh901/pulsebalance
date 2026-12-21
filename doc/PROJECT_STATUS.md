@@ -11,8 +11,8 @@
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
 | **Current Phase** | Phase 6 — Testing & Mobile Polish |
-| **Next Active Step** | `6.1` Unit Tests for Domain Logic |
-| **Progress** | **23 / 26 steps complete** (Phase 5 complete — Step `5.3` reviewed, tested & pushed!) |
+| **Next Active Step** | `6.2` Real-Device / Emulator Field & Edge-Case Audit |
+| **Progress** | **24 / 26 steps complete** (Step `6.1` reviewed, tested & pushed — `28/28` tests passing!) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
 | **Last Committed Hash** | `79ac9ed` (`feat(step-5.3): add local JSON export and merge-restore backup in Settings`) |
 | **Environment Health** | Expo SDK `~58.1.4` • `expo-doctor` `20/20` • Emulator `Medium_Phone_API_37.0` verified |
@@ -67,7 +67,7 @@ Every step follows this exact loop in order:
 - [x] **`5.3` Local JSON Export & Import Backup** — Add full JSON backup export (`expo-file-system` + `expo-sharing`) and restore (`expo-document-picker`) in Settings.
 
 ### Phase 6: Testing & Mobile Polish
-- [ ] **`6.1` Unit Tests for Domain Logic** — Add Jest tests for `suggestionEngine`, `streakService`, and `unitConverter`.
+- [x] **`6.1` Unit Tests for Domain Logic** — Add permanent `npm test` suite (`node:test` + `tsc`) covering `unitConverter`, `streakService`, `suggestionEngine`, `sessionRepo` PR engine, `timerService`, and `backupService`.
 - [ ] **`6.2` Real-Device / Emulator Field & Edge-Case Audit** — Test real workouts, screen lock during timers, `KeyboardAvoidingView` on set inputs, small-screen (`360dp`) layouts, and empty states.
 
 ### Phase 7: Play Store Build & Launch
@@ -102,6 +102,7 @@ Every step follows this exact loop in order:
 | 2026-12-21 | `5.1` + Review + Test | Added `PersonalRecordItem`, `listPersonalRecords(limit)`, and `getPersonalRecordCount()` in `src/db/sessionRepo.ts`; built live Progress Tab (`src/app/(tabs)/progress.tsx`) with zero-guilt Weekly Streak card + Mon–Sun completion bar, all-time 2×2 Stats Grid (`Workouts`, `Active Time`, `Distance`, `Records`), Monthly Pillar-Dot Calendar with month switcher & day tap filter, horizontal Personal Records trophy strip, and Recent Sessions list ready for Step `5.2`; applied 3 Stage 3 review fixes (uncapped `listSessions()` + SQL `getPersonalRecordCount()` for accurate all-time totals, consistent `0 km`/`0 mi` unit display, clear `selectedDateKey` when switching calendar months); passed `tsc`/`lint`/`expo-doctor` (20/20) and live `emulator-5554` verification (`5`, `58m`, `5 km`, `1` Record, Dec 18/19/20 pillar dots, `Dec 20` filter → 3 sessions, month switch clearing filter, PR trophy `Bulgarian Split Squat 15 kg × 10`). | `src/db/sessionRepo.ts`, `src/app/(tabs)/progress.tsx`, `doc/PROJECT_STATUS.md` | `e9a9f76` |
 | 2026-12-21 | `5.2` + Review + Test | Built Past Session Detail / Edit / Delete screen (`src/app/session/[id].tsx`) displaying summary metadata, pace, PR badges, grouped Engine A/B exercise & set tables, saved Notes/Laps, inline session-metadata edit mode (`updateSessionDetails`), and cascading delete (`deleteSession`); wired both Recent Sessions rows and Personal Records trophy cards in `src/app/(tabs)/progress.tsx` to `/session/[id]`; applied 3 Stage 3 review fixes (consecutive grouping for repeated exercises, preserve exact `durationSec`/`distanceMeters` when untouched during edit, display timed holds in Engine A `REPS` column); passed `tsc`/`lint`/`expo-doctor` (20/20) and live `emulator-5554` verification across all 3 engines (Engine A PR card → `1 PR` badge & set table, Engine C `25m • 5 km • 5:00 / km` → Edit Effort `Moderate` & Notes `Easy morning pace` → Delete confirmation dialog, Engine B completed hold durations `00:45 / 01:00 / 00:45`). | `src/app/session/[id].tsx`, `src/app/(tabs)/progress.tsx`, `doc/PROJECT_STATUS.md` | `18da3d0` |
 | 2026-12-21 | `5.3` + Review + Test | Built offline versioned backup/restore service (`src/services/backupService.ts`) using SDK 58 `expo-file-system` (`File` + `Paths`), `expo-sharing`, and `expo-document-picker` with strict `parseBackupPayload()` validation and atomic FK-safe `INSERT OR IGNORE` merge restore; added `refreshSettings()` to `src/context/settings-context.tsx`; replaced the `"Soon"` placeholder in `src/app/settings.tsx` with live `Export JSON` and `Restore` buttons + confirmation summary alert; applied 3 Stage 3 review fixes (enum guards for `category_9`/`pillar_4`/`engine_type`/`difficulty`, non-negative clamping for `distance_meters`/`weight_kg`/`reps`/`duration_sec`, strict `requireOptionalArray` checks); passed `tsc`/`lint`/`expo-doctor` (20/20), 3/3 Node validation/merge tests, and live `emulator-5554` verification (Settings `Export JSON` → real Android Share Sheet sharing `pulsebalance-backup-2026-12-21.json`, `Restore` → real Android Document Picker). | `src/services/backupService.ts`, `src/context/settings-context.tsx`, `src/app/settings.tsx`, `doc/PROJECT_STATUS.md` | `79ac9ed` |
+| 2026-12-21 | `6.1` + Review + Test | Added zero-dependency `npm test` runner (`scripts/run-tests.cjs` using Node built-in `node:test` + existing `tsc`), added `.test-dist/` to `.gitignore`, and wrote 6 permanent domain unit test suites in `__tests__/` covering `unitConverter`, `streakService`, `suggestionEngine`, `sessionRepo` PR detection, `timerService`, and `backupService`; applied 2 Stage 3 polish items (DST-boundary tests and `after()` `Module._load` restoration); verified `npm test` (`28/28`), `tsc`, `lint`, and `expo-doctor` (20/20). | `package.json`, `.gitignore`, `scripts/run-tests.cjs`, `__tests__/*.test.cjs`, `doc/PROJECT_STATUS.md` | `pending` |
 
 ---
 
@@ -290,6 +291,13 @@ Every step follows this exact loop in order:
   - Added `refreshSettings()` to `SettingsContext` (respecting the serialized save queue).
   - Replaced the `"Soon"` badge in Settings with live **`Export JSON`** and **`Restore`** buttons, busy spinners, and a confirmation alert listing backup workout/set/template/exercise counts before merging.
 - **Verification Summary:** Passed `tsc`, `lint`, `expo-doctor` (20/20), 3/3 Node tests (bad JSON/app/version/non-array rejection, enum sanitization + negative clamping + favorite filter, atomic FK-safe merge nulling missing refs & skipping orphans), and live `emulator-5554` verification (Settings `Data & Setup` card → `Export JSON` opened Android Share Sheet with **`pulsebalance-backup-2026-12-21.json`** → `Restore` opened Android Document Picker cleanly).
+
+### Step `6.1` — Unit Tests for Domain Logic
+- **Zero-Dependency Test Runner (`scripts/run-tests.cjs`, `package.json`, `.gitignore`):**
+  - Uses Node 22's built-in `node:test` + `node:assert/strict` with existing `typescript` (`tsc` compiles target modules to `.test-dist/` and cleans up automatically in `finally`).
+  - Zero extra packages installed — preserves Expo SDK 58 compatibility and `expo-doctor` `20/20`.
+- **6 Permanent Test Suites (`__tests__/` — `28/28` passing):**
+  - `unitConverter.test.cjs` (5) • `streakService.test.cjs` (6 incl. DST) • `suggestionEngine.test.cjs` (6) • `sessionRepoPr.test.cjs` (5) • `timerService.test.cjs` (3) • `backupService.test.cjs` (3), with `after()` `Module._load` cleanup in mocked suites.
 - **Launch & Resume Wiring (`src/app/program/[id].tsx`, `src/app/(tabs)/index.tsx`):**
   - Wired all `session_log` programs (Cardio, Running, Sports) to `/workout/session` with replace-draft confirmation, and routed saved `session_log` drafts from Home's Recovery Banner straight back to Engine C.
 - **Launch & Resume Wiring (`src/app/program/[id].tsx`, `src/app/(tabs)/index.tsx`):**
