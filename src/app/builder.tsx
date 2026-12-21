@@ -6,9 +6,10 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -29,7 +30,6 @@ import { ExercisePickerModal } from '@/components/workout/exercise-picker-modal'
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   Spacing,
   TouchTargets,
@@ -39,7 +39,7 @@ import {
   createCustomProgram,
   listExercises,
 } from '@/db/programRepo';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   CATEGORY_LABELS,
   CATEGORY_TO_PILLAR,
@@ -156,8 +156,23 @@ function BuilderNumInput({
 
 export default function CustomTemplateBuilderScreen() {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', () =>
+      setKeyboardVisible(true)
+    );
+    const hideSub = Keyboard.addListener('keyboardDidHide', () =>
+      setKeyboardVisible(false)
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -168,7 +183,7 @@ export default function CustomTemplateBuilderScreen() {
   const [pickerVisible, setPickerVisible] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const pillar = Pillars[CATEGORY_TO_PILLAR[category]];
+  const pillar = pillars[CATEGORY_TO_PILLAR[category]];
 
   const estimatedDurationMin = useMemo(() => {
     if (engineType === 'session_log') {
@@ -401,7 +416,7 @@ export default function CustomTemplateBuilderScreen() {
               <TextInput
                 value={description}
                 onChangeText={setDescription}
-                placeholder="Short focus or goal for this template..."
+                placeholder="Short focus or goal"
                 placeholderTextColor={theme.onSurfaceVariant}
                 style={[
                   styles.textInput,
@@ -425,7 +440,7 @@ export default function CustomTemplateBuilderScreen() {
                 contentContainerStyle={styles.chipRow}>
                 {ALL_CATEGORIES.map((cat) => {
                   const active = category === cat;
-                  const catPillar = Pillars[CATEGORY_TO_PILLAR[cat]];
+                  const catPillar = pillars[CATEGORY_TO_PILLAR[cat]];
                   return (
                     <Pressable
                       key={cat}
@@ -574,7 +589,7 @@ export default function CustomTemplateBuilderScreen() {
                           styles.miniBtn,
                           { backgroundColor: theme.surfaceContainerHigh },
                         ]}>
-                        <Trash2 color={Pillars.strength.color} size={16} />
+                        <Trash2 color={pillars.strength.color} size={16} />
                       </Pressable>
                     </View>
                   </View>
@@ -682,31 +697,33 @@ export default function CustomTemplateBuilderScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Bottom Save Bar */}
-      <View
-        style={[
-          styles.bottomBar,
-          {
-            backgroundColor: theme.surfaceContainer,
-            borderTopColor: theme.outlineVariant,
-            paddingBottom: Math.max(insets.bottom, Spacing.three),
-          },
-        ]}>
-        <Pressable
-          disabled={saving}
-          onPress={() => void handleSave()}
-          style={({ pressed }) => [
-            styles.saveBtn,
+      {/* Bottom Save Bar (hidden while IME is open to maximize scroll space) */}
+      {!keyboardVisible ? (
+        <View
+          style={[
+            styles.bottomBar,
             {
-              backgroundColor: theme.primary,
-              opacity: pressed || saving ? 0.72 : 1,
+              backgroundColor: theme.surfaceContainer,
+              borderTopColor: theme.outlineVariant,
+              paddingBottom: Math.max(insets.bottom, Spacing.three),
             },
           ]}>
-          <Text style={[styles.saveBtnText, { color: theme.onPrimary }]}>
-            {saving ? 'Saving Template...' : 'Save Template'}
-          </Text>
-        </Pressable>
-      </View>
+          <Pressable
+            disabled={saving}
+            onPress={() => void handleSave()}
+            style={({ pressed }) => [
+              styles.saveBtn,
+              {
+                backgroundColor: theme.primary,
+                opacity: pressed || saving ? 0.72 : 1,
+              },
+            ]}>
+            <Text style={[styles.saveBtnText, { color: theme.onPrimary }]}>
+              {saving ? 'Saving Template...' : 'Save Template'}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <ExercisePickerModal
         visible={pickerVisible}

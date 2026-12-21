@@ -450,13 +450,14 @@ const styles = StyleSheet.create({
   },
   restWrap: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexWrap: 'nowrap',
+    gap: 6,
   },
   restChip: {
-    minWidth: 56,
+    flex: 1,
+    minWidth: 0,
     minHeight: 44,
-    paddingHorizontal: 12,
+    paddingHorizontal: 4,
     borderRadius: Radii.md,
     borderWidth: 1,
     alignItems: 'center',
@@ -464,7 +465,7 @@ const styles = StyleSheet.create({
   },
   restText: {
     fontFamily: Fonts.mono,
-    fontSize: FontSizes.labelLg,
+    fontSize: FontSizes.labelMd,
   },
   backupBtnRow: {
     flexDirection: 'row',

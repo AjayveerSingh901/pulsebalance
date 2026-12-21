@@ -3,6 +3,13 @@
  * Matched directly to the Stitch OLED Fitness Dashboard design system.
  */
 
+export interface PillarPalette {
+  label: string;
+  color: string;
+  container: string;
+  onContainer: string;
+}
+
 export const Pillars = {
   strength: {
     label: 'Strength',
@@ -28,9 +35,36 @@ export const Pillars = {
     container: '#261A00',
     onContainer: '#FFDF9F',
   },
-} as const;
+} as const satisfies Record<string, PillarPalette>;
 
 export type PillarKey = keyof typeof Pillars;
+
+export const PillarsLight: Record<PillarKey, PillarPalette> = {
+  strength: {
+    label: 'Strength',
+    color: '#DC2626',
+    container: '#FEE2E2',
+    onContainer: '#7F1D1D',
+  },
+  cardio: {
+    label: 'Cardio',
+    color: '#0284C7',
+    container: '#E0F2FE',
+    onContainer: '#0C4A6E',
+  },
+  mobility: {
+    label: 'Mobility',
+    color: '#7C3AED',
+    container: '#EDE9FE',
+    onContainer: '#4C1D95',
+  },
+  sports: {
+    label: 'Sports',
+    color: '#D97706',
+    container: '#FEF3C7',
+    onContainer: '#78350F',
+  },
+};
 
 export interface AppTheme {
   surface: string;

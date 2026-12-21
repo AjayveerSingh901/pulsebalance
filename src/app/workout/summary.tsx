@@ -15,14 +15,13 @@ import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   Spacing,
   TouchTargets,
 } from '@/constants/theme';
 import { useSettings } from '@/context/settings-context';
 import { listSessions } from '@/db/sessionRepo';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   calculateWeeklyStreak,
   type WeeklyStreakSummary,
@@ -43,6 +42,7 @@ const EFFORT_LABELS = {
 
 export default function WorkoutSummaryScreen() {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { settings } = useSettings();
@@ -109,7 +109,7 @@ export default function WorkoutSummaryScreen() {
   }
 
   const { session, sets, prHighlights } = summary;
-  const pillar = Pillars[session.pillar4];
+  const pillar = pillars[session.pillar4];
   const completedSets = sets.filter((s) => s.isCompleted).length;
   const hasDistance =
     typeof session.distanceMeters === 'number' && session.distanceMeters > 0;

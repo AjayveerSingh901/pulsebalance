@@ -8,13 +8,12 @@ import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   TouchTargets,
   type PillarKey,
 } from '@/constants/theme';
 import { listPrograms } from '@/db/programRepo';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   CATEGORY_LABELS,
   DIFFICULTY_LABELS,
@@ -71,7 +70,8 @@ function ProgramListCard({
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const pillar = Pillars[prog.pillar4];
+  const pillars = usePillarColors();
+  const pillar = pillars[prog.pillar4];
 
   return (
     <Pressable
@@ -122,6 +122,7 @@ function ProgramListCard({
 
 export default function ActivitiesScreen() {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const router = useRouter();
 
   const [selectedCategory, setSelectedCategory] = useState<'all' | Category9>('all');
@@ -201,7 +202,7 @@ export default function ActivitiesScreen() {
         <View style={styles.headerText}>
           <Text style={[styles.title, { color: theme.onSurface }]}>Activities</Text>
           <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
-            9 workout categories • Offline library
+            9 categories • Offline library
           </Text>
         </View>
         <View
@@ -210,7 +211,11 @@ export default function ActivitiesScreen() {
             { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant },
           ]}>
           <Text style={[styles.countText, { color: theme.primary }]}>
-            {loading ? '...' : `${filteredPrograms.length} Routines`}
+            {loading
+              ? '...'
+              : `${filteredPrograms.length} ${
+                  filteredPrograms.length === 1 ? 'Routine' : 'Routines'
+                }`}
           </Text>
         </View>
       </View>
@@ -253,7 +258,7 @@ export default function ActivitiesScreen() {
         contentContainerStyle={styles.chipRow}>
         {CATEGORY_CHIPS.map((chip) => {
           const active = selectedPillar === null && selectedCategory === chip.key;
-          const dotColor = chip.pillar ? Pillars[chip.pillar].color : theme.primary;
+          const dotColor = chip.pillar ? pillars[chip.pillar].color : theme.primary;
           return (
             <Pressable
               key={chip.key}
@@ -294,7 +299,7 @@ export default function ActivitiesScreen() {
           <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>Quick Focus</Text>
           <View style={styles.quickGrid}>
             {QUICK_START_TILES.map((tile) => {
-              const p = Pillars[tile.pillar];
+              const p = pillars[tile.pillar];
               return (
                 <Pressable
                   key={tile.key}
@@ -329,31 +334,31 @@ export default function ActivitiesScreen() {
           style={[
             styles.pillarBanner,
             {
-              backgroundColor: Pillars[selectedPillar].container,
-              borderColor: Pillars[selectedPillar].color,
+              backgroundColor: pillars[selectedPillar].container,
+              borderColor: pillars[selectedPillar].color,
             },
           ]}>
           <View style={styles.pillarBannerLeft}>
             <View
-              style={[styles.dot, { backgroundColor: Pillars[selectedPillar].color }]}
+              style={[styles.dot, { backgroundColor: pillars[selectedPillar].color }]}
             />
             <Text
               style={[
                 styles.pillarBannerText,
-                { color: Pillars[selectedPillar].onContainer },
+                { color: pillars[selectedPillar].onContainer },
               ]}>
-              {Pillars[selectedPillar].label} Pillar
+              {pillars[selectedPillar].label} Pillar
             </Text>
           </View>
           <Pressable
             onPress={() => setSelectedPillar(null)}
             hitSlop={8}
             style={styles.pillarClearBtn}>
-            <X color={Pillars[selectedPillar].onContainer} size={14} />
+            <X color={pillars[selectedPillar].onContainer} size={14} />
             <Text
               style={[
                 styles.pillarBannerText,
-                { color: Pillars[selectedPillar].onContainer },
+                { color: pillars[selectedPillar].onContainer },
               ]}>
               Clear
             </Text>
@@ -363,7 +368,7 @@ export default function ActivitiesScreen() {
 
       {loadError ? (
         <SurfaceCard style={styles.programCard}>
-          <Text style={[styles.cardTitle, { color: Pillars.strength.color }]}>
+          <Text style={[styles.cardTitle, { color: pillars.strength.color }]}>
             Could not load routines
           </Text>
           <Text style={[styles.cardBody, { color: theme.onSurfaceVariant }]}>{loadError}</Text>

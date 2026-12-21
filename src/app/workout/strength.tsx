@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AppState,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -164,6 +165,20 @@ export default function StrengthWorkoutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { settings } = useSettings();
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', () =>
+      setKeyboardVisible(true)
+    );
+    const hideSub = Keyboard.addListener('keyboardDidHide', () =>
+      setKeyboardVisible(false)
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const draft = useWorkoutStore((s) => s.draft);
   const saving = useWorkoutStore((s) => s.saving);
@@ -723,7 +738,8 @@ export default function StrengthWorkoutScreen() {
           </Pressable>
         </ScrollView>
 
-        {/* Sticky One-Thumb Bottom Zone */}
+        {/* Sticky One-Thumb Bottom Zone (hidden while IME is open for scroll room) */}
+        {!keyboardVisible ? (
         <View
           style={[
             styles.bottomDock,
@@ -853,6 +869,7 @@ export default function StrengthWorkoutScreen() {
             </Text>
           </Pressable>
         </View>
+        ) : null}
       </KeyboardAvoidingView>
 
       <ExercisePickerModal
@@ -934,6 +951,7 @@ const styles = StyleSheet.create({
   topCenter: {
     flex: 1,
     alignItems: 'center',
+    paddingHorizontal: 8,
   },
   workoutTitle: {
     fontFamily: Fonts.bodySemiBold,
@@ -1051,7 +1069,7 @@ const styles = StyleSheet.create({
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: Radii.md,
     borderWidth: 1,

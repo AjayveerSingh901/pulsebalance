@@ -15,14 +15,13 @@ import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   Spacing,
   TouchTargets,
 } from '@/constants/theme';
 import { useSettings } from '@/context/settings-context';
 import { getActiveDraft } from '@/db/sessionRepo';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   formatActiveDraftSummary,
   useWorkoutStore,
@@ -33,14 +32,19 @@ import {
   type Category9,
 } from '@/types/workout';
 
-const SESSION_QUICK_CATS: { category: Category9; label: string; color: string }[] = [
-  { category: 'cardio', label: 'Cardio', color: Pillars.cardio.color },
-  { category: 'running', label: 'Running', color: Pillars.cardio.color },
-  { category: 'sports', label: 'Sports', color: Pillars.sports.color },
+const SESSION_QUICK_CATS: {
+  category: Category9;
+  label: string;
+  pillar: 'cardio' | 'sports';
+}[] = [
+  { category: 'cardio', label: 'Cardio', pillar: 'cardio' },
+  { category: 'running', label: 'Running', pillar: 'cardio' },
+  { category: 'sports', label: 'Sports', pillar: 'sports' },
 ];
 
 export default function LogHubScreen() {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const router = useRouter();
   const { settings } = useSettings();
 
@@ -230,9 +234,9 @@ export default function LogHubScreen() {
             <View
               style={[
                 styles.iconBox,
-                { backgroundColor: Pillars.strength.container },
+                { backgroundColor: pillars.strength.container },
               ]}>
-              <Dumbbell color={Pillars.strength.color} size={22} />
+              <Dumbbell color={pillars.strength.color} size={22} />
             </View>
             <View style={styles.cardText}>
               <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
@@ -255,9 +259,9 @@ export default function LogHubScreen() {
             <View
               style={[
                 styles.iconBox,
-                { backgroundColor: Pillars.mobility.container },
+                { backgroundColor: pillars.mobility.container },
               ]}>
-              <Timer color={Pillars.mobility.color} size={22} />
+              <Timer color={pillars.mobility.color} size={22} />
             </View>
             <View style={styles.cardText}>
               <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
@@ -278,9 +282,9 @@ export default function LogHubScreen() {
             <View
               style={[
                 styles.iconBox,
-                { backgroundColor: Pillars.cardio.container },
+                { backgroundColor: pillars.cardio.container },
               ]}>
-              <Activity color={Pillars.cardio.color} size={22} />
+              <Activity color={pillars.cardio.color} size={22} />
             </View>
             <View style={styles.cardText}>
               <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
@@ -307,7 +311,7 @@ export default function LogHubScreen() {
                   },
                 ]}>
                 <View
-                  style={[styles.catDot, { backgroundColor: item.color }]}
+                  style={[styles.catDot, { backgroundColor: pillars[item.pillar].color }]}
                 />
                 <Text
                   style={[styles.quickCatText, { color: theme.onSurface }]}>

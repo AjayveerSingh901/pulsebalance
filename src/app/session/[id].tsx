@@ -28,7 +28,6 @@ import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   Spacing,
   TouchTargets,
@@ -39,7 +38,7 @@ import {
   getSessionWithSets,
   updateSessionDetails,
 } from '@/db/sessionRepo';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   formatClockSec,
   formatDistance,
@@ -150,6 +149,7 @@ function groupSetsByExercise(sets: SetLog[]): GroupedExerciseSets[] {
 
 export default function SessionDetailScreen() {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { settings } = useSettings();
@@ -348,7 +348,7 @@ export default function SessionDetailScreen() {
   );
 
   const effectiveError = !sessionId ? 'Missing session ID.' : loadError;
-  const pillar = session ? Pillars[session.pillar4] : Pillars.strength;
+  const pillar = session ? pillars[session.pillar4] : pillars.strength;
   const hasDistance =
     session !== null &&
     typeof session.distanceMeters === 'number' &&
@@ -909,15 +909,15 @@ export default function SessionDetailScreen() {
                 style={({ pressed }) => [
                   styles.deleteBtn,
                   {
-                    borderColor: Pillars.strength.color,
+                    borderColor: pillars.strength.color,
                     opacity: pressed || mutating ? 0.72 : 1,
                   },
                 ]}>
-                <Trash2 color={Pillars.strength.color} size={18} />
+                <Trash2 color={pillars.strength.color} size={18} />
                 <Text
                   style={[
                     styles.deleteBtnText,
-                    { color: Pillars.strength.color },
+                    { color: pillars.strength.color },
                   ]}>
                   Delete Session
                 </Text>

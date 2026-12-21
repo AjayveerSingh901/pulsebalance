@@ -23,13 +23,12 @@ import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   Spacing,
   TouchTargets,
 } from '@/constants/theme';
 import { useSettings } from '@/context/settings-context';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   cancelTimerAlert,
   getElapsedSec,
@@ -53,6 +52,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export default function GuidedTimerWorkoutScreen() {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { settings } = useSettings();
@@ -349,7 +349,7 @@ export default function GuidedTimerWorkoutScreen() {
     );
   }
 
-  const pillar = Pillars[draft.pillar4];
+  const pillar = pillars[draft.pillar4];
   const elapsedSec = getElapsedSec(draft.startedAtMs, 0, nowMs);
   const elapsedProgress = getTimerProgress(remainingMs, phaseTotalSec);
   const remainingRatio = Math.max(0, Math.min(1, 1 - elapsedProgress));
@@ -520,7 +520,7 @@ export default function GuidedTimerWorkoutScreen() {
           {
             backgroundColor: theme.surfaceContainer,
             borderTopColor: theme.outlineVariant,
-            paddingBottom: Math.max(insets.bottom, Spacing.three),
+            paddingBottom: Math.max(insets.bottom + 6, Spacing.three + 6),
           },
         ]}>
         <View
@@ -543,7 +543,7 @@ export default function GuidedTimerWorkoutScreen() {
                 : 'Finish & save after this countdown'}
             </Text>
             {nextExercise ? (
-              <Text style={[styles.upNextDur, { color: pillar.color }]}>
+              <Text style={[styles.upNextDur, { color: pillar.onContainer }]}>
                 {formatClockSec(nextExercise.workSec > 0 ? nextExercise.workSec : 30)}
               </Text>
             ) : null}
@@ -639,6 +639,7 @@ const styles = StyleSheet.create({
   topCenter: {
     flex: 1,
     gap: 2,
+    paddingHorizontal: 8,
   },
   workoutTitle: {
     fontFamily: Fonts.display,

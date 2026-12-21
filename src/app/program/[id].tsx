@@ -16,7 +16,6 @@ import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   Spacing,
   TouchTargets,
@@ -28,7 +27,7 @@ import {
   getProgramWithItems,
 } from '@/db/programRepo';
 import { getActiveDraft } from '@/db/sessionRepo';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import { formatWorkDuration } from '@/services/unitConverter';
 import { useWorkoutStore } from '@/store/workoutStore';
 import {
@@ -46,6 +45,7 @@ const ENGINE_LABELS: Record<EngineType, string> = {
 
 export default function ProgramPreviewScreen() {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { settings } = useSettings();
@@ -236,7 +236,7 @@ export default function ProgramPreviewScreen() {
     await launchProgramWorkout(targetRoute);
   }, [program, mutating, launchProgramWorkout]);
 
-  const pillar = program ? Pillars[program.pillar4] : Pillars.mobility;
+  const pillar = program ? pillars[program.pillar4] : pillars.mobility;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.surface }]} edges={['top']}>
@@ -281,7 +281,7 @@ export default function ProgramPreviewScreen() {
       ) : effectiveError || !program ? (
         <View style={styles.errorWrap}>
           <SurfaceCard>
-            <Text style={[styles.errorTitle, { color: Pillars.strength.color }]}>
+            <Text style={[styles.errorTitle, { color: pillars.strength.color }]}>
               Unable to Open Routine
             </Text>
             <Text style={[styles.description, { color: theme.onSurfaceVariant }]}>
@@ -432,13 +432,13 @@ export default function ProgramPreviewScreen() {
                 style={({ pressed }) => [
                   styles.secondaryBtn,
                   {
-                    borderColor: Pillars.strength.color,
+                    borderColor: pillars.strength.color,
                     backgroundColor: theme.surface,
                     opacity: pressed || mutating ? 0.7 : 1,
                   },
                 ]}>
-                <Trash2 color={Pillars.strength.color} size={16} />
-                <Text style={[styles.secondaryBtnText, { color: Pillars.strength.color }]}>
+                <Trash2 color={pillars.strength.color} size={16} />
+                <Text style={[styles.secondaryBtnText, { color: pillars.strength.color }]}>
                   Delete
                 </Text>
               </Pressable>

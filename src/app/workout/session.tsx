@@ -29,13 +29,12 @@ import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   Spacing,
   TouchTargets,
 } from '@/constants/theme';
 import { useSettings } from '@/context/settings-context';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   getElapsedMs,
   getElapsedSec,
@@ -114,6 +113,7 @@ function formatPaceLabel(
 
 export default function SessionLoggerScreen() {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { settings } = useSettings();
@@ -543,7 +543,7 @@ export default function SessionLoggerScreen() {
     );
   }
 
-  const pillar = Pillars[draft.pillar4];
+  const pillar = pillars[draft.pillar4];
   const canSave = mode === 'manual' ? manualTotalSec > 0 : liveElapsedSec > 0;
   const lapRows = [...stopwatch.lapsMs]
     .map((totalMs, idx) => {

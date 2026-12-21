@@ -23,7 +23,6 @@ import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   Spacing,
   TouchTargets,
@@ -35,7 +34,7 @@ import {
   listSessions,
   type PersonalRecordItem,
 } from '@/db/sessionRepo';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   calculateWeeklyStreak,
   toLocalDateKey,
@@ -127,6 +126,7 @@ function buildMonthRows(cursor: MonthCursor): CalendarCell[][] {
 
 export default function ProgressScreen() {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const router = useRouter();
   const { settings } = useSettings();
 
@@ -356,7 +356,7 @@ export default function ProgressScreen() {
           <View style={styles.statsGrid}>
             <View style={styles.statsRow}>
               <SurfaceCard style={styles.statCard}>
-                <Activity color={Pillars.strength.color} size={18} />
+                <Activity color={pillars.strength.color} size={18} />
                 <Text style={[styles.statValue, { color: theme.onSurface }]}>
                   {stats.totalWorkouts}
                 </Text>
@@ -380,7 +380,7 @@ export default function ProgressScreen() {
 
             <View style={styles.statsRow}>
               <SurfaceCard style={styles.statCard}>
-                <Route color={Pillars.cardio.color} size={18} />
+                <Route color={pillars.cardio.color} size={18} />
                 <Text style={[styles.statValue, { color: theme.onSurface }]}>
                   {formatDistance(
                     stats.totalDistanceMeters,
@@ -394,7 +394,7 @@ export default function ProgressScreen() {
               </SurfaceCard>
 
               <SurfaceCard style={styles.statCard}>
-                <Trophy color={Pillars.sports.color} size={18} />
+                <Trophy color={pillars.sports.color} size={18} />
                 <Text style={[styles.statValue, { color: theme.onSurface }]}>
                   {stats.totalPrs}
                 </Text>
@@ -511,7 +511,7 @@ export default function ProgressScreen() {
                                 {
                                   backgroundColor: isSelected
                                     ? theme.onPrimary
-                                    : Pillars[p].color,
+                                    : pillars[p].color,
                                 },
                               ]}
                             />
@@ -530,7 +530,7 @@ export default function ProgressScreen() {
                   <View
                     style={[
                       styles.legendDot,
-                      { backgroundColor: Pillars[p].color },
+                      { backgroundColor: pillars[p].color },
                     ]}
                   />
                   <Text
@@ -538,7 +538,7 @@ export default function ProgressScreen() {
                       styles.legendText,
                       { color: theme.onSurfaceVariant },
                     ]}>
-                    {Pillars[p].label}
+                    {pillars[p].label}
                   </Text>
                 </View>
               ))}
@@ -666,7 +666,7 @@ export default function ProgressScreen() {
             ) : (
               <View style={styles.sessionsList}>
                 {visibleSessions.map((session) => {
-                  const pillar = Pillars[session.pillar4];
+                  const pillar = pillars[session.pillar4];
                   const hasDist =
                     typeof session.distanceMeters === 'number' &&
                     session.distanceMeters > 0;
@@ -707,7 +707,7 @@ export default function ProgressScreen() {
                               styles.sessionTitle,
                               { color: theme.onSurface },
                             ]}
-                            numberOfLines={1}>
+                            numberOfLines={2}>
                             {session.title}
                           </Text>
                           <Text

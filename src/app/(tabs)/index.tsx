@@ -13,7 +13,6 @@ import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   Spacing,
   TouchTargets,
@@ -22,7 +21,7 @@ import {
 import { useSettings } from '@/context/settings-context';
 import { getProgramWithItems, listPrograms } from '@/db/programRepo';
 import { getActiveDraft, listSessions } from '@/db/sessionRepo';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   calculateWeeklyBalance,
   calculateWeeklyStreak,
@@ -80,6 +79,7 @@ function formatTodayLabel(ms: number): string {
 
 export default function HomeScreen() {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const router = useRouter();
   const { settings } = useSettings();
 
@@ -265,9 +265,9 @@ export default function HomeScreen() {
   const primarySuggestion = suggestion.primary;
   const suggestedProgram = primarySuggestion?.program ?? null;
   const suggestedPillar = suggestedProgram
-    ? Pillars[suggestedProgram.pillar4]
-    : Pillars.mobility;
-  const neededPillarLabel = Pillars[balance.neededPillar].label;
+    ? pillars[suggestedProgram.pillar4]
+    : pillars.mobility;
+  const neededPillarLabel = pillars[balance.neededPillar].label;
   const goalPillLabel =
     streak.streakWeeks > 0
       ? `${streak.activeDaysThisWeek}/${streak.weeklyGoal} Days • ${streak.streakWeeks}w`
@@ -280,7 +280,7 @@ export default function HomeScreen() {
         <View style={styles.headerText}>
           <Text style={[styles.greeting, { color: theme.onSurface }]}>Ready to move</Text>
           <Text style={[styles.subGreeting, { color: theme.onSurfaceVariant }]}>
-            {todayLabel} • Ad-Free &amp; Offline
+            {todayLabel} • Offline
           </Text>
         </View>
         <View style={styles.headerRight}>
@@ -320,7 +320,7 @@ export default function HomeScreen() {
       {/* Error Recovery Card */}
       {loadError ? (
         <SurfaceCard>
-          <Text style={[styles.cardTitle, { color: Pillars.strength.color }]}>
+          <Text style={[styles.cardTitle, { color: pillars.strength.color }]}>
             Dashboard Sync Issue
           </Text>
           <Text style={[styles.cardSubtitle, { color: theme.onSurfaceVariant }]}>
@@ -414,7 +414,7 @@ export default function HomeScreen() {
 
         <View style={styles.pillarGrid}>
           {PILLAR_ORDER.map((key) => {
-            const pillar = Pillars[key];
+            const pillar = pillars[key];
             const stats = balance.pillars[key];
             const widthPercent =
               stats.sessionCount === 0
