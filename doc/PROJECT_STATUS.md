@@ -10,11 +10,11 @@
 | Field | Current Value |
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
-| **Current Phase** | Phase 6 — Testing & Mobile Polish |
-| **Next Active Step** | `6.2` Real-Device / Emulator Field & Edge-Case Audit |
-| **Progress** | **24 / 26 steps complete** (Step `6.1` reviewed, tested & pushed — `28/28` tests passing!) |
+| **Current Phase** | Phase 7 — Play Store Build & Launch |
+| **Next Active Step** | `7.1` Brand Assets & Store Graphics |
+| **Progress** | **25 / 28 steps complete** (Phase 6 complete! Step `6.2` audited, fixed, reviewed, tested & pushed — 3 Phase 7 launch steps left) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
-| **Last Committed Hash** | `7e6cb29` (`test(step-6.1): add zero-dependency node:test suite for 6 domain modules`) |
+| **Last Committed Hash** | `5e0e32d` (`polish(step-6.2): fix 360dp layouts, light mode pillar contrast, and IME space`) |
 | **Environment Health** | Expo SDK `~58.1.4` • `expo-doctor` `20/20` • Emulator `Medium_Phone_API_37.0` verified |
 
 ---
@@ -68,7 +68,7 @@ Every step follows this exact loop in order:
 
 ### Phase 6: Testing & Mobile Polish
 - [x] **`6.1` Unit Tests for Domain Logic** — Add permanent `npm test` suite (`node:test` + `tsc`) covering `unitConverter`, `streakService`, `suggestionEngine`, `sessionRepo` PR engine, `timerService`, and `backupService`.
-- [ ] **`6.2` Real-Device / Emulator Field & Edge-Case Audit** — Test real workouts, screen lock during timers, `KeyboardAvoidingView` on set inputs, small-screen (`360dp`) layouts, and empty states.
+- [x] **`6.2` Real-Device / Emulator Field & Edge-Case Audit** — Test real workouts, screen lock during timers, `KeyboardAvoidingView` on set inputs, small-screen (`360dp`) layouts, and empty states. *(Hardware audio/haptics/power-button lock check pending on user's physical Android phone.)*
 
 ### Phase 7: Play Store Build & Launch
 - [ ] **`7.1` Brand Assets & Store Graphics** — Finalize app icon, adaptive Android icon, splash screen, and Google Play screenshots.
@@ -103,6 +103,7 @@ Every step follows this exact loop in order:
 | 2026-12-21 | `5.2` + Review + Test | Built Past Session Detail / Edit / Delete screen (`src/app/session/[id].tsx`) displaying summary metadata, pace, PR badges, grouped Engine A/B exercise & set tables, saved Notes/Laps, inline session-metadata edit mode (`updateSessionDetails`), and cascading delete (`deleteSession`); wired both Recent Sessions rows and Personal Records trophy cards in `src/app/(tabs)/progress.tsx` to `/session/[id]`; applied 3 Stage 3 review fixes (consecutive grouping for repeated exercises, preserve exact `durationSec`/`distanceMeters` when untouched during edit, display timed holds in Engine A `REPS` column); passed `tsc`/`lint`/`expo-doctor` (20/20) and live `emulator-5554` verification across all 3 engines (Engine A PR card → `1 PR` badge & set table, Engine C `25m • 5 km • 5:00 / km` → Edit Effort `Moderate` & Notes `Easy morning pace` → Delete confirmation dialog, Engine B completed hold durations `00:45 / 01:00 / 00:45`). | `src/app/session/[id].tsx`, `src/app/(tabs)/progress.tsx`, `doc/PROJECT_STATUS.md` | `18da3d0` |
 | 2026-12-21 | `5.3` + Review + Test | Built offline versioned backup/restore service (`src/services/backupService.ts`) using SDK 58 `expo-file-system` (`File` + `Paths`), `expo-sharing`, and `expo-document-picker` with strict `parseBackupPayload()` validation and atomic FK-safe `INSERT OR IGNORE` merge restore; added `refreshSettings()` to `src/context/settings-context.tsx`; replaced the `"Soon"` placeholder in `src/app/settings.tsx` with live `Export JSON` and `Restore` buttons + confirmation summary alert; applied 3 Stage 3 review fixes (enum guards for `category_9`/`pillar_4`/`engine_type`/`difficulty`, non-negative clamping for `distance_meters`/`weight_kg`/`reps`/`duration_sec`, strict `requireOptionalArray` checks); passed `tsc`/`lint`/`expo-doctor` (20/20), 3/3 Node validation/merge tests, and live `emulator-5554` verification (Settings `Export JSON` → real Android Share Sheet sharing `pulsebalance-backup-2026-12-21.json`, `Restore` → real Android Document Picker). | `src/services/backupService.ts`, `src/context/settings-context.tsx`, `src/app/settings.tsx`, `doc/PROJECT_STATUS.md` | `79ac9ed` |
 | 2026-12-21 | `6.1` + Review + Test | Added zero-dependency `npm test` runner (`scripts/run-tests.cjs` using Node built-in `node:test` + existing `tsc`), added `.test-dist/` to `.gitignore`, and wrote 6 permanent domain unit test suites in `__tests__/` covering `unitConverter`, `streakService`, `suggestionEngine`, `sessionRepo` PR detection, `timerService`, and `backupService`; applied 2 Stage 3 polish items (DST-boundary tests and `after()` `Module._load` restoration); verified `npm test` (`28/28`), `tsc`, `lint`, and `expo-doctor` (20/20). | `package.json`, `.gitignore`, `scripts/run-tests.cjs`, `__tests__/*.test.cjs`, `doc/PROJECT_STATUS.md` | `7e6cb29` |
+| 2026-12-21 | `6.2` + Review + Test | Audited all tabs, players, Builder, Session Detail, Program Preview, and Settings at `360dp` (`720×1600`, `320` dpi), Light Mode, and with live keyboards on `emulator-5554`; added `PillarsLight` + `usePillarColors()` pastel tokens across 10 screens, fixed `1 Routine` singular grammar, single-line Home/Activities subtitles, single-row Settings rest timer pills, `SegmentedControl` scaling for `"Sets & Reps"`, Builder placeholder, Light Mode Engine B `Up Next` contrast (`pillar.onContainer`), header/bottom/set-row spacing, 2-line Progress `Recent Sessions` titles, and hiding sticky bottom docks while IME is open in Builder & Engine A; verified `npm test` (`28/28`), `tsc`, `lint` (0/0), `expo-doctor` (20/20), and live post-fix emulator checks; restored `OLED Dark` & `1080×2400`/`420` dpi. | `src/constants/theme.ts`, `src/hooks/use-theme.ts`, `src/components/ui/segmented-control.tsx`, `src/app/settings.tsx`, `src/app/builder.tsx`, `src/app/(tabs)/*.tsx`, `src/app/program/[id].tsx`, `src/app/session/[id].tsx`, `src/app/workout/*.tsx`, `doc/PROJECT_STATUS.md` | `5e0e32d` |
 
 ---
 
@@ -298,6 +299,18 @@ Every step follows this exact loop in order:
   - Zero extra packages installed — preserves Expo SDK 58 compatibility and `expo-doctor` `20/20`.
 - **6 Permanent Test Suites (`__tests__/` — `28/28` passing):**
   - `unitConverter.test.cjs` (5) • `streakService.test.cjs` (6 incl. DST) • `suggestionEngine.test.cjs` (6) • `sessionRepoPr.test.cjs` (5) • `timerService.test.cjs` (3) • `backupService.test.cjs` (3), with `after()` `Module._load` cleanup in mocked suites.
+
+### Step `6.2` — Real-Device / Emulator Field & Edge-Case Audit
+- **Light Mode Pastel Pillar Palette (`src/constants/theme.ts`, `src/hooks/use-theme.ts`):**
+  - Added `PillarPalette` & `PillarsLight` with soft high-contrast pastel containers/foregrounds and `usePillarColors()` hook (leaving `Pillars` intact for OLED Dark).
+  - Wired `usePillarColors()` across all 10 screens (`index.tsx`, `activities.tsx`, `log.tsx`, `progress.tsx` incl. calendar dots/legend, `builder.tsx`, `program/[id].tsx`, `session/[id].tsx`, `workout/timer.tsx`, `workout/session.tsx`, `workout/summary.tsx`).
+- **`360dp` Layout, Contrast & IME Polish:**
+  - Fixed `1 Routine` vs `Routines` singular/plural pill in `src/app/(tabs)/activities.tsx` and tightened subtitles (`9 categories • Offline library`, `{todayLabel} • Offline`) to 1 line at `360dp`.
+  - Updated `Default Rest Timer` chips (`30s`–`180s`) in `src/app/settings.tsx` to a single balanced `nowrap` row.
+  - Added `paddingHorizontal: 8` + `numberOfLines={1}` + `adjustsFontSizeToFit` (`minimumFontScale={0.85}`) in `src/components/ui/segmented-control.tsx` so `"Sets & Reps"` fits cleanly; shortened Builder description placeholder to `"Short focus or goal"`.
+  - Fixed Light Mode `Up Next` duration contrast in `src/app/workout/timer.tsx` (`pillar.onContainer`), added `paddingHorizontal: 8` on Engine A/B header titles, `+6dp` Engine B bottom dock padding, `paddingHorizontal: 8` on Engine A `setRow`, and 2-line titles on Progress `Recent Sessions`.
+  - Hidden sticky bottom action bars in `src/app/builder.tsx` and `src/app/workout/strength.tsx` while the soft keyboard is visible (`Keyboard.addListener`), maximizing scroll space on compact phones.
+- **Verification Summary:** Passed `npm test` (`28/28`, `265.7ms`), `npx tsc --noEmit` (0), `npm run lint` (0 errors, 0 warnings), `npx expo-doctor` (`20/20`), and live post-fix `emulator-5554` checks across `360dp` Dark, Light Mode, Engine A/B with keyboard, and expired-timer clean `00:00 PAUSED` recovery; restored `OLED Dark` & `1080×2400`/`420` dpi cleanly. Physical-device audible chimes, haptics, and hardware screen-lock remain for testing on the user's real Android phone.
 - **Launch & Resume Wiring (`src/app/program/[id].tsx`, `src/app/(tabs)/index.tsx`):**
   - Wired all `session_log` programs (Cardio, Running, Sports) to `/workout/session` with replace-draft confirmation, and routed saved `session_log` drafts from Home's Recovery Banner straight back to Engine C.
 - **Launch & Resume Wiring (`src/app/program/[id].tsx`, `src/app/(tabs)/index.tsx`):**
