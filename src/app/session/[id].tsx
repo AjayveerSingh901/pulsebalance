@@ -1,0 +1,1227 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import {
+  ArrowLeft,
+  Clock,
+  Gauge,
+  Pencil,
+  Route,
+  Trash2,
+  Trophy,
+  X,
+} from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { SurfaceCard } from '@/components/ui/surface-card';
+import {
+  Fonts,
+  FontSizes,
+  Pillars,
+  Radii,
+  Spacing,
+  TouchTargets,
+} from '@/constants/theme';
+import { useSettings } from '@/context/settings-context';
+import {
+  deleteSession,
+  getSessionWithSets,
+  updateSessionDetails,
+} from '@/db/sessionRepo';
+import { useTheme } from '@/hooks/use-theme';
+import {
+  formatClockSec,
+  formatDistance,
+  formatDurationLabel,
+  formatWeight,
+  toCanonicalMeters,
+  toDisplayDistance,
+} from '@/services/unitConverter';
+import {
+  CATEGORY_LABELS,
+  type DistanceUnit,
+  type EffortLevel,
+  type EngineType,
+  type SetLog,
+  type WorkoutSessionWithSets,
+} from '@/types/workout';
+
+const ENGINE_LABELS: Record<EngineType, string> = {
+  set_rep: 'Engine A • Set & Rep Tracker',
+  guided_timer: 'Engine B • Guided Timer',
+  session_log: 'Engine C • Session Logger',
+};
+
+const EFFORT_OPTIONS: { value: EffortLevel; label: string }[] = [
+  { value: 'easy', label: 'Easy' },
+  { value: 'moderate', label: 'Moderate' },
+  { value: 'hard', label: 'Hard' },
+];
+
+const EFFORT_LABELS: Record<EffortLevel, string> = {
+  easy: 'Easy',
+  moderate: 'Moderate',
+  hard: 'Hard',
+};
+
+function sanitizeDecimal(raw: string): string {
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  const dotIdx = cleaned.indexOf('.');
+  if (dotIdx === -1) {
+    return cleaned;
+  }
+  return `${cleaned.slice(0, dotIdx + 1)}${cleaned
+    .slice(dotIdx + 1)
+    .replace(/\./g, '')
+    .slice(0, 2)}`;
+}
+
+function formatFullDateTime(ms: number): string {
+  const d = new Date(ms);
+  const datePart = d.toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const timePart = d.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return `${datePart} • ${timePart}`;
+}
+
+function formatPace(
+  durationSec: number,
+  distanceMeters: number | null,
+  unit: DistanceUnit
+): string | null {
+  if (
+    !Number.isFinite(durationSec) ||
+    durationSec <= 0 ||
+    distanceMeters === null ||
+    !Number.isFinite(distanceMeters) ||
+    distanceMeters < 50
+  ) {
+    return null;
+  }
+  const divisor = unit === 'miles' ? 1609.344 : 1000;
+  const dist = distanceMeters / divisor;
+  if (dist <= 0) {
+    return null;
+  }
+  const secPerUnit = Math.round(durationSec / dist);
+  if (secPerUnit <= 0 || secPerUnit >= 36000) {
+    return null;
+  }
+  const mins = Math.floor(secPerUnit / 60);
+  const secs = secPerUnit % 60;
+  return `${mins}:${String(secs).padStart(2, '0')} / ${unit === 'miles' ? 'mi' : 'km'}`;
+}
+
+interface GroupedExerciseSets {
+  name: string;
+  sets: SetLog[];
+}
+
+function groupSetsByExercise(sets: SetLog[]): GroupedExerciseSets[] {
+  const groups: GroupedExerciseSets[] = [];
+  for (const s of sets) {
+    const last = groups[groups.length - 1];
+    if (last && last.name === s.exerciseNameSnap) {
+      last.sets.push(s);
+    } else {
+      groups.push({ name: s.exerciseNameSnap, sets: [s] });
+    }
+  }
+  return groups;
+}
+
+export default function SessionDetailScreen() {
+  const theme = useTheme();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { settings } = useSettings();
+  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const sessionId = Array.isArray(params.id) ? params.id[0] : params.id;
+
+  const [session, setSession] = useState<WorkoutSessionWithSets | null>(null);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const [editing, setEditing] = useState(false);
+  const [mutating, setMutating] = useState(false);
+
+  const [titleDraft, setTitleDraft] = useState('');
+  const [durationMinDraft, setDurationMinDraft] = useState('');
+  const [initialDurationMinStr, setInitialDurationMinStr] = useState('');
+  const [distanceDraft, setDistanceDraft] = useState('');
+  const [initialDistanceStr, setInitialDistanceStr] = useState('');
+  const [effortDraft, setEffortDraft] = useState<EffortLevel | null>(null);
+  const [notesDraft, setNotesDraft] = useState('');
+
+  const loading = Boolean(sessionId) && loadedId !== sessionId;
+  const distanceUnit = settings.distanceUnit;
+  const distanceUnitLabel = distanceUnit === 'miles' ? 'mi' : 'km';
+
+  useEffect(() => {
+    let active = true;
+    void reloadTick;
+
+    if (!sessionId) {
+      return () => {
+        active = false;
+      };
+    }
+
+    getSessionWithSets(sessionId)
+      .then((loaded) => {
+        if (!active) {
+          return;
+        }
+        setLoadedId(sessionId);
+        if (!loaded) {
+          setSession(null);
+          setLoadError('This workout session could not be found.');
+        } else {
+          setSession(loaded);
+          setLoadError(null);
+        }
+      })
+      .catch((err) => {
+        if (!active) {
+          return;
+        }
+        setLoadedId(sessionId);
+        setSession(null);
+        setLoadError(
+          err instanceof Error ? err.message : 'Unable to load session.'
+        );
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [sessionId, reloadTick]);
+
+  const enterEditMode = useCallback(() => {
+    if (!session) {
+      return;
+    }
+    const initDur =
+      session.durationSec > 0
+        ? String(Math.max(1, Math.round(session.durationSec / 60)))
+        : '';
+    const initDist =
+      session.distanceMeters !== null && session.distanceMeters > 0
+        ? String(toDisplayDistance(session.distanceMeters, distanceUnit))
+        : '';
+    setTitleDraft(session.title);
+    setDurationMinDraft(initDur);
+    setInitialDurationMinStr(initDur);
+    setDistanceDraft(initDist);
+    setInitialDistanceStr(initDist);
+    setEffortDraft(session.effort);
+    setNotesDraft(session.notes);
+    setEditing(true);
+  }, [session, distanceUnit]);
+
+  const handleSaveEdits = useCallback(async () => {
+    if (!session || mutating) {
+      return;
+    }
+    const trimmedTitle = titleDraft.trim();
+    if (!trimmedTitle) {
+      Alert.alert('Title Required', 'Enter a name for this workout session.');
+      return;
+    }
+
+    let nextDurationSec = session.durationSec;
+    if (
+      durationMinDraft.trim() !== initialDurationMinStr &&
+      durationMinDraft.trim()
+    ) {
+      const parsedMin = Number(durationMinDraft.trim());
+      if (!Number.isFinite(parsedMin) || parsedMin <= 0) {
+        Alert.alert('Invalid Duration', 'Enter at least 1 minute.');
+        return;
+      }
+      nextDurationSec = Math.round(parsedMin * 60);
+    }
+
+    let nextDistanceMeters: number | null = session.distanceMeters;
+    if (distanceDraft.trim() !== initialDistanceStr) {
+      if (distanceDraft.trim() && distanceDraft.trim() !== '.') {
+        const parsedDist = Number(distanceDraft.trim());
+        if (!Number.isFinite(parsedDist) || parsedDist < 0) {
+          Alert.alert('Invalid Distance', 'Enter a valid non-negative distance.');
+          return;
+        }
+        nextDistanceMeters =
+          parsedDist > 0 ? toCanonicalMeters(parsedDist, distanceUnit) : null;
+      } else {
+        nextDistanceMeters = null;
+      }
+    }
+
+    setMutating(true);
+    try {
+      await updateSessionDetails(session.id, {
+        title: trimmedTitle,
+        durationSec: nextDurationSec,
+        distanceMeters: nextDistanceMeters,
+        effort: effortDraft,
+        notes: notesDraft,
+      });
+      const updated = await getSessionWithSets(session.id);
+      if (updated) {
+        setSession(updated);
+      }
+      setEditing(false);
+    } catch (err) {
+      Alert.alert(
+        'Could Not Save Changes',
+        err instanceof Error ? err.message : 'Please try again.'
+      );
+    } finally {
+      setMutating(false);
+    }
+  }, [
+    session,
+    mutating,
+    titleDraft,
+    durationMinDraft,
+    initialDurationMinStr,
+    distanceDraft,
+    initialDistanceStr,
+    effortDraft,
+    notesDraft,
+    distanceUnit,
+  ]);
+
+  const handleDelete = useCallback(() => {
+    if (!session || mutating) {
+      return;
+    }
+    Alert.alert(
+      'Delete Workout Session?',
+      `Permanently remove "${session.title}" and its logged sets? This updates your streak and weekly balance.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            setMutating(true);
+            void deleteSession(session.id)
+              .then(() => {
+                router.back();
+              })
+              .catch((err) => {
+                Alert.alert(
+                  'Could Not Delete',
+                  err instanceof Error ? err.message : 'Failed to delete session.'
+                );
+                setMutating(false);
+              });
+          },
+        },
+      ]
+    );
+  }, [session, mutating, router]);
+
+  const groupedSets = useMemo(
+    () => (session ? groupSetsByExercise(session.sets) : []),
+    [session]
+  );
+
+  const effectiveError = !sessionId ? 'Missing session ID.' : loadError;
+  const pillar = session ? Pillars[session.pillar4] : Pillars.strength;
+  const hasDistance =
+    session !== null &&
+    typeof session.distanceMeters === 'number' &&
+    session.distanceMeters > 0;
+  const paceLabel = session
+    ? formatPace(session.durationSec, session.distanceMeters, distanceUnit)
+    : null;
+  const prCount = session ? session.sets.filter((s) => s.isPr).length : 0;
+
+  return (
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: theme.surface }]}
+      edges={['top']}>
+      {/* Top Bar */}
+      <View style={[styles.topBar, { borderBottomColor: theme.outlineVariant }]}>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityLabel="Go Back"
+          style={({ pressed }) => [
+            styles.iconBtn,
+            {
+              backgroundColor: theme.surfaceContainer,
+              borderColor: theme.outlineVariant,
+              opacity: pressed ? 0.78 : 1,
+            },
+          ]}>
+          <ArrowLeft color={theme.onSurface} size={20} />
+        </Pressable>
+
+        <Text style={[styles.topBarTitle, { color: theme.onSurfaceVariant }]}>
+          {editing ? 'Edit Session' : 'Session Detail'}
+        </Text>
+
+        {session ? (
+          <Pressable
+            disabled={mutating}
+            onPress={() => (editing ? setEditing(false) : enterEditMode())}
+            accessibilityLabel={editing ? 'Cancel Editing' : 'Edit Session'}
+            style={({ pressed }) => [
+              styles.iconBtn,
+              {
+                backgroundColor: editing
+                  ? theme.surfaceContainerHigh
+                  : theme.primaryContainer,
+                borderColor: editing ? theme.outlineVariant : theme.primary,
+                opacity: pressed || mutating ? 0.72 : 1,
+              },
+            ]}>
+            {editing ? (
+              <X color={theme.onSurface} size={18} />
+            ) : (
+              <Pencil color={theme.primary} size={18} />
+            )}
+          </Pressable>
+        ) : (
+          <View style={styles.topSpacer} />
+        )}
+      </View>
+
+      {loading ? (
+        <View style={styles.centerState}>
+          <ActivityIndicator color={theme.primary} />
+          <Text style={[styles.stateText, { color: theme.onSurfaceVariant }]}>
+            Loading workout session...
+          </Text>
+        </View>
+      ) : effectiveError || !session ? (
+        <View style={styles.centerState}>
+          <SurfaceCard style={styles.errorCard}>
+            <Text style={[styles.errorTitle, { color: theme.onSurface }]}>
+              Session Unavailable
+            </Text>
+            <Text style={[styles.stateText, { color: theme.onSurfaceVariant }]}>
+              {effectiveError ?? 'This workout could not be loaded.'}
+            </Text>
+            {sessionId ? (
+              <Pressable
+                onPress={() => {
+                  setLoadedId(null);
+                  setReloadTick((t) => t + 1);
+                }}
+                style={[styles.primaryBtn, { backgroundColor: theme.primary }]}>
+                <Text style={[styles.primaryBtnText, { color: theme.onPrimary }]}>
+                  Retry
+                </Text>
+              </Pressable>
+            ) : null}
+          </SurfaceCard>
+        </View>
+      ) : (
+        <KeyboardAvoidingView
+          style={styles.flexOne}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView
+            style={styles.flexOne}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}>
+            {editing ? (
+              <SurfaceCard style={styles.editCard}>
+                <View style={styles.fieldGroup}>
+                  <Text style={[styles.fieldLabel, { color: theme.onSurface }]}>
+                    Title
+                  </Text>
+                  <TextInput
+                    value={titleDraft}
+                    onChangeText={setTitleDraft}
+                    placeholder="Workout name"
+                    placeholderTextColor={theme.onSurfaceVariant}
+                    style={[
+                      styles.textInput,
+                      {
+                        backgroundColor: theme.surfaceContainerHigh,
+                        borderColor: theme.outlineVariant,
+                        color: theme.onSurface,
+                      },
+                    ]}
+                  />
+                </View>
+
+                <View style={styles.editRow}>
+                  <View style={styles.editCol}>
+                    <Text
+                      style={[styles.fieldLabel, { color: theme.onSurface }]}>
+                      Duration (min)
+                    </Text>
+                    <TextInput
+                      value={durationMinDraft}
+                      onChangeText={(raw) =>
+                        setDurationMinDraft(raw.replace(/[^0-9]/g, '').slice(0, 4))
+                      }
+                      keyboardType="number-pad"
+                      placeholder="30"
+                      placeholderTextColor={theme.onSurfaceVariant}
+                      style={[
+                        styles.textInput,
+                        styles.monoInput,
+                        {
+                          backgroundColor: theme.surfaceContainerHigh,
+                          borderColor: theme.outlineVariant,
+                          color: theme.onSurface,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <View style={styles.editCol}>
+                    <Text
+                      style={[styles.fieldLabel, { color: theme.onSurface }]}>
+                      Distance ({distanceUnitLabel})
+                    </Text>
+                    <TextInput
+                      value={distanceDraft}
+                      onChangeText={(raw) =>
+                        setDistanceDraft(sanitizeDecimal(raw))
+                      }
+                      keyboardType="decimal-pad"
+                      placeholder="Optional"
+                      placeholderTextColor={theme.onSurfaceVariant}
+                      style={[
+                        styles.textInput,
+                        styles.monoInput,
+                        {
+                          backgroundColor: theme.surfaceContainerHigh,
+                          borderColor: theme.outlineVariant,
+                          color: theme.onSurface,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <Text style={[styles.fieldLabel, { color: theme.onSurface }]}>
+                    Perceived Effort
+                  </Text>
+                  <View style={styles.effortRow}>
+                    {EFFORT_OPTIONS.map((opt) => {
+                      const active = effortDraft === opt.value;
+                      return (
+                        <Pressable
+                          key={opt.value}
+                          onPress={() =>
+                            setEffortDraft(active ? null : opt.value)
+                          }
+                          style={[
+                            styles.effortPill,
+                            {
+                              backgroundColor: active
+                                ? theme.primary
+                                : theme.surfaceContainerHigh,
+                              borderColor: active
+                                ? theme.primary
+                                : theme.outlineVariant,
+                            },
+                          ]}>
+                          <Text
+                            style={[
+                              styles.effortPillText,
+                              {
+                                color: active
+                                  ? theme.onPrimary
+                                  : theme.onSurface,
+                              },
+                            ]}>
+                            {opt.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <Text style={[styles.fieldLabel, { color: theme.onSurface }]}>
+                    Notes
+                  </Text>
+                  <TextInput
+                    value={notesDraft}
+                    onChangeText={setNotesDraft}
+                    multiline
+                    numberOfLines={4}
+                    textAlignVertical="top"
+                    placeholder="Add workout notes..."
+                    placeholderTextColor={theme.onSurfaceVariant}
+                    style={[
+                      styles.notesInput,
+                      {
+                        backgroundColor: theme.surfaceContainerHigh,
+                        borderColor: theme.outlineVariant,
+                        color: theme.onSurface,
+                      },
+                    ]}
+                  />
+                </View>
+              </SurfaceCard>
+            ) : (
+              <>
+                {/* Summary Header Card */}
+                <SurfaceCard style={styles.heroCard}>
+                  <View style={styles.heroTopRow}>
+                    <View
+                      style={[
+                        styles.pillarPill,
+                        { backgroundColor: pillar.container },
+                      ]}>
+                      <View
+                        style={[
+                          styles.pillarDot,
+                          { backgroundColor: pillar.color },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.pillarPillText,
+                          { color: pillar.onContainer },
+                        ]}>
+                        {CATEGORY_LABELS[session.category9]}
+                      </Text>
+                    </View>
+                    {prCount > 0 ? (
+                      <View
+                        style={[
+                          styles.prBadge,
+                          { backgroundColor: theme.primaryContainer },
+                        ]}>
+                        <Trophy color={theme.primary} size={12} />
+                        <Text
+                          style={[styles.prBadgeText, { color: theme.primary }]}>
+                          {prCount} PR{prCount === 1 ? '' : 's'}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <Text style={[styles.sessionTitle, { color: theme.onSurface }]}>
+                    {session.title}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.dateText,
+                      { color: theme.onSurfaceVariant },
+                    ]}>
+                    {formatFullDateTime(session.startedAt)}
+                  </Text>
+                  <Text style={[styles.engineTag, { color: theme.primary }]}>
+                    {ENGINE_LABELS[session.engineType]}
+                  </Text>
+
+                  <View
+                    style={[
+                      styles.divider,
+                      { backgroundColor: theme.outlineVariant },
+                    ]}
+                  />
+
+                  <View style={styles.metaGrid}>
+                    <View style={styles.metaItem}>
+                      <Clock color={theme.primary} size={16} />
+                      <Text
+                        style={[styles.metaValue, { color: theme.onSurface }]}>
+                        {formatDurationLabel(session.durationSec)}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.metaLabel,
+                          { color: theme.onSurfaceVariant },
+                        ]}>
+                        Duration
+                      </Text>
+                    </View>
+
+                    {hasDistance ? (
+                      <View style={styles.metaItem}>
+                        <Route color={pillar.color} size={16} />
+                        <Text
+                          style={[
+                            styles.metaValue,
+                            { color: theme.onSurface },
+                          ]}>
+                          {formatDistance(session.distanceMeters!, distanceUnit)}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.metaLabel,
+                            { color: theme.onSurfaceVariant },
+                          ]}>
+                          {paceLabel ? paceLabel : 'Distance'}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {session.effort ? (
+                      <View style={styles.metaItem}>
+                        <Gauge color={pillar.color} size={16} />
+                        <Text
+                          style={[
+                            styles.metaValue,
+                            { color: theme.onSurface },
+                          ]}>
+                          {EFFORT_LABELS[session.effort]}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.metaLabel,
+                            { color: theme.onSurfaceVariant },
+                          ]}>
+                          Effort
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </SurfaceCard>
+
+                {/* Exercise / Set Breakdown (Engine A & B) */}
+                {groupedSets.length > 0 ? (
+                  <View style={styles.sectionWrap}>
+                    <Text
+                      style={[styles.sectionTitle, { color: theme.onSurface }]}>
+                      Logged Exercises
+                    </Text>
+                    {groupedSets.map((group, groupIdx) => (
+                      <SurfaceCard
+                        key={`${group.name}-${groupIdx}`}
+                        style={styles.exCard}>
+                        <Text
+                          style={[styles.exName, { color: theme.onSurface }]}>
+                          {group.name}
+                        </Text>
+                        {session.engineType === 'guided_timer' ? (
+                          <View style={styles.guidedRow}>
+                            <Text
+                              style={[
+                                styles.guidedMeta,
+                                { color: theme.onSurfaceVariant },
+                              ]}>
+                              {group.sets[0]?.isCompleted
+                                ? 'Completed'
+                                : 'Skipped'}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.guidedDur,
+                                { color: pillar.color },
+                              ]}>
+                              {formatClockSec(
+                                group.sets[0]?.durationSec ?? 0
+                              )}
+                            </Text>
+                          </View>
+                        ) : (
+                          <>
+                            <View style={styles.setHeaderRow}>
+                              <Text
+                                style={[
+                                  styles.colSet,
+                                  styles.setHeaderText,
+                                  { color: theme.onSurfaceVariant },
+                                ]}>
+                                SET
+                              </Text>
+                              <Text
+                                style={[
+                                  styles.colVal,
+                                  styles.setHeaderText,
+                                  { color: theme.onSurfaceVariant },
+                                ]}>
+                                WEIGHT
+                              </Text>
+                              <Text
+                                style={[
+                                  styles.colVal,
+                                  styles.setHeaderText,
+                                  { color: theme.onSurfaceVariant },
+                                ]}>
+                                REPS
+                              </Text>
+                              <Text
+                                style={[
+                                  styles.colStatus,
+                                  styles.setHeaderText,
+                                  { color: theme.onSurfaceVariant },
+                                ]}>
+                                STATUS
+                              </Text>
+                            </View>
+                            {group.sets.map((s) => (
+                              <View
+                                key={s.id}
+                                style={[
+                                  styles.setRow,
+                                  { borderTopColor: theme.outlineVariant },
+                                ]}>
+                                <Text
+                                  style={[
+                                    styles.colSet,
+                                    styles.setTextMono,
+                                    { color: theme.onSurface },
+                                  ]}>
+                                  {s.setNumber}
+                                </Text>
+                                <Text
+                                  style={[
+                                    styles.colVal,
+                                    styles.setTextMono,
+                                    { color: theme.onSurface },
+                                  ]}>
+                                  {s.weightKg !== null && s.weightKg > 0
+                                    ? formatWeight(
+                                        s.weightKg,
+                                        settings.weightUnit
+                                      )
+                                    : 'BW'}
+                                </Text>
+                                <Text
+                                  style={[
+                                    styles.colVal,
+                                    styles.setTextMono,
+                                    { color: theme.onSurface },
+                                  ]}>
+                                  {s.reps !== null
+                                    ? s.reps
+                                    : s.durationSec !== null && s.durationSec > 0
+                                      ? formatDurationLabel(s.durationSec)
+                                      : '—'}
+                                </Text>
+                                <View style={styles.colStatusWrap}>
+                                  {s.isPr ? (
+                                    <View
+                                      style={[
+                                        styles.rowPrChip,
+                                        { backgroundColor: theme.primary },
+                                      ]}>
+                                      <Trophy
+                                        color={theme.onPrimary}
+                                        size={10}
+                                      />
+                                      <Text
+                                        style={[
+                                          styles.rowPrText,
+                                          { color: theme.onPrimary },
+                                        ]}>
+                                        PR
+                                      </Text>
+                                    </View>
+                                  ) : (
+                                    <Text
+                                      style={[
+                                        styles.statusLabel,
+                                        {
+                                          color: s.isCompleted
+                                            ? theme.primary
+                                            : theme.onSurfaceVariant,
+                                        },
+                                      ]}>
+                                      {s.isCompleted ? 'Done' : 'Open'}
+                                    </Text>
+                                  )}
+                                </View>
+                              </View>
+                            ))}
+                          </>
+                        )}
+                      </SurfaceCard>
+                    ))}
+                  </View>
+                ) : null}
+
+                {/* Notes Card (includes Laps for Engine C) */}
+                {session.notes.trim() ? (
+                  <SurfaceCard style={styles.notesCard}>
+                    <Text
+                      style={[styles.sectionTitle, { color: theme.onSurface }]}>
+                      Notes
+                    </Text>
+                    <Text
+                      style={[
+                        styles.notesBody,
+                        { color: theme.onSurfaceVariant },
+                      ]}>
+                      {session.notes}
+                    </Text>
+                  </SurfaceCard>
+                ) : null}
+              </>
+            )}
+          </ScrollView>
+
+          {/* Bottom Action Bar */}
+          <View
+            style={[
+              styles.bottomBar,
+              {
+                backgroundColor: theme.surfaceContainer,
+                borderTopColor: theme.outlineVariant,
+                paddingBottom: Math.max(insets.bottom, Spacing.three),
+              },
+            ]}>
+            {editing ? (
+              <Pressable
+                disabled={mutating}
+                onPress={() => void handleSaveEdits()}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  {
+                    backgroundColor: theme.primary,
+                    opacity: pressed || mutating ? 0.72 : 1,
+                  },
+                ]}>
+                <Text
+                  style={[styles.primaryBtnText, { color: theme.onPrimary }]}>
+                  {mutating ? 'Saving...' : 'Save Changes'}
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                disabled={mutating}
+                onPress={handleDelete}
+                style={({ pressed }) => [
+                  styles.deleteBtn,
+                  {
+                    borderColor: Pillars.strength.color,
+                    opacity: pressed || mutating ? 0.72 : 1,
+                  },
+                ]}>
+                <Trash2 color={Pillars.strength.color} size={18} />
+                <Text
+                  style={[
+                    styles.deleteBtnText,
+                    { color: Pillars.strength.color },
+                  ]}>
+                  Delete Session
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        </KeyboardAvoidingView>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+  },
+  flexOne: {
+    flex: 1,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderBottomWidth: 1,
+  },
+  iconBtn: {
+    width: TouchTargets.minTap,
+    height: TouchTargets.minTap,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topBarTitle: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.titleSm,
+  },
+  topSpacer: {
+    width: TouchTargets.minTap,
+  },
+  centerState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.four,
+    gap: Spacing.two,
+  },
+  errorCard: {
+    width: '100%',
+    gap: Spacing.two,
+  },
+  errorTitle: {
+    fontFamily: Fonts.display,
+    fontSize: FontSizes.headlineMd,
+  },
+  stateText: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodyMd,
+  },
+  scrollContent: {
+    padding: Spacing.three,
+    gap: Spacing.three,
+    paddingBottom: Spacing.five,
+  },
+  heroCard: {
+    gap: Spacing.two,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  pillarPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: Radii.full,
+  },
+  pillarDot: {
+    width: 8,
+    height: 8,
+    borderRadius: Radii.full,
+  },
+  pillarPillText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelMd,
+  },
+  prBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radii.full,
+  },
+  prBadgeText: {
+    fontFamily: Fonts.monoBold,
+    fontSize: 11,
+  },
+  sessionTitle: {
+    fontFamily: Fonts.display,
+    fontSize: FontSizes.displayLg,
+    lineHeight: 32,
+  },
+  dateText: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
+  },
+  engineTag: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.labelMd,
+  },
+  divider: {
+    height: 1,
+    marginVertical: Spacing.one,
+  },
+  metaGrid: {
+    flexDirection: 'row',
+    gap: Spacing.three,
+  },
+  metaItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 3,
+  },
+  metaValue: {
+    fontFamily: Fonts.monoBold,
+    fontSize: FontSizes.titleMd,
+  },
+  metaLabel: {
+    fontFamily: Fonts.body,
+    fontSize: 11,
+  },
+  sectionWrap: {
+    gap: Spacing.two,
+  },
+  sectionTitle: {
+    fontFamily: Fonts.display,
+    fontSize: FontSizes.headlineMd,
+  },
+  exCard: {
+    gap: Spacing.two,
+  },
+  exName: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleMd,
+  },
+  guidedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  guidedMeta: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
+  },
+  guidedDur: {
+    fontFamily: Fonts.monoBold,
+    fontSize: FontSizes.bodyMd,
+  },
+  setHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingBottom: 2,
+  },
+  setHeaderText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 11,
+    letterSpacing: 0.6,
+  },
+  setRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: Spacing.two,
+    borderTopWidth: 1,
+  },
+  colSet: {
+    width: 40,
+  },
+  colVal: {
+    flex: 1,
+  },
+  colStatus: {
+    width: 60,
+    textAlign: 'right',
+  },
+  colStatusWrap: {
+    width: 60,
+    alignItems: 'flex-end',
+  },
+  setTextMono: {
+    fontFamily: Fonts.mono,
+    fontSize: FontSizes.bodyMd,
+  },
+  rowPrChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: Radii.full,
+  },
+  rowPrText: {
+    fontFamily: Fonts.monoBold,
+    fontSize: 10,
+  },
+  statusLabel: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelMd,
+  },
+  notesCard: {
+    gap: Spacing.two,
+  },
+  notesBody: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodyMd,
+    lineHeight: 21,
+  },
+  editCard: {
+    gap: Spacing.three,
+  },
+  editRow: {
+    flexDirection: 'row',
+    gap: Spacing.two + 4,
+  },
+  editCol: {
+    flex: 1,
+    gap: Spacing.one + 2,
+  },
+  fieldGroup: {
+    gap: Spacing.one + 2,
+  },
+  fieldLabel: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleSm,
+  },
+  textInput: {
+    minHeight: TouchTargets.minTap,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.three,
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodyMd,
+  },
+  monoInput: {
+    fontFamily: Fonts.monoBold,
+  },
+  effortRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  effortPill: {
+    flex: 1,
+    minHeight: TouchTargets.minTap,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  effortPillText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelLg,
+  },
+  notesInput: {
+    minHeight: 112,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + 4,
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodyMd,
+    lineHeight: 20,
+  },
+  bottomBar: {
+    borderTopWidth: 1,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.two + 4,
+  },
+  primaryBtn: {
+    minHeight: TouchTargets.primaryCtaHeight,
+    borderRadius: Radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryBtnText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleMd,
+  },
+  deleteBtn: {
+    minHeight: TouchTargets.primaryCtaHeight,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+  },
+  deleteBtnText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleMd,
+  },
+});

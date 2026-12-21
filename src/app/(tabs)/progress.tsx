@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   Activity,
   ChevronLeft,
@@ -11,7 +11,6 @@ import {
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -128,6 +127,7 @@ function buildMonthRows(cursor: MonthCursor): CalendarCell[][] {
 
 export default function ProgressScreen() {
   const theme = useTheme();
+  const router = useRouter();
   const { settings } = useSettings();
 
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
@@ -242,12 +242,12 @@ export default function ProgressScreen() {
     });
   }, []);
 
-  const handlePressSession = useCallback((session: WorkoutSession) => {
-    Alert.alert(
-      session.title,
-      `${formatShortDate(session.startedAt)} • ${CATEGORY_LABELS[session.category9]} • ${formatDurationLabel(session.durationSec)}\n\nFull session detail, editing, and delete open in Step 5.2.`
-    );
-  }, []);
+  const handlePressSession = useCallback(
+    (session: WorkoutSession) => {
+      router.push({ pathname: '/session/[id]', params: { id: session.id } });
+    },
+    [router]
+  );
 
   const streakLabel =
     streak.streakWeeks === 1 ? '1 Week' : `${streak.streakWeeks} Weeks`;
@@ -579,31 +579,40 @@ export default function ProgressScreen() {
                         ? `${pr.reps} reps`
                         : 'New PR';
                   return (
-                    <SurfaceCard
+                    <Pressable
                       key={pr.id}
-                      style={[
-                        styles.prCard,
-                        { borderColor: theme.outlineVariant },
-                      ]}>
-                      <View style={styles.prTop}>
-                        <Trophy color={theme.primary} size={14} />
+                      onPress={() =>
+                        router.push({
+                          pathname: '/session/[id]',
+                          params: { id: pr.sessionId },
+                        })
+                      }
+                      style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}>
+                      <SurfaceCard
+                        style={[
+                          styles.prCard,
+                          { borderColor: theme.outlineVariant },
+                        ]}>
+                        <View style={styles.prTop}>
+                          <Trophy color={theme.primary} size={14} />
+                          <Text
+                            style={[
+                              styles.prDate,
+                              { color: theme.onSurfaceVariant },
+                            ]}>
+                            {formatShortDate(pr.achievedAt)}
+                          </Text>
+                        </View>
                         <Text
-                          style={[
-                            styles.prDate,
-                            { color: theme.onSurfaceVariant },
-                          ]}>
-                          {formatShortDate(pr.achievedAt)}
+                          style={[styles.prName, { color: theme.onSurface }]}
+                          numberOfLines={1}>
+                          {pr.exerciseName}
                         </Text>
-                      </View>
-                      <Text
-                        style={[styles.prName, { color: theme.onSurface }]}
-                        numberOfLines={1}>
-                        {pr.exerciseName}
-                      </Text>
-                      <Text style={[styles.prValue, { color: theme.primary }]}>
-                        {valueLabel}
-                      </Text>
-                    </SurfaceCard>
+                        <Text style={[styles.prValue, { color: theme.primary }]}>
+                          {valueLabel}
+                        </Text>
+                      </SurfaceCard>
+                    </Pressable>
                   );
                 })}
               </ScrollView>
