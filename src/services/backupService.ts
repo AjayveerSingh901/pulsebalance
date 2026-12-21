@@ -1,0 +1,716 @@
+import * as DocumentPicker from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+
+import { ensureDefaultSettings, getDb } from '@/db/client';
+import { CATEGORY_TO_PILLAR } from '@/types/workout';
+
+const BACKUP_APP_ID = 'pulsebalance';
+const BACKUP_SCHEMA_VERSION = 1;
+
+interface BackupSettingsRow {
+  weekly_goal: number;
+  weight_unit: string;
+  distance_unit: string;
+  default_rest_sec: number;
+  sound_enabled: number;
+  haptics_enabled: number;
+  keep_awake_enabled: number;
+  theme: string;
+  onboarding_done: number;
+  favorite_categories_json: string;
+  updated_at: number;
+}
+
+interface BackupExerciseRow {
+  id: string;
+  name: string;
+  category_9: string;
+  pillar_4: string;
+  engine_type: string;
+  equipment: string;
+  form_cue: string;
+  is_custom: number;
+  updated_at: number;
+}
+
+interface BackupProgramRow {
+  id: string;
+  title: string;
+  description: string;
+  category_9: string;
+  pillar_4: string;
+  engine_type: string;
+  duration_min: number;
+  difficulty: string;
+  equipment: string;
+  is_custom: number;
+  is_seed: number;
+  created_at: number;
+  updated_at: number;
+}
+
+interface BackupProgramItemRow {
+  id: string;
+  program_id: string;
+  exercise_id: string;
+  order_index: number;
+  target_sets: number;
+  target_reps: number;
+  work_sec: number;
+  rest_sec: number;
+  notes: string;
+}
+
+interface BackupSessionRow {
+  id: string;
+  program_id: string | null;
+  title: string;
+  category_9: string;
+  pillar_4: string;
+  engine_type: string;
+  started_at: number;
+  ended_at: number;
+  duration_sec: number;
+  distance_meters: number | null;
+  effort: string | null;
+  notes: string;
+  is_completed: number;
+  updated_at: number;
+}
+
+interface BackupSetLogRow {
+  id: string;
+  session_id: string;
+  exercise_id: string | null;
+  exercise_name_snap: string;
+  set_number: number;
+  weight_kg: number | null;
+  reps: number | null;
+  duration_sec: number | null;
+  is_completed: number;
+  is_pr: number;
+}
+
+export interface PulseBalanceBackupV1 {
+  app: typeof BACKUP_APP_ID;
+  schemaVersion: typeof BACKUP_SCHEMA_VERSION;
+  exportedAt: string;
+  data: {
+    userSettings: BackupSettingsRow | null;
+    customExercises: BackupExerciseRow[];
+    customPrograms: BackupProgramRow[];
+    customProgramItems: BackupProgramItemRow[];
+    workoutSessions: BackupSessionRow[];
+    setLogs: BackupSetLogRow[];
+  };
+}
+
+export interface BackupSummary {
+  exportedAt: string;
+  workoutCount: number;
+  setCount: number;
+  customProgramCount: number;
+  customExerciseCount: number;
+}
+
+export interface RestoreResult {
+  workoutsAdded: number;
+  setsAdded: number;
+  programsAdded: number;
+  exercisesAdded: number;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function toFiniteNumber(val: unknown, fallback: number): number {
+  return typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+}
+
+function toNullableNonNegativeNumber(val: unknown): number | null {
+  return typeof val === 'number' && Number.isFinite(val) && val >= 0 ? val : null;
+}
+
+const VALID_PILLARS = new Set(['strength', 'cardio', 'mobility', 'sports']);
+const VALID_ENGINES = new Set(['set_rep', 'guided_timer', 'session_log']);
+const VALID_DIFFICULTIES = new Set(['beginner', 'intermediate', 'advanced', 'all']);
+
+function normalizeCategory9(raw: unknown): string {
+  return typeof raw === 'string' && raw in CATEGORY_TO_PILLAR ? raw : 'strength';
+}
+
+function normalizePillar4(raw: unknown, category9: string): string {
+  if (typeof raw === 'string' && VALID_PILLARS.has(raw)) {
+    return raw;
+  }
+  return CATEGORY_TO_PILLAR[category9 as keyof typeof CATEGORY_TO_PILLAR] ?? 'strength';
+}
+
+function normalizeEngineType(raw: unknown): string {
+  return typeof raw === 'string' && VALID_ENGINES.has(raw) ? raw : 'set_rep';
+}
+
+function normalizeDifficulty(raw: unknown): string {
+  return typeof raw === 'string' && VALID_DIFFICULTIES.has(raw) ? raw : 'all';
+}
+
+function requireOptionalArray(
+  obj: Record<string, unknown>,
+  key: string
+): unknown[] {
+  const val = obj[key];
+  if (val === undefined) {
+    return [];
+  }
+  if (!Array.isArray(val)) {
+    throw new Error(`Backup field "${key}" must be an array.`);
+  }
+  return val;
+}
+
+function toIntFlag(val: unknown, fallback = 0): number {
+  if (val === 1 || val === true) {
+    return 1;
+  }
+  if (val === 0 || val === false) {
+    return 0;
+  }
+  return fallback;
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function buildBackupFilename(date = new Date()): string {
+  return `pulsebalance-backup-${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}.json`;
+}
+
+function sanitizeFavoriteCategoriesJson(raw: unknown): string {
+  if (typeof raw !== 'string') {
+    return '[]';
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return '[]';
+    }
+    const valid = parsed.filter(
+      (item): item is string => typeof item === 'string' && item in CATEGORY_TO_PILLAR
+    );
+    return JSON.stringify(valid);
+  } catch {
+    return '[]';
+  }
+}
+
+export function getBackupSummary(backup: PulseBalanceBackupV1): BackupSummary {
+  return {
+    exportedAt: backup.exportedAt,
+    workoutCount: backup.data.workoutSessions.length,
+    setCount: backup.data.setLogs.length,
+    customProgramCount: backup.data.customPrograms.length,
+    customExerciseCount: backup.data.customExercises.length,
+  };
+}
+
+/**
+ * Pure parser & validator for PulseBalance v1 JSON backup files.
+ */
+export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new Error('This file is not valid JSON.');
+  }
+
+  if (!isRecord(parsed)) {
+    throw new Error('Backup file format is invalid.');
+  }
+  if (parsed.app !== BACKUP_APP_ID) {
+    throw new Error('This file is not a PulseBalance backup.');
+  }
+  if (parsed.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+    throw new Error(`Unsupported backup version: ${String(parsed.schemaVersion)}.`);
+  }
+  if (!isRecord(parsed.data)) {
+    throw new Error('Backup file is missing data section.');
+  }
+
+  const d = parsed.data;
+  const rawExercises = requireOptionalArray(d, 'customExercises');
+  const rawPrograms = requireOptionalArray(d, 'customPrograms');
+  const rawProgramItems = requireOptionalArray(d, 'customProgramItems');
+  const rawSessions = requireOptionalArray(d, 'workoutSessions');
+  const rawSetLogs = requireOptionalArray(d, 'setLogs');
+
+  const now = Date.now();
+
+  let userSettings: BackupSettingsRow | null = null;
+  if (isRecord(d.userSettings)) {
+    const s = d.userSettings;
+    const rawGoal = Math.round(toFiniteNumber(s.weekly_goal, 4));
+    const rawRest = Math.round(toFiniteNumber(s.default_rest_sec, 90));
+    userSettings = {
+      weekly_goal: Math.min(7, Math.max(1, rawGoal)),
+      weight_unit: s.weight_unit === 'lbs' ? 'lbs' : 'kg',
+      distance_unit: s.distance_unit === 'miles' ? 'miles' : 'km',
+      default_rest_sec: Math.min(600, Math.max(0, rawRest)),
+      sound_enabled: toIntFlag(s.sound_enabled, 1),
+      haptics_enabled: toIntFlag(s.haptics_enabled, 1),
+      keep_awake_enabled: toIntFlag(s.keep_awake_enabled, 1),
+      theme: s.theme === 'light' ? 'light' : 'dark',
+      onboarding_done: toIntFlag(s.onboarding_done, 1),
+      favorite_categories_json: sanitizeFavoriteCategoriesJson(
+        s.favorite_categories_json
+      ),
+      updated_at: toFiniteNumber(s.updated_at, now),
+    };
+  }
+
+  const customExercises: BackupExerciseRow[] = rawExercises
+    .filter(
+      (r): r is Record<string, unknown> =>
+        isRecord(r) &&
+        typeof r.id === 'string' &&
+        r.id.length > 0 &&
+        typeof r.name === 'string' &&
+        r.name.trim().length > 0
+    )
+    .map((r) => {
+      const cat = normalizeCategory9(r.category_9);
+      return {
+        id: String(r.id),
+        name: String(r.name).trim(),
+        category_9: cat,
+        pillar_4: normalizePillar4(r.pillar_4, cat),
+        engine_type: normalizeEngineType(r.engine_type),
+        equipment: typeof r.equipment === 'string' ? r.equipment : 'None',
+        form_cue: typeof r.form_cue === 'string' ? r.form_cue : '',
+        is_custom: 1,
+        updated_at: toFiniteNumber(r.updated_at, now),
+      };
+    });
+
+  const customPrograms: BackupProgramRow[] = rawPrograms
+    .filter(
+      (r): r is Record<string, unknown> =>
+        isRecord(r) &&
+        typeof r.id === 'string' &&
+        r.id.length > 0 &&
+        typeof r.title === 'string' &&
+        r.title.trim().length > 0
+    )
+    .map((r) => {
+      const cat = normalizeCategory9(r.category_9);
+      return {
+        id: String(r.id),
+        title: String(r.title).trim(),
+        description: typeof r.description === 'string' ? r.description : '',
+        category_9: cat,
+        pillar_4: normalizePillar4(r.pillar_4, cat),
+        engine_type: normalizeEngineType(r.engine_type),
+        duration_min: Math.max(1, Math.round(toFiniteNumber(r.duration_min, 20))),
+        difficulty: normalizeDifficulty(r.difficulty),
+        equipment: typeof r.equipment === 'string' ? r.equipment : 'None',
+        is_custom: 1,
+        is_seed: 0,
+        created_at: toFiniteNumber(r.created_at, now),
+        updated_at: toFiniteNumber(r.updated_at, now),
+      };
+    });
+
+  const customProgramItems: BackupProgramItemRow[] = rawProgramItems
+    .filter(
+      (r): r is Record<string, unknown> =>
+        isRecord(r) &&
+        typeof r.id === 'string' &&
+        typeof r.program_id === 'string' &&
+        typeof r.exercise_id === 'string'
+    )
+    .map((r) => ({
+      id: String(r.id),
+      program_id: String(r.program_id),
+      exercise_id: String(r.exercise_id),
+      order_index: Math.max(0, Math.round(toFiniteNumber(r.order_index, 0))),
+      target_sets: Math.max(1, Math.round(toFiniteNumber(r.target_sets, 3))),
+      target_reps: Math.max(1, Math.round(toFiniteNumber(r.target_reps, 10))),
+      work_sec: Math.max(0, Math.round(toFiniteNumber(r.work_sec, 45))),
+      rest_sec: Math.max(0, Math.round(toFiniteNumber(r.rest_sec, 60))),
+      notes: typeof r.notes === 'string' ? r.notes : '',
+    }));
+
+  const workoutSessions: BackupSessionRow[] = rawSessions
+    .filter(
+      (r): r is Record<string, unknown> =>
+        isRecord(r) &&
+        typeof r.id === 'string' &&
+        r.id.length > 0 &&
+        typeof r.title === 'string' &&
+        r.title.trim().length > 0
+    )
+    .map((r) => {
+      const cat = normalizeCategory9(r.category_9);
+      return {
+        id: String(r.id),
+        program_id: typeof r.program_id === 'string' ? r.program_id : null,
+        title: String(r.title).trim(),
+        category_9: cat,
+        pillar_4: normalizePillar4(r.pillar_4, cat),
+        engine_type: normalizeEngineType(r.engine_type),
+        started_at: toFiniteNumber(r.started_at, now),
+        ended_at: toFiniteNumber(r.ended_at, now),
+        duration_sec: Math.max(0, Math.round(toFiniteNumber(r.duration_sec, 0))),
+        distance_meters: toNullableNonNegativeNumber(r.distance_meters),
+        effort:
+          r.effort === 'easy' || r.effort === 'moderate' || r.effort === 'hard'
+            ? r.effort
+            : null,
+        notes: typeof r.notes === 'string' ? r.notes : '',
+        is_completed: toIntFlag(r.is_completed, 1),
+        updated_at: toFiniteNumber(r.updated_at, now),
+      };
+    });
+
+  const setLogs: BackupSetLogRow[] = rawSetLogs
+    .filter(
+      (r): r is Record<string, unknown> =>
+        isRecord(r) &&
+        typeof r.id === 'string' &&
+        typeof r.session_id === 'string' &&
+        typeof r.exercise_name_snap === 'string'
+    )
+    .map((r) => {
+      const safeReps = toNullableNonNegativeNumber(r.reps);
+      const safeDur = toNullableNonNegativeNumber(r.duration_sec);
+      return {
+        id: String(r.id),
+        session_id: String(r.session_id),
+        exercise_id: typeof r.exercise_id === 'string' ? r.exercise_id : null,
+        exercise_name_snap: String(r.exercise_name_snap),
+        set_number: Math.max(1, Math.round(toFiniteNumber(r.set_number, 1))),
+        weight_kg: toNullableNonNegativeNumber(r.weight_kg),
+        reps: safeReps !== null ? Math.round(safeReps) : null,
+        duration_sec: safeDur !== null ? Math.round(safeDur) : null,
+        is_completed: toIntFlag(r.is_completed, 1),
+        is_pr: toIntFlag(r.is_pr, 0),
+      };
+    });
+
+  return {
+    app: BACKUP_APP_ID,
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    exportedAt:
+      typeof parsed.exportedAt === 'string'
+        ? parsed.exportedAt
+        : new Date(now).toISOString(),
+    data: {
+      userSettings,
+      customExercises,
+      customPrograms,
+      customProgramItems,
+      workoutSessions,
+      setLogs,
+    },
+  };
+}
+
+export async function createBackupPayload(): Promise<PulseBalanceBackupV1> {
+  const db = await getDb();
+  await ensureDefaultSettings(db);
+
+  const [
+    userSettings,
+    customExercises,
+    customPrograms,
+    customProgramItems,
+    workoutSessions,
+    setLogs,
+  ] = await Promise.all([
+    db.getFirstAsync<BackupSettingsRow>(
+      `SELECT weekly_goal, weight_unit, distance_unit, default_rest_sec,
+              sound_enabled, haptics_enabled, keep_awake_enabled, theme,
+              onboarding_done, favorite_categories_json, updated_at
+       FROM user_settings WHERE id = 1`
+    ),
+    db.getAllAsync<BackupExerciseRow>(
+      `SELECT id, name, category_9, pillar_4, engine_type, equipment, form_cue, is_custom, updated_at
+       FROM exercises WHERE is_custom = 1 ORDER BY name ASC`
+    ),
+    db.getAllAsync<BackupProgramRow>(
+      `SELECT id, title, description, category_9, pillar_4, engine_type, duration_min,
+              difficulty, equipment, is_custom, is_seed, created_at, updated_at
+       FROM programs WHERE is_custom = 1 ORDER BY created_at ASC`
+    ),
+    db.getAllAsync<BackupProgramItemRow>(
+      `SELECT pi.id, pi.program_id, pi.exercise_id, pi.order_index, pi.target_sets,
+              pi.target_reps, pi.work_sec, pi.rest_sec, pi.notes
+       FROM program_items pi
+       INNER JOIN programs p ON p.id = pi.program_id
+       WHERE p.is_custom = 1
+       ORDER BY pi.program_id ASC, pi.order_index ASC`
+    ),
+    db.getAllAsync<BackupSessionRow>(
+      `SELECT id, program_id, title, category_9, pillar_4, engine_type, started_at, ended_at,
+              duration_sec, distance_meters, effort, notes, is_completed, updated_at
+       FROM workout_sessions ORDER BY started_at ASC`
+    ),
+    db.getAllAsync<BackupSetLogRow>(
+      `SELECT id, session_id, exercise_id, exercise_name_snap, set_number,
+              weight_kg, reps, duration_sec, is_completed, is_pr
+       FROM set_logs ORDER BY rowid ASC`
+    ),
+  ]);
+
+  return {
+    app: BACKUP_APP_ID,
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+    data: {
+      userSettings: userSettings ?? null,
+      customExercises,
+      customPrograms,
+      customProgramItems,
+      workoutSessions,
+      setLogs,
+    },
+  };
+}
+
+export async function exportBackupToShareSheet(): Promise<BackupSummary> {
+  const payload = await createBackupPayload();
+  const filename = buildBackupFilename();
+  const json = JSON.stringify(payload, null, 2);
+
+  const file = new File(Paths.cache, filename);
+  file.create({ overwrite: true });
+  await file.write(json);
+
+  const canShare = await Sharing.isAvailableAsync();
+  if (!canShare) {
+    throw new Error('Sharing is not available on this device.');
+  }
+
+  await Sharing.shareAsync(file.uri, {
+    mimeType: 'application/json',
+    dialogTitle: 'Export PulseBalance Backup',
+    UTI: 'public.json',
+  });
+
+  return getBackupSummary(payload);
+}
+
+export async function pickBackupFile(): Promise<PulseBalanceBackupV1 | null> {
+  const res = await DocumentPicker.getDocumentAsync({
+    type: ['application/json', 'text/plain', '*/*'],
+    copyToCacheDirectory: true,
+    multiple: false,
+  });
+
+  if (res.canceled || res.assets.length === 0) {
+    return null;
+  }
+
+  const asset = res.assets[0];
+  const file = new File(asset.uri);
+  const raw = await file.text();
+  return parseBackupPayload(raw);
+}
+
+/**
+ * Merges a validated PulseBalance backup atomically using INSERT OR IGNORE,
+ * protecting existing sessions while restoring missing records and user settings.
+ */
+export async function restoreBackupMerge(
+  backup: PulseBalanceBackupV1
+): Promise<RestoreResult> {
+  const db = await getDb();
+  let workoutsAdded = 0;
+  let setsAdded = 0;
+  let programsAdded = 0;
+  let exercisesAdded = 0;
+
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await ensureDefaultSettings(txn);
+
+    if (backup.data.userSettings) {
+      const s = backup.data.userSettings;
+      await txn.runAsync(
+        `UPDATE user_settings SET
+           weekly_goal = ?,
+           weight_unit = ?,
+           distance_unit = ?,
+           default_rest_sec = ?,
+           sound_enabled = ?,
+           haptics_enabled = ?,
+           keep_awake_enabled = ?,
+           theme = ?,
+           onboarding_done = ?,
+           favorite_categories_json = ?,
+           updated_at = ?
+         WHERE id = 1`,
+        [
+          s.weekly_goal,
+          s.weight_unit,
+          s.distance_unit,
+          s.default_rest_sec,
+          s.sound_enabled,
+          s.haptics_enabled,
+          s.keep_awake_enabled,
+          s.theme,
+          s.onboarding_done,
+          s.favorite_categories_json,
+          s.updated_at,
+        ]
+      );
+    }
+
+    for (const ex of backup.data.customExercises) {
+      const r = await txn.runAsync(
+        `INSERT OR IGNORE INTO exercises
+          (id, name, category_9, pillar_4, engine_type, equipment, form_cue, is_custom, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+        [
+          ex.id,
+          ex.name,
+          ex.category_9,
+          ex.pillar_4,
+          ex.engine_type,
+          ex.equipment,
+          ex.form_cue,
+          ex.updated_at,
+        ]
+      );
+      exercisesAdded += r.changes;
+    }
+
+    for (const prog of backup.data.customPrograms) {
+      const r = await txn.runAsync(
+        `INSERT OR IGNORE INTO programs
+          (id, title, description, category_9, pillar_4, engine_type, duration_min,
+           difficulty, equipment, is_custom, is_seed, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`,
+        [
+          prog.id,
+          prog.title,
+          prog.description,
+          prog.category_9,
+          prog.pillar_4,
+          prog.engine_type,
+          prog.duration_min,
+          prog.difficulty,
+          prog.equipment,
+          prog.created_at,
+          prog.updated_at,
+        ]
+      );
+      programsAdded += r.changes;
+    }
+
+    // Lookup valid IDs once so FK constraints are always satisfied safely
+    const validProgRows = await txn.getAllAsync<{ id: string }>('SELECT id FROM programs');
+    const validProgramIds = new Set(validProgRows.map((r) => r.id));
+
+    const validExRows = await txn.getAllAsync<{ id: string }>('SELECT id FROM exercises');
+    const validExerciseIds = new Set(validExRows.map((r) => r.id));
+
+    for (const item of backup.data.customProgramItems) {
+      if (
+        !validProgramIds.has(item.program_id) ||
+        !validExerciseIds.has(item.exercise_id)
+      ) {
+        continue;
+      }
+      await txn.runAsync(
+        `INSERT OR IGNORE INTO program_items
+          (id, program_id, exercise_id, order_index, target_sets, target_reps, work_sec, rest_sec, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          item.id,
+          item.program_id,
+          item.exercise_id,
+          item.order_index,
+          item.target_sets,
+          item.target_reps,
+          item.work_sec,
+          item.rest_sec,
+          item.notes,
+        ]
+      );
+    }
+
+    for (const sess of backup.data.workoutSessions) {
+      const safeProgramId =
+        sess.program_id && validProgramIds.has(sess.program_id)
+          ? sess.program_id
+          : null;
+      const r = await txn.runAsync(
+        `INSERT OR IGNORE INTO workout_sessions
+          (id, program_id, title, category_9, pillar_4, engine_type, started_at, ended_at,
+           duration_sec, distance_meters, effort, notes, is_completed, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          sess.id,
+          safeProgramId,
+          sess.title,
+          sess.category_9,
+          sess.pillar_4,
+          sess.engine_type,
+          sess.started_at,
+          sess.ended_at,
+          sess.duration_sec,
+          sess.distance_meters,
+          sess.effort,
+          sess.notes,
+          sess.is_completed,
+          sess.updated_at,
+        ]
+      );
+      workoutsAdded += r.changes;
+    }
+
+    const validSessRows = await txn.getAllAsync<{ id: string }>(
+      'SELECT id FROM workout_sessions'
+    );
+    const validSessionIds = new Set(validSessRows.map((r) => r.id));
+
+    for (const set of backup.data.setLogs) {
+      if (!validSessionIds.has(set.session_id)) {
+        continue;
+      }
+      const safeExerciseId =
+        set.exercise_id && validExerciseIds.has(set.exercise_id)
+          ? set.exercise_id
+          : null;
+      const r = await txn.runAsync(
+        `INSERT OR IGNORE INTO set_logs
+          (id, session_id, exercise_id, exercise_name_snap, set_number,
+           weight_kg, reps, duration_sec, is_completed, is_pr)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          set.id,
+          set.session_id,
+          safeExerciseId,
+          set.exercise_name_snap,
+          set.set_number,
+          set.weight_kg,
+          set.reps,
+          set.duration_sec,
+          set.is_completed,
+          set.is_pr,
+        ]
+      );
+      setsAdded += r.changes;
+    }
+  });
+
+  return {
+    workoutsAdded,
+    setsAdded,
+    programsAdded,
+    exercisesAdded,
+  };
+}

@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 
-import { updateSettings, type SettingsPatch } from '@/db/settingsRepo';
+import { getSettings, updateSettings, type SettingsPatch } from '@/db/settingsRepo';
 import type { UserSettings } from '@/types/workout';
 
 interface SettingsContextValue {
   settings: UserSettings;
   saving: boolean;
   saveSettings: (patch: SettingsPatch) => Promise<UserSettings>;
+  refreshSettings: () => Promise<UserSettings>;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -41,8 +42,16 @@ export function SettingsProvider({ initialSettings, children }: SettingsProvider
       });
   }, []);
 
+  const refreshSettings = useCallback(async (): Promise<UserSettings> => {
+    await saveQueueRef.current;
+    const latest = await getSettings();
+    setSettings(latest);
+    return latest;
+  }, []);
+
   return (
-    <SettingsContext.Provider value={{ settings, saving: pendingCount > 0, saveSettings }}>
+    <SettingsContext.Provider
+      value={{ settings, saving: pendingCount > 0, saveSettings, refreshSettings }}>
       {children}
     </SettingsContext.Provider>
   );

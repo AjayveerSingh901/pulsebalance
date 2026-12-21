@@ -1,7 +1,15 @@
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Minus, Plus } from 'lucide-react-native';
+import { ArrowLeft, Download, Minus, Plus, Upload } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -10,6 +18,12 @@ import { SurfaceCard } from '@/components/ui/surface-card';
 import { Fonts, FontSizes, Pillars, Radii, Spacing, TouchTargets } from '@/constants/theme';
 import { useSettings } from '@/context/settings-context';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  exportBackupToShareSheet,
+  getBackupSummary,
+  pickBackupFile,
+  restoreBackupMerge,
+} from '@/services/backupService';
 import type { AppThemeMode, DistanceUnit, WeightUnit } from '@/types/workout';
 
 const REST_OPTIONS = [30, 60, 90, 120, 180];
@@ -32,8 +46,9 @@ const THEME_OPTIONS: { value: AppThemeMode; label: string }[] = [
 export default function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { settings, saving, saveSettings } = useSettings();
+  const { settings, saving, saveSettings, refreshSettings } = useSettings();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [backupBusy, setBackupBusy] = useState<'export' | 'restore' | null>(null);
 
   const applyPatch = async (patch: Parameters<typeof saveSettings>[0]) => {
     setErrorMsg(null);
@@ -51,6 +66,67 @@ export default function SettingsScreen() {
       router.replace('/onboarding');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to open onboarding.');
+    }
+  };
+
+  const handleExportBackup = async () => {
+    if (backupBusy) {
+      return;
+    }
+    setErrorMsg(null);
+    setBackupBusy('export');
+    try {
+      await exportBackupToShareSheet();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not export backup.');
+    } finally {
+      setBackupBusy(null);
+    }
+  };
+
+  const handleRestoreBackup = async () => {
+    if (backupBusy) {
+      return;
+    }
+    setErrorMsg(null);
+    setBackupBusy('restore');
+    try {
+      const backup = await pickBackupFile();
+      if (!backup) {
+        return;
+      }
+      const summary = getBackupSummary(backup);
+      setBackupBusy(null);
+      Alert.alert(
+        'Restore Backup (Merge)?',
+        `This backup contains:\n• ${summary.workoutCount} workouts (${summary.setCount} sets)\n• ${summary.customProgramCount} custom templates\n• ${summary.customExerciseCount} custom exercises\n\nExisting data stays safe — missing records and settings will be restored.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Restore',
+            onPress: () => {
+              setBackupBusy('restore');
+              void restoreBackupMerge(backup)
+                .then(async (result) => {
+                  await refreshSettings();
+                  Alert.alert(
+                    'Backup Restored',
+                    `Added ${result.workoutsAdded} workouts, ${result.setsAdded} sets, ${result.programsAdded} templates, and ${result.exercisesAdded} exercises. Settings refreshed.`
+                  );
+                })
+                .catch((err) => {
+                  setErrorMsg(
+                    err instanceof Error ? err.message : 'Failed to restore backup.'
+                  );
+                })
+                .finally(() => setBackupBusy(null));
+            },
+          },
+        ]
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not read backup file.');
+      setBackupBusy(null);
     }
   };
 
@@ -214,20 +290,55 @@ export default function SettingsScreen() {
         <SurfaceCard>
           <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>Data &amp; Setup</Text>
 
-          <View style={styles.rowBetween}>
-            <View style={styles.rowTextWrap}>
-              <Text style={[styles.label, { color: theme.onSurface }]}>JSON Backup &amp; Restore</Text>
-              <Text style={[styles.subLabel, { color: theme.onSurfaceVariant }]}>
-                Local export/import arrives in Step 5.3
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.soonPill,
-                { backgroundColor: theme.surfaceContainerHigh, borderColor: theme.outlineVariant },
+          <View style={styles.rowTextWrap}>
+            <Text style={[styles.label, { color: theme.onSurface }]}>JSON Backup &amp; Restore</Text>
+            <Text style={[styles.subLabel, { color: theme.onSurfaceVariant }]}>
+              Save all workouts, templates &amp; settings locally — zero cloud required
+            </Text>
+          </View>
+
+          <View style={styles.backupBtnRow}>
+            <Pressable
+              disabled={backupBusy !== null}
+              onPress={() => void handleExportBackup()}
+              style={({ pressed }) => [
+                styles.backupBtn,
+                {
+                  backgroundColor: theme.primary,
+                  opacity: pressed || backupBusy !== null ? 0.72 : 1,
+                },
               ]}>
-              <Text style={[styles.soonText, { color: theme.onSurfaceVariant }]}>Soon</Text>
-            </View>
+              {backupBusy === 'export' ? (
+                <ActivityIndicator color={theme.onPrimary} size="small" />
+              ) : (
+                <Download color={theme.onPrimary} size={16} />
+              )}
+              <Text style={[styles.backupBtnText, { color: theme.onPrimary }]}>
+                Export JSON
+              </Text>
+            </Pressable>
+
+            <Pressable
+              disabled={backupBusy !== null}
+              onPress={() => void handleRestoreBackup()}
+              style={({ pressed }) => [
+                styles.backupBtn,
+                {
+                  backgroundColor: theme.surfaceContainerHigh,
+                  borderColor: theme.outlineVariant,
+                  borderWidth: 1,
+                  opacity: pressed || backupBusy !== null ? 0.72 : 1,
+                },
+              ]}>
+              {backupBusy === 'restore' ? (
+                <ActivityIndicator color={theme.onSurface} size="small" />
+              ) : (
+                <Upload color={theme.onSurface} size={16} />
+              )}
+              <Text style={[styles.backupBtnText, { color: theme.onSurface }]}>
+                Restore
+              </Text>
+            </Pressable>
           </View>
 
           <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
@@ -355,15 +466,23 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.mono,
     fontSize: FontSizes.labelLg,
   },
-  soonPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radii.full,
-    borderWidth: 1,
+  backupBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 6,
   },
-  soonText: {
-    fontFamily: Fonts.mono,
-    fontSize: FontSizes.labelSm,
+  backupBtn: {
+    flex: 1,
+    minHeight: TouchTargets.minTap,
+    borderRadius: Radii.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  backupBtnText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleSm,
   },
   outlineBtn: {
     minHeight: TouchTargets.minTap,
