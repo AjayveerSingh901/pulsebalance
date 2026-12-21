@@ -510,6 +510,66 @@ export async function deleteSession(sessionId: string): Promise<void> {
   await db.runAsync('DELETE FROM workout_sessions WHERE id = ?', [sessionId]);
 }
 
+export interface PersonalRecordItem {
+  id: string;
+  sessionId: string;
+  exerciseName: string;
+  weightKg: number | null;
+  reps: number | null;
+  achievedAt: number;
+}
+
+export async function listPersonalRecords(limit = 12): Promise<PersonalRecordItem[]> {
+  const db = await getDb();
+  const safeLimit =
+    typeof limit === 'number' && Number.isFinite(limit) && limit > 0
+      ? Math.min(100, Math.round(limit))
+      : 12;
+
+  const rows = await db.getAllAsync<{
+    id: string;
+    session_id: string;
+    exercise_name_snap: string;
+    weight_kg: number | null;
+    reps: number | null;
+    started_at: number;
+  }>(
+    `SELECT
+       sl.id,
+       sl.session_id,
+       sl.exercise_name_snap,
+       sl.weight_kg,
+       sl.reps,
+       ws.started_at
+     FROM set_logs sl
+     INNER JOIN workout_sessions ws ON ws.id = sl.session_id
+     WHERE sl.is_pr = 1 AND ws.is_completed = 1
+     ORDER BY ws.started_at DESC, sl.rowid DESC
+     LIMIT ?`,
+    [safeLimit]
+  );
+
+  return rows.map((r) => ({
+    id: r.id,
+    sessionId: r.session_id,
+    exerciseName: r.exercise_name_snap,
+    weightKg: r.weight_kg,
+    reps: r.reps,
+    achievedAt: r.started_at,
+  }));
+}
+
+export async function getPersonalRecordCount(): Promise<number> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ cnt: number }>(
+    `SELECT COUNT(*) AS cnt
+     FROM set_logs sl
+     INNER JOIN workout_sessions ws ON ws.id = sl.session_id
+     WHERE sl.is_pr = 1 AND ws.is_completed = 1`
+  );
+  return row?.cnt ?? 0;
+}
+
 export async function getPreviousExerciseSets(
   exerciseId: string
 ): Promise<{ setNumber: number; weightKg: number | null; reps: number | null }[]> {
