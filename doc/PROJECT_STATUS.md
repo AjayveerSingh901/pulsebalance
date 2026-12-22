@@ -10,11 +10,11 @@
 | Field | Current Value |
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
-| **Current Phase** | Phase 7 — Play Store Build & Launch |
-| **Next Active Step** | `7.1` Brand Assets & Store Graphics |
-| **Progress** | **25 / 28 steps complete** (Phase 6 complete! Step `6.2` audited, fixed, reviewed, tested & pushed — 3 Phase 7 launch steps left) |
+| **Current Phase** | Phase 7 — Pre-Launch Upgrades & Hardening |
+| **Next Active Step** | `7.2` Edit Past Sets & PR Recalculation |
+| **Progress** | **26 / 32 steps complete** (Step `7.1` reviewed, tested & pushed — `29/29` tests passing!) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
-| **Last Committed Hash** | `5e0e32d` (`polish(step-6.2): fix 360dp layouts, light mode pillar contrast, and IME space`) |
+| **Last Committed Hash** | `e82ae34` (`feat(step-7.1): add ConfirmModal, backup reminder v2, and 7-day copy`) |
 | **Environment Health** | Expo SDK `~58.1.4` • `expo-doctor` `20/20` • Emulator `Medium_Phone_API_37.0` verified |
 
 ---
@@ -70,10 +70,16 @@ Every step follows this exact loop in order:
 - [x] **`6.1` Unit Tests for Domain Logic** — Add permanent `npm test` suite (`node:test` + `tsc`) covering `unitConverter`, `streakService`, `suggestionEngine`, `sessionRepo` PR engine, `timerService`, and `backupService`.
 - [x] **`6.2` Real-Device / Emulator Field & Edge-Case Audit** — Test real workouts, screen lock during timers, `KeyboardAvoidingView` on set inputs, small-screen (`360dp`) layouts, and empty states. *(Hardware audio/haptics/power-button lock check pending on user's physical Android phone.)*
 
-### Phase 7: Play Store Build & Launch
-- [ ] **`7.1` Brand Assets & Store Graphics** — Finalize app icon, adaptive Android icon, splash screen, and Google Play screenshots.
-- [ ] **`7.2` Privacy Policy & Play Data Safety** — Publish Privacy Policy page and complete Google Play Data Safety declarations (confirming zero ads, local-only data).
-- [ ] **`7.3` EAS Production `.aab` Build & Play Store Release** — Configure `eas.json`, build signed `.aab`, run Google Play Internal & Closed Testing, and submit to Production.
+### Phase 7: Pre-Launch Upgrades & Hardening
+- [x] **`7.1` Quick Polish & Safety Net** — Clarify Home wording (`This Week (Mon–Sun)` vs `last 7 days`), add `last_backup_at` reminder nudge + Android `allowBackup: true`, and replace key native `Alert.alert` dialogs with a themed OLED/Light `<ConfirmModal />`.
+- [ ] **`7.2` Edit Past Sets & PR Recalculation** — Allow inline editing of `weight`, `reps`, and `completed` in `src/app/session/[id].tsx` + atomic `recomputePrsForExercise()` + unit tests.
+- [ ] **`7.3` Lightweight SVG Progress Charts** — Add an 8-week Active Minutes bar chart on Progress and a per-exercise Strength/Progress trend line chart using existing `react-native-svg`.
+- [ ] **`7.4` Library Expansion, Warm-Up Sets & DB Migration Tests** — Expand starter catalog (`~85` exercises / `~28` routines via safe `INSERT OR IGNORE`), add optional Warm-up set tag (`W`, excluded from PRs) + per-exercise notes, and add SQLite migration smoke tests.
+
+### Phase 8: Play Store Build & Launch
+- [ ] **`8.1` Brand Assets, Production Notifications & Real-Phone Preview APK** — Finalize app icon, adaptive Android icon, splash screen, `expo-notifications` production config, Play Store screenshots, and real Android phone Preview APK sweat test.
+- [ ] **`8.2` Privacy Policy & Play Data Safety** — Publish Privacy Policy page and complete Google Play Data Safety declarations (zero ads, local-only data, disclosing OS-managed `allowBackup: true`).
+- [ ] **`8.3` EAS Production `.aab` Build & Play Store Release** — Configure `eas.json`, build signed `.aab`, run Google Play Internal & Closed Testing, and submit to Production.
 
 ---
 
@@ -104,6 +110,7 @@ Every step follows this exact loop in order:
 | 2026-12-21 | `5.3` + Review + Test | Built offline versioned backup/restore service (`src/services/backupService.ts`) using SDK 58 `expo-file-system` (`File` + `Paths`), `expo-sharing`, and `expo-document-picker` with strict `parseBackupPayload()` validation and atomic FK-safe `INSERT OR IGNORE` merge restore; added `refreshSettings()` to `src/context/settings-context.tsx`; replaced the `"Soon"` placeholder in `src/app/settings.tsx` with live `Export JSON` and `Restore` buttons + confirmation summary alert; applied 3 Stage 3 review fixes (enum guards for `category_9`/`pillar_4`/`engine_type`/`difficulty`, non-negative clamping for `distance_meters`/`weight_kg`/`reps`/`duration_sec`, strict `requireOptionalArray` checks); passed `tsc`/`lint`/`expo-doctor` (20/20), 3/3 Node validation/merge tests, and live `emulator-5554` verification (Settings `Export JSON` → real Android Share Sheet sharing `pulsebalance-backup-2026-12-21.json`, `Restore` → real Android Document Picker). | `src/services/backupService.ts`, `src/context/settings-context.tsx`, `src/app/settings.tsx`, `doc/PROJECT_STATUS.md` | `79ac9ed` |
 | 2026-12-21 | `6.1` + Review + Test | Added zero-dependency `npm test` runner (`scripts/run-tests.cjs` using Node built-in `node:test` + existing `tsc`), added `.test-dist/` to `.gitignore`, and wrote 6 permanent domain unit test suites in `__tests__/` covering `unitConverter`, `streakService`, `suggestionEngine`, `sessionRepo` PR detection, `timerService`, and `backupService`; applied 2 Stage 3 polish items (DST-boundary tests and `after()` `Module._load` restoration); verified `npm test` (`28/28`), `tsc`, `lint`, and `expo-doctor` (20/20). | `package.json`, `.gitignore`, `scripts/run-tests.cjs`, `__tests__/*.test.cjs`, `doc/PROJECT_STATUS.md` | `7e6cb29` |
 | 2026-12-21 | `6.2` + Review + Test | Audited all tabs, players, Builder, Session Detail, Program Preview, and Settings at `360dp` (`720×1600`, `320` dpi), Light Mode, and with live keyboards on `emulator-5554`; added `PillarsLight` + `usePillarColors()` pastel tokens across 10 screens, fixed `1 Routine` singular grammar, single-line Home/Activities subtitles, single-row Settings rest timer pills, `SegmentedControl` scaling for `"Sets & Reps"`, Builder placeholder, Light Mode Engine B `Up Next` contrast (`pillar.onContainer`), header/bottom/set-row spacing, 2-line Progress `Recent Sessions` titles, and hiding sticky bottom docks while IME is open in Builder & Engine A; verified `npm test` (`28/28`), `tsc`, `lint` (0/0), `expo-doctor` (20/20), and live post-fix emulator checks; restored `OLED Dark` & `1080×2400`/`420` dpi. | `src/constants/theme.ts`, `src/hooks/use-theme.ts`, `src/components/ui/segmented-control.tsx`, `src/app/settings.tsx`, `src/app/builder.tsx`, `src/app/(tabs)/*.tsx`, `src/app/program/[id].tsx`, `src/app/session/[id].tsx`, `src/app/workout/*.tsx`, `doc/PROJECT_STATUS.md` | `5e0e32d` |
+| 2026-12-22 | `7.1` + Review + Test | Renumbered roadmap cleanly to **Phase 7 (`7.1`–`7.4`)** & **Phase 8 (`8.1`–`8.3`)**; updated Home Balance title to `This Week (Mon–Sun)` and `suggestionEngine` reason copy to `in the last 7 days` (+ unit test); set explicit `android.allowBackup: true` in `app.json`; added idempotent SQLite migration `v2` (`last_backup_at` on `user_settings`), Settings `Last backed up` metadata, and Progress backup reminder banner (`>= 5` workouts, `>= 30` days); created reusable OLED/Light `<ConfirmModal />` replacing core native `Alert.alert` dialogs across 8 screens; applied 2 Stage 3 review fixes (removed duplicate `lastBackupLabel` in Settings, `#DC2626`/`#FFFFFF` destructive contrast); verified `npm test` (`29/29`), `tsc`, `lint` (0/0), `expo-doctor` (20/20), and live `emulator-5554` checks. | `app.json`, `doc/ROADMAP.md`, `doc/PROJECT_STATUS.md`, `src/components/ui/confirm-modal.tsx`, `src/db/client.ts`, `src/db/settingsRepo.ts`, `src/types/workout.ts`, `src/services/suggestionEngine.ts`, `__tests__/suggestionEngine.test.cjs`, `src/app/settings.tsx`, `src/app/(tabs)/*.tsx`, `src/app/program/[id].tsx`, `src/app/session/[id].tsx`, `src/app/workout/*.tsx` | `e82ae34` |
 
 ---
 
@@ -316,3 +323,14 @@ Every step follows this exact loop in order:
 - **Launch & Resume Wiring (`src/app/program/[id].tsx`, `src/app/(tabs)/index.tsx`):**
   - Generalized `launchProgramWorkout()` in Program Preview to open `/workout/timer` for `guided_timer` routines (keeping the existing-draft replace warning).
   - Wired Home's Recovery Banner `Resume` button to reopen `/workout/timer` for saved `guided_timer` drafts.
+
+### Step `7.1` — Quick Polish & Safety Net
+- **Home & Suggestion Wording Clarity (`src/app/(tabs)/index.tsx`, `src/services/suggestionEngine.ts`):**
+  - Updated Balance card title to **`This Week (Mon–Sun)`** and suggestion reason copy to explicit **`in the last 7 days`** (covered in `__tests__/suggestionEngine.test.cjs`).
+- **Backup Safety Net (`app.json`, `src/db/client.ts`, `src/db/settingsRepo.ts`, `src/types/workout.ts`, `src/app/settings.tsx`, `src/app/(tabs)/progress.tsx`):**
+  - Set `"android.allowBackup": true` explicitly in `app.json` (to be disclosed honestly in Play Data Safety during Step `8.2`).
+  - Added idempotent SQLite **migration `v2`** (`PRAGMA table_info` check + `ALTER TABLE user_settings ADD COLUMN last_backup_at INTEGER`).
+  - Tracked `nowMs` in state inside `settings.tsx` (React Compiler purity), persisted `lastBackupAt` after successful `Export JSON`, displayed `Not backed up yet` / `Last backed up: ...` inside *Data & Setup*, and added a dismissible **`Keep your history safe`** backup reminder banner on Progress (`>= 5` workouts and never backed up or `>= 30` days old).
+- **Reusable Themed `<ConfirmModal />` (`src/components/ui/confirm-modal.tsx`):**
+  - Built 1- or 2-button OLED Dark / Light modal with high-contrast `#DC2626`/`#FFFFFF` destructive button styling, backdrop tap & Android Back dismiss, replacing core confirmation `Alert.alert` flows across 8 screens (`index.tsx`, `log.tsx`, `program/[id].tsx`, `session/[id].tsx`, `settings.tsx`, `workout/strength.tsx`, `workout/timer.tsx`, `workout/session.tsx`).
+- **Verification Summary:** Passed `npm test` (`29/29`), `npx tsc --noEmit` (0), `npm run lint` (0 errors, 0 warnings), `npx expo-doctor` (`20/20`), and live `emulator-5554` verification (DB `v2` upgrade, Home wording, Settings single `Not backed up yet`, Progress reminder card + `Later` dismiss, OLED `<ConfirmModal />` `Discard`).
