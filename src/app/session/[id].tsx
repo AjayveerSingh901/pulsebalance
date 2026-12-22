@@ -37,7 +37,8 @@ import { useSettings } from '@/context/settings-context';
 import {
   deleteSession,
   getSessionWithSets,
-  updateSessionDetails,
+  updateSessionAndSets,
+  type EditedSetLogPatch,
 } from '@/db/sessionRepo';
 import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
@@ -45,8 +46,10 @@ import {
   formatDistance,
   formatDurationLabel,
   formatWeight,
+  toCanonicalKg,
   toCanonicalMeters,
   toDisplayDistance,
+  toDisplayWeight,
 } from '@/services/unitConverter';
 import {
   CATEGORY_LABELS,
@@ -173,10 +176,25 @@ export default function SessionDetailScreen() {
   const [initialDistanceStr, setInitialDistanceStr] = useState('');
   const [effortDraft, setEffortDraft] = useState<EffortLevel | null>(null);
   const [notesDraft, setNotesDraft] = useState('');
+  const [setDrafts, setSetDrafts] = useState<
+    Record<
+      string,
+      {
+        weightStr: string;
+        initialWeightStr: string;
+        originalWeightKg: number | null;
+        repsStr: string;
+        originalReps: number | null;
+        durationSec: number | null;
+        isCompleted: boolean;
+      }
+    >
+  >({});
 
   const loading = Boolean(sessionId) && loadedId !== sessionId;
   const distanceUnit = settings.distanceUnit;
   const distanceUnitLabel = distanceUnit === 'miles' ? 'mi' : 'km';
+  const weightUnit = settings.weightUnit;
 
   useEffect(() => {
     let active = true;
@@ -237,8 +255,29 @@ export default function SessionDetailScreen() {
     setInitialDistanceStr(initDist);
     setEffortDraft(session.effort);
     setNotesDraft(session.notes);
+    if (session.engineType === 'set_rep') {
+      const nextDrafts: typeof setDrafts = {};
+      for (const s of session.sets) {
+        const initWeight =
+          s.weightKg !== null && s.weightKg > 0
+            ? String(toDisplayWeight(s.weightKg, weightUnit))
+            : '';
+        nextDrafts[s.id] = {
+          weightStr: initWeight,
+          initialWeightStr: initWeight,
+          originalWeightKg: s.weightKg,
+          repsStr: s.reps !== null ? String(s.reps) : '',
+          originalReps: s.reps,
+          durationSec: s.durationSec,
+          isCompleted: s.isCompleted,
+        };
+      }
+      setSetDrafts(nextDrafts);
+    } else {
+      setSetDrafts({});
+    }
     setEditing(true);
-  }, [session, distanceUnit]);
+  }, [session, distanceUnit, weightUnit]);
 
   const handleSaveEdits = useCallback(async () => {
     if (!session || mutating) {
@@ -278,15 +317,75 @@ export default function SessionDetailScreen() {
       }
     }
 
+    const editedSets: EditedSetLogPatch[] = [];
+    if (session.engineType === 'set_rep') {
+      for (const s of session.sets) {
+        const d = setDrafts[s.id];
+        if (!d) {
+          continue;
+        }
+        const trimmedW = d.weightStr.trim();
+        let nextWeightKg: number | null = d.originalWeightKg;
+        if (trimmedW !== d.initialWeightStr) {
+          if (trimmedW && trimmedW !== '.') {
+            const parsedW = Number(trimmedW);
+            if (!Number.isFinite(parsedW) || parsedW < 0) {
+              Alert.alert(
+                'Invalid Weight',
+                `Enter a valid non-negative weight for ${s.exerciseNameSnap} set ${s.setNumber}.`
+              );
+              return;
+            }
+            nextWeightKg = parsedW > 0 ? toCanonicalKg(parsedW, weightUnit) : null;
+          } else {
+            nextWeightKg = null;
+          }
+        }
+
+        const isTimedHoldOnly =
+          d.originalReps === null &&
+          typeof d.durationSec === 'number' &&
+          d.durationSec > 0;
+        let nextReps: number | null = d.originalReps;
+        if (!isTimedHoldOnly) {
+          const trimmedR = d.repsStr.trim();
+          if (trimmedR) {
+            const parsedR = Number(trimmedR);
+            if (!Number.isFinite(parsedR) || parsedR < 0) {
+              Alert.alert(
+                'Invalid Reps',
+                `Enter a valid rep count for ${s.exerciseNameSnap} set ${s.setNumber}.`
+              );
+              return;
+            }
+            nextReps = Math.round(parsedR);
+          } else {
+            nextReps = null;
+          }
+        }
+
+        editedSets.push({
+          id: s.id,
+          weightKg: nextWeightKg,
+          reps: nextReps,
+          isCompleted: d.isCompleted,
+        });
+      }
+    }
+
     setMutating(true);
     try {
-      await updateSessionDetails(session.id, {
-        title: trimmedTitle,
-        durationSec: nextDurationSec,
-        distanceMeters: nextDistanceMeters,
-        effort: effortDraft,
-        notes: notesDraft,
-      });
+      await updateSessionAndSets(
+        session.id,
+        {
+          title: trimmedTitle,
+          durationSec: nextDurationSec,
+          distanceMeters: nextDistanceMeters,
+          effort: effortDraft,
+          notes: notesDraft,
+        },
+        editedSets
+      );
       const updated = await getSessionWithSets(session.id);
       if (updated) {
         setSession(updated);
@@ -311,6 +410,8 @@ export default function SessionDetailScreen() {
     effortDraft,
     notesDraft,
     distanceUnit,
+    weightUnit,
+    setDrafts,
   ]);
 
   const handleDelete = useCallback(() => {
@@ -445,6 +546,7 @@ export default function SessionDetailScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
             {editing ? (
+              <>
               <SurfaceCard style={styles.editCard}>
                 <View style={styles.fieldGroup}>
                   <Text style={[styles.fieldLabel, { color: theme.onSurface }]}>
@@ -581,6 +683,189 @@ export default function SessionDetailScreen() {
                   />
                 </View>
               </SurfaceCard>
+
+              {session.engineType === 'set_rep' && groupedSets.length > 0 ? (
+                <View style={styles.sectionWrap}>
+                  <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
+                    Edit Logged Sets
+                  </Text>
+                  <Text
+                    style={[styles.editSetsHint, { color: theme.onSurfaceVariant }]}>
+                    Saving recalculates Personal Records automatically across your history.
+                  </Text>
+                  {groupedSets.map((group, groupIdx) => (
+                    <SurfaceCard
+                      key={`edit-${group.name}-${groupIdx}`}
+                      style={styles.exCard}>
+                      <Text style={[styles.exName, { color: theme.onSurface }]}>
+                        {group.name}
+                      </Text>
+                      <View style={styles.setHeaderRow}>
+                        <Text
+                          style={[
+                            styles.colSet,
+                            styles.setHeaderText,
+                            { color: theme.onSurfaceVariant },
+                          ]}>
+                          SET
+                        </Text>
+                        <Text
+                          style={[
+                            styles.colVal,
+                            styles.setHeaderText,
+                            { color: theme.onSurfaceVariant },
+                          ]}>
+                          {weightUnit.toUpperCase()}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.colVal,
+                            styles.setHeaderText,
+                            { color: theme.onSurfaceVariant },
+                          ]}>
+                          REPS
+                        </Text>
+                        <Text
+                          style={[
+                            styles.colStatus,
+                            styles.setHeaderText,
+                            { color: theme.onSurfaceVariant },
+                          ]}>
+                          STATUS
+                        </Text>
+                      </View>
+                      {group.sets.map((s) => {
+                        const d = setDrafts[s.id];
+                        if (!d) {
+                          return null;
+                        }
+                        const isTimedHoldOnly =
+                          d.originalReps === null &&
+                          typeof d.durationSec === 'number' &&
+                          d.durationSec > 0;
+                        return (
+                          <View
+                            key={`edit-row-${s.id}`}
+                            style={[
+                              styles.setRow,
+                              { borderTopColor: theme.outlineVariant },
+                            ]}>
+                            <Text
+                              style={[
+                                styles.colSet,
+                                styles.setTextMono,
+                                { color: theme.onSurface },
+                              ]}>
+                              {s.setNumber}
+                            </Text>
+                            <View style={styles.colInputWrap}>
+                              <TextInput
+                                value={d.weightStr}
+                                onChangeText={(raw) =>
+                                  setSetDrafts((prev) => ({
+                                    ...prev,
+                                    [s.id]: {
+                                      ...prev[s.id],
+                                      weightStr: sanitizeDecimal(raw),
+                                    },
+                                  }))
+                                }
+                                keyboardType="decimal-pad"
+                                placeholder="BW"
+                                placeholderTextColor={theme.onSurfaceVariant}
+                                style={[
+                                  styles.setEditInput,
+                                  {
+                                    backgroundColor: theme.surfaceContainerHigh,
+                                    borderColor: theme.outlineVariant,
+                                    color: theme.onSurface,
+                                  },
+                                ]}
+                              />
+                            </View>
+                            <View style={styles.colInputWrap}>
+                              {isTimedHoldOnly ? (
+                                <Text
+                                  style={[
+                                    styles.setTextMono,
+                                    {
+                                      color: theme.onSurfaceVariant,
+                                      textAlign: 'center',
+                                    },
+                                  ]}>
+                                  {formatDurationLabel(d.durationSec!)}
+                                </Text>
+                              ) : (
+                                <TextInput
+                                  value={d.repsStr}
+                                  onChangeText={(raw) =>
+                                    setSetDrafts((prev) => ({
+                                      ...prev,
+                                      [s.id]: {
+                                        ...prev[s.id],
+                                        repsStr: raw
+                                          .replace(/[^0-9]/g, '')
+                                          .slice(0, 4),
+                                      },
+                                    }))
+                                  }
+                                  keyboardType="number-pad"
+                                  placeholder="0"
+                                  placeholderTextColor={theme.onSurfaceVariant}
+                                  style={[
+                                    styles.setEditInput,
+                                    {
+                                      backgroundColor: theme.surfaceContainerHigh,
+                                      borderColor: theme.outlineVariant,
+                                      color: theme.onSurface,
+                                    },
+                                  ]}
+                                />
+                              )}
+                            </View>
+                            <View style={styles.colStatusWrap}>
+                              <Pressable
+                                onPress={() =>
+                                  setSetDrafts((prev) => ({
+                                    ...prev,
+                                    [s.id]: {
+                                      ...prev[s.id],
+                                      isCompleted: !prev[s.id].isCompleted,
+                                    },
+                                  }))
+                                }
+                                style={[
+                                  styles.statusToggleBtn,
+                                  {
+                                    backgroundColor: d.isCompleted
+                                      ? theme.primaryContainer
+                                      : theme.surfaceContainerHigh,
+                                    borderColor: d.isCompleted
+                                      ? theme.primary
+                                      : theme.outlineVariant,
+                                  },
+                                ]}>
+                                <Text
+                                  style={[
+                                    styles.statusToggleText,
+                                    {
+                                      color: d.isCompleted
+                                        ? theme.primary
+                                        : theme.onSurfaceVariant,
+                                    },
+                                  ]}>
+                                  {d.isCompleted ? 'Done' : 'Open'}
+                                </Text>
+                              </Pressable>
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </SurfaceCard>
+                  ))}
+                </View>
+              ) : null}
+            </>
             ) : (
               <>
                 {/* Summary Header Card */}
@@ -1235,5 +1520,38 @@ const styles = StyleSheet.create({
   deleteBtnText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: FontSizes.titleMd,
+  },
+  editSetsHint: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
+    marginTop: -4,
+    marginBottom: 4,
+  },
+  colInputWrap: {
+    flex: 1,
+    paddingHorizontal: 4,
+  },
+  setEditInput: {
+    minHeight: 38,
+    borderRadius: Radii.default,
+    borderWidth: 1,
+    textAlign: 'center',
+    fontFamily: Fonts.monoBold,
+    fontSize: FontSizes.monoMd,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  statusToggleBtn: {
+    minWidth: 56,
+    minHeight: 34,
+    paddingHorizontal: 8,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusToggleText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelSm,
   },
 });

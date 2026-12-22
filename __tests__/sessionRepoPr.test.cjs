@@ -18,7 +18,7 @@ Module._load = function (request, parent, isMain) {
   return origLoad.apply(this, arguments);
 };
 
-const { selectBestPrSetForExercise } = require(
+const { selectBestPrSetForExercise, computePrFlagsForExerciseTimeline } = require(
   path.join(dist, 'src', 'db', 'sessionRepo.js')
 );
 
@@ -83,5 +83,77 @@ describe('selectBestPrSetForExercise', () => {
       { bestWeightKg: 60, bestRepsAtTopWeight: 8, bestBodyweightReps: 0 }
     );
     assert.deepEqual(res, { index: 1, kind: 'weight' });
+  });
+});
+
+describe('computePrFlagsForExerciseTimeline', () => {
+  it('removes bogus PR after fixing 150 kg typo to 15 kg and restores PR on later session', () => {
+    const timeline = [
+      {
+        sessionId: 's1',
+        startedAt: 1000,
+        sets: [{ id: 'a1', weightKg: 15, reps: 10, isCompleted: true }],
+      },
+      {
+        sessionId: 's2',
+        startedAt: 2000,
+        sets: [{ id: 'b1', weightKg: 15, reps: 10, isCompleted: true }], // fixed from 150
+      },
+      {
+        sessionId: 's3',
+        startedAt: 3000,
+        sets: [{ id: 'c1', weightKg: 20, reps: 8, isCompleted: true }],
+      },
+    ];
+    const prs = computePrFlagsForExerciseTimeline(timeline);
+    assert.equal(prs.has('a1'), false);
+    assert.equal(prs.has('b1'), false);
+    assert.equal(prs.has('c1'), true);
+  });
+
+  it('drops PR when a set is unchecked (isCompleted = false) and recalculates later sessions', () => {
+    const timeline = [
+      {
+        sessionId: 's1',
+        startedAt: 1000,
+        sets: [{ id: 'a1', weightKg: 50, reps: 5, isCompleted: true }],
+      },
+      {
+        sessionId: 's2',
+        startedAt: 2000,
+        sets: [{ id: 'b1', weightKg: 60, reps: 5, isCompleted: false }],
+      },
+      {
+        sessionId: 's3',
+        startedAt: 3000,
+        sets: [{ id: 'c1', weightKg: 55, reps: 5, isCompleted: true }],
+      },
+    ];
+    const prs = computePrFlagsForExerciseTimeline(timeline);
+    assert.equal(prs.has('b1'), false);
+    assert.equal(prs.has('c1'), true);
+  });
+
+  it('shifts PR accurately when an older session is raised above a newer session', () => {
+    const timeline = [
+      {
+        sessionId: 's1',
+        startedAt: 1000,
+        sets: [{ id: 'a1', weightKg: 40, reps: 8, isCompleted: true }],
+      },
+      {
+        sessionId: 's2',
+        startedAt: 2000,
+        sets: [{ id: 'b1', weightKg: 70, reps: 5, isCompleted: true }],
+      },
+      {
+        sessionId: 's3',
+        startedAt: 3000,
+        sets: [{ id: 'c1', weightKg: 60, reps: 5, isCompleted: true }],
+      },
+    ];
+    const prs = computePrFlagsForExerciseTimeline(timeline);
+    assert.equal(prs.has('b1'), true);
+    assert.equal(prs.has('c1'), false);
   });
 });

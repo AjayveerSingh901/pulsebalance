@@ -305,8 +305,9 @@ export async function saveCompletedSession(
       const priorRows = await txn.getAllAsync<{
         weight_kg: number | null;
         reps: number | null;
+        duration_sec: number | null;
       }>(
-        `SELECT sl.weight_kg, sl.reps
+        `SELECT sl.weight_kg, sl.reps, sl.duration_sec
          FROM set_logs sl
          INNER JOIN workout_sessions ws ON ws.id = sl.session_id
          WHERE sl.exercise_id = ?
@@ -329,14 +330,18 @@ export async function saveCompletedSession(
           typeof r.reps === 'number' && Number.isFinite(r.reps) && r.reps > 0
             ? Math.round(r.reps)
             : 0;
-        if (w > 0) {
+        const dur =
+          typeof r.duration_sec === 'number' && Number.isFinite(r.duration_sec) && r.duration_sec > 0
+            ? Math.round(r.duration_sec)
+            : 0;
+        if (w > 0 && (reps > 0 || dur > 0)) {
           if (w > bestWeightKg) {
             bestWeightKg = w;
             bestRepsAtTopWeight = reps;
           } else if (w === bestWeightKg && reps > bestRepsAtTopWeight) {
             bestRepsAtTopWeight = reps;
           }
-        } else if (reps > bestBodyweightReps) {
+        } else if (w === 0 && reps > bestBodyweightReps) {
           bestBodyweightReps = reps;
         }
       }
@@ -465,6 +470,246 @@ export async function getSessionWithSets(
   };
 }
 
+export interface PrTimelineSession {
+  sessionId: string;
+  startedAt: number;
+  sets: {
+    id: string;
+    weightKg: number | null;
+    reps: number | null;
+    durationSec?: number | null;
+    isCompleted: boolean;
+  }[];
+}
+
+/**
+ * Pure helper that replays an exercise's completed sessions chronologically
+ * and returns the exact set_log IDs that should carry is_pr = 1.
+ */
+export function computePrFlagsForExerciseTimeline(
+  sessions: PrTimelineSession[]
+): Set<string> {
+  const ordered = [...sessions].sort(
+    (a, b) => a.startedAt - b.startedAt || a.sessionId.localeCompare(b.sessionId)
+  );
+  const winningIds = new Set<string>();
+
+  let bestWeightKg = 0;
+  let bestRepsAtTopWeight = 0;
+  let bestBodyweightReps = 0;
+
+  for (const sess of ordered) {
+    const winner = selectBestPrSetForExercise(
+      sess.sets.map((s, idx) => ({
+        index: idx,
+        weightKg: s.weightKg,
+        reps: s.reps,
+        durationSec: s.durationSec,
+        isCompleted: s.isCompleted,
+      })),
+      { bestWeightKg, bestRepsAtTopWeight, bestBodyweightReps }
+    );
+
+    if (winner && sess.sets[winner.index]) {
+      winningIds.add(sess.sets[winner.index].id);
+    }
+
+    for (const s of sess.sets) {
+      if (!s.isCompleted) {
+        continue;
+      }
+      const w =
+        typeof s.weightKg === 'number' && Number.isFinite(s.weightKg) && s.weightKg > 0
+          ? s.weightKg
+          : 0;
+      const r =
+        typeof s.reps === 'number' && Number.isFinite(s.reps) && s.reps > 0
+          ? Math.round(s.reps)
+          : 0;
+      const dur =
+        typeof s.durationSec === 'number' && Number.isFinite(s.durationSec) && s.durationSec > 0
+          ? Math.round(s.durationSec)
+          : 0;
+
+      if (w > 0 && (r > 0 || dur > 0)) {
+        if (w > bestWeightKg) {
+          bestWeightKg = w;
+          bestRepsAtTopWeight = r;
+        } else if (w === bestWeightKg && r > bestRepsAtTopWeight) {
+          bestRepsAtTopWeight = r;
+        }
+      } else if (w === 0 && r > bestBodyweightReps) {
+        bestBodyweightReps = r;
+      }
+    }
+  }
+
+  return winningIds;
+}
+
+async function recomputePrsForExercisesInTxn(
+  txn: {
+    getAllAsync: <T>(sql: string, params: (string | number | null)[]) => Promise<T[]>;
+    runAsync: (sql: string, params: (string | number | null)[]) => Promise<unknown>;
+  },
+  exerciseIds: string[]
+): Promise<void> {
+  const uniqueIds = Array.from(new Set(exerciseIds.filter(Boolean)));
+  for (const exerciseId of uniqueIds) {
+    const rows = await txn.getAllAsync<{
+      id: string;
+      session_id: string;
+      started_at: number;
+      weight_kg: number | null;
+      reps: number | null;
+      duration_sec: number | null;
+      is_completed: number;
+    }>(
+      `SELECT
+         sl.id,
+         sl.session_id,
+         ws.started_at,
+         sl.weight_kg,
+         sl.reps,
+         sl.duration_sec,
+         sl.is_completed
+       FROM set_logs sl
+       INNER JOIN workout_sessions ws ON ws.id = sl.session_id
+       WHERE sl.exercise_id = ? AND ws.is_completed = 1
+       ORDER BY ws.started_at ASC, ws.id ASC, sl.set_number ASC, sl.rowid ASC`,
+      [exerciseId]
+    );
+
+    const bySession = new Map<string, PrTimelineSession>();
+    for (const r of rows) {
+      let bucket = bySession.get(r.session_id);
+      if (!bucket) {
+        bucket = { sessionId: r.session_id, startedAt: r.started_at, sets: [] };
+        bySession.set(r.session_id, bucket);
+      }
+      bucket.sets.push({
+        id: r.id,
+        weightKg: r.weight_kg,
+        reps: r.reps,
+        durationSec: r.duration_sec,
+        isCompleted: r.is_completed === 1,
+      });
+    }
+
+    const winningIds = computePrFlagsForExerciseTimeline(Array.from(bySession.values()));
+    await txn.runAsync(
+      `UPDATE set_logs
+       SET is_pr = 0
+       WHERE exercise_id = ?
+         AND session_id IN (SELECT id FROM workout_sessions WHERE is_completed = 1)`,
+      [exerciseId]
+    );
+    for (const winningId of winningIds) {
+      await txn.runAsync('UPDATE set_logs SET is_pr = 1 WHERE id = ?', [winningId]);
+    }
+  }
+}
+
+export interface EditedSetLogPatch {
+  id: string;
+  weightKg: number | null;
+  reps: number | null;
+  isCompleted: boolean;
+}
+
+export async function updateSessionAndSets(
+  sessionId: string,
+  patch: {
+    title?: string;
+    notes?: string;
+    effort?: EffortLevel | null;
+    durationSec?: number;
+    distanceMeters?: number | null;
+  },
+  editedSets: EditedSetLogPatch[] = []
+): Promise<void> {
+  const db = await getDb();
+
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const existing = await txn.getFirstAsync<SessionRow>(
+      'SELECT * FROM workout_sessions WHERE id = ?',
+      [sessionId]
+    );
+    if (!existing) {
+      return;
+    }
+
+    await txn.runAsync(
+      `UPDATE workout_sessions SET
+        title = ?,
+        notes = ?,
+        effort = ?,
+        duration_sec = ?,
+        distance_meters = ?,
+        updated_at = ?
+      WHERE id = ?`,
+      [
+        patch.title !== undefined ? patch.title.trim() : existing.title,
+        patch.notes !== undefined ? patch.notes.trim() : existing.notes,
+        patch.effort !== undefined ? patch.effort : existing.effort,
+        patch.durationSec !== undefined ? patch.durationSec : existing.duration_sec,
+        patch.distanceMeters !== undefined ? patch.distanceMeters : existing.distance_meters,
+        Date.now(),
+        sessionId,
+      ]
+    );
+
+    if (editedSets.length === 0) {
+      return;
+    }
+
+    const currentSets = await txn.getAllAsync<SetLogRow>(
+      'SELECT * FROM set_logs WHERE session_id = ?',
+      [sessionId]
+    );
+    const currentById = new Map(currentSets.map((s) => [s.id, s]));
+    const affectedExerciseIds: string[] = [];
+
+    for (const edit of editedSets) {
+      const current = currentById.get(edit.id);
+      if (!current) {
+        continue;
+      }
+      const nextWeight = safeNonNegative(edit.weightKg);
+      const nextReps = safeNonNegative(edit.reps, true);
+      const nextCompleted = edit.isCompleted ? 1 : 0;
+
+      const changed =
+        nextWeight !== current.weight_kg ||
+        nextReps !== current.reps ||
+        nextCompleted !== current.is_completed;
+
+      if (!changed) {
+        continue;
+      }
+
+      const clearOrphanPr = current.exercise_id === null && !edit.isCompleted;
+      await txn.runAsync(
+        clearOrphanPr
+          ? `UPDATE set_logs
+             SET weight_kg = ?, reps = ?, is_completed = ?, is_pr = 0
+             WHERE id = ? AND session_id = ?`
+          : `UPDATE set_logs
+             SET weight_kg = ?, reps = ?, is_completed = ?
+             WHERE id = ? AND session_id = ?`,
+        [nextWeight, nextReps, nextCompleted, edit.id, sessionId]
+      );
+      if (current.exercise_id) {
+        affectedExerciseIds.push(current.exercise_id);
+      }
+    }
+
+    if (affectedExerciseIds.length > 0) {
+      await recomputePrsForExercisesInTxn(txn, affectedExerciseIds);
+    }
+  });
+}
+
 export async function updateSessionDetails(
   sessionId: string,
   patch: {
@@ -475,39 +720,24 @@ export async function updateSessionDetails(
     distanceMeters?: number | null;
   }
 ): Promise<void> {
-  const db = await getDb();
-  const existing = await db.getFirstAsync<SessionRow>(
-    'SELECT * FROM workout_sessions WHERE id = ?',
-    [sessionId]
-  );
-  if (!existing) {
-    return;
-  }
-
-  await db.runAsync(
-    `UPDATE workout_sessions SET
-      title = ?,
-      notes = ?,
-      effort = ?,
-      duration_sec = ?,
-      distance_meters = ?,
-      updated_at = ?
-    WHERE id = ?`,
-    [
-      patch.title !== undefined ? patch.title.trim() : existing.title,
-      patch.notes !== undefined ? patch.notes.trim() : existing.notes,
-      patch.effort !== undefined ? patch.effort : existing.effort,
-      patch.durationSec !== undefined ? patch.durationSec : existing.duration_sec,
-      patch.distanceMeters !== undefined ? patch.distanceMeters : existing.distance_meters,
-      Date.now(),
-      sessionId,
-    ]
-  );
+  await updateSessionAndSets(sessionId, patch, []);
 }
 
 export async function deleteSession(sessionId: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync('DELETE FROM workout_sessions WHERE id = ?', [sessionId]);
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const affected = await txn.getAllAsync<{ exercise_id: string | null }>(
+      'SELECT DISTINCT exercise_id FROM set_logs WHERE session_id = ? AND exercise_id IS NOT NULL',
+      [sessionId]
+    );
+    await txn.runAsync('DELETE FROM workout_sessions WHERE id = ?', [sessionId]);
+    const exerciseIds = affected
+      .map((r) => r.exercise_id)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0);
+    if (exerciseIds.length > 0) {
+      await recomputePrsForExercisesInTxn(txn, exerciseIds);
+    }
+  });
 }
 
 export interface PersonalRecordItem {
