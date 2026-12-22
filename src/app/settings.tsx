@@ -3,7 +3,6 @@ import { ArrowLeft, Download, Minus, Plus, Upload } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SettingSwitchRow } from '@/components/ui/setting-switch-row';
 import { SurfaceCard } from '@/components/ui/surface-card';
@@ -49,6 +49,29 @@ export default function SettingsScreen() {
   const { settings, saving, saveSettings, refreshSettings } = useSettings();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [backupBusy, setBackupBusy] = useState<'export' | 'restore' | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    cancelLabel?: string | null;
+    onConfirm: () => void;
+  } | null>(null);
+
+  const lastBackupLabel = (() => {
+    if (!settings.lastBackupAt) {
+      return 'Not backed up yet';
+    }
+    const diffMs = nowMs - settings.lastBackupAt;
+    if (diffMs < 60_000) {
+      return 'Last backed up: Just now';
+    }
+    return `Last backed up: ${new Date(settings.lastBackupAt).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    })}`;
+  })();
 
   const applyPatch = async (patch: Parameters<typeof saveSettings>[0]) => {
     setErrorMsg(null);
@@ -77,6 +100,9 @@ export default function SettingsScreen() {
     setBackupBusy('export');
     try {
       await exportBackupToShareSheet();
+      const now = Date.now();
+      await applyPatch({ lastBackupAt: now });
+      setNowMs(now);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not export backup.');
     } finally {
@@ -97,33 +123,33 @@ export default function SettingsScreen() {
       }
       const summary = getBackupSummary(backup);
       setBackupBusy(null);
-      Alert.alert(
-        'Restore Backup (Merge)?',
-        `This backup contains:\n• ${summary.workoutCount} workouts (${summary.setCount} sets)\n• ${summary.customProgramCount} custom templates\n• ${summary.customExerciseCount} custom exercises\n\nExisting data stays safe — missing records and settings will be restored.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Restore',
-            onPress: () => {
-              setBackupBusy('restore');
-              void restoreBackupMerge(backup)
-                .then(async (result) => {
-                  await refreshSettings();
-                  Alert.alert(
-                    'Backup Restored',
-                    `Added ${result.workoutsAdded} workouts, ${result.setsAdded} sets, ${result.programsAdded} templates, and ${result.exercisesAdded} exercises. Settings refreshed.`
-                  );
-                })
-                .catch((err) => {
-                  setErrorMsg(
-                    err instanceof Error ? err.message : 'Failed to restore backup.'
-                  );
-                })
-                .finally(() => setBackupBusy(null));
-            },
-          },
-        ]
-      );
+      setConfirmState({
+        title: 'Restore Backup (Merge)?',
+        message: `This backup contains:\n• ${summary.workoutCount} workouts (${summary.setCount} sets)\n• ${summary.customProgramCount} custom templates\n• ${summary.customExerciseCount} custom exercises\n\nExisting data stays safe — missing records and settings will be restored.`,
+        confirmLabel: 'Restore',
+        cancelLabel: 'Cancel',
+        onConfirm: () => {
+          setConfirmState(null);
+          setBackupBusy('restore');
+          void restoreBackupMerge(backup)
+            .then(async (result) => {
+              await refreshSettings();
+              setConfirmState({
+                title: 'Backup Restored',
+                message: `Added ${result.workoutsAdded} workouts, ${result.setsAdded} sets, ${result.programsAdded} templates, and ${result.exercisesAdded} exercises. Settings refreshed.`,
+                confirmLabel: 'Done',
+                cancelLabel: null,
+                onConfirm: () => setConfirmState(null),
+              });
+            })
+            .catch((err) => {
+              setErrorMsg(
+                err instanceof Error ? err.message : 'Failed to restore backup.'
+              );
+            })
+            .finally(() => setBackupBusy(null));
+        },
+      });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not read backup file.');
       setBackupBusy(null);
@@ -341,6 +367,10 @@ export default function SettingsScreen() {
             </Pressable>
           </View>
 
+          <Text style={[styles.backupMeta, { color: theme.onSurfaceVariant }]}>
+            {lastBackupLabel}
+          </Text>
+
           <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
 
           <Pressable
@@ -364,6 +394,16 @@ export default function SettingsScreen() {
           PulseBalance v1.0 • 100% Ad-Free &amp; Offline-First
         </Text>
       </ScrollView>
+
+      <ConfirmModal
+        visible={confirmState !== null}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        cancelLabel={confirmState?.cancelLabel}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -484,6 +524,12 @@ const styles = StyleSheet.create({
   backupBtnText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: FontSizes.titleSm,
+  },
+  backupMeta: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
+    textAlign: 'center',
+    marginTop: 2,
   },
   outlineBtn: {
     minHeight: TouchTargets.minTap,

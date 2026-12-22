@@ -15,7 +15,8 @@ flowchart LR
     M3 --> M4["M4: Timers & Logger"]
     M4 --> M5["M5: Progress & Backup"]
     M5 --> M6["M6: Real-Workout Testing"]
-    M6 --> M7["M7: EAS Build & Play Store"]
+    M6 --> M7["M7: Pre-Launch Upgrades"]
+    M7 --> M8["M8: EAS Build & Play Store"]
 ```
 
 ---
@@ -89,12 +90,20 @@ flowchart LR
 
 ---
 
-## Milestone 7: Build, Compliance & Google Play Launch *(Weeks 7–8)*
-- **Brand Assets:** Finalize app name, adaptive Android icon, splash screen, and Play Store feature graphic + screenshots.
-- **Store Compliance:**
-  - Publish a simple **Privacy Policy** webpage (e.g., GitHub Pages) stating local-only storage and zero ads/trackers.
+## Milestone 7: Pre-Launch Upgrades & Hardening *(Week 7)*
+- **Quick Polish & Safety Net (`7.1`):** Clarify Home `This Week (Mon–Sun)` vs `last 7 days` wording, add `last_backup_at` reminder nudge + Android `allowBackup: true`, and build a reusable OLED/Light `<ConfirmModal />` replacing key native `Alert.alert` dialogs.
+- **Edit Past Sets & PR Recalculation (`7.2`):** Inline set editing (`weight`, `reps`, `completed`) in `session/[id].tsx` with transactional `recomputePrsForExercise()` + unit tests.
+- **Lightweight SVG Progress Charts (`7.3`):** 8-week Active Minutes bar chart on Progress and a per-exercise Strength/Progress trend line chart using `react-native-svg`.
+- **Library Expansion, Warm-Up Sets & DB Tests (`7.4`):** Expand `seed.ts` (`~85` exercises / `~28` routines via safe `INSERT OR IGNORE`), add optional Warm-up tag (`W`, excluded from PRs) + per-exercise notes, and add SQLite migration smoke tests.
+
+---
+
+## Milestone 8: Build, Compliance & Google Play Launch *(Weeks 8–9)*
+- **Brand Assets & Real-Phone APK (`8.1`):** Finalize app name, adaptive Android icon, splash screen, `expo-notifications` production config, Play Store feature graphic + screenshots, and install an EAS **Preview APK** on a real Android phone for full sweat testing (chimes, haptics, hardware lock, Doze mode).
+- **Store Compliance (`8.2`):**
+  - Publish a simple **Privacy Policy** webpage (e.g., GitHub Pages) stating local-only storage, zero ads/trackers, and OS-managed Android Auto Backup (`allowBackup: true`).
   - Complete the Google Play **Data Safety** form accurately.
-- **Production Build:** Configure `eas.json` and run `eas build --platform android --profile production` to generate a signed **`.aab`** file.
+- **Production Build (`8.3`):** Configure `eas.json` and run `eas build --platform android --profile production` to generate a signed **`.aab`** file.
 - **Google Play Console Release Pipeline:**
   1. Register **Google Play Console** account (one-time \$25 fee).
   2. Upload `.aab` to **Internal Testing** and test install directly from Play Store.

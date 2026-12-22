@@ -21,6 +21,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -129,6 +130,7 @@ export default function SessionLoggerScreen() {
   const distanceLabel = distanceUnit === 'miles' ? 'mi' : 'km';
 
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [resetConfirmVisible, setResetConfirmVisible] = useState(false);
   const [mode, setMode] = useState<SessionMode>(() => {
     const current = useWorkoutStore.getState().draft;
     if (
@@ -347,33 +349,28 @@ export default function SessionLoggerScreen() {
     if (liveElapsedMs <= 0 && stopwatch.lapsMs.length === 0) {
       return;
     }
-    Alert.alert(
-      'Reset Stopwatch?',
-      'Clear the elapsed timer and all recorded laps for this session?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reset',
-          style: 'destructive',
-          onPress: () => {
-            triggerHaptic('warning', settings.hapticsEnabled);
-            updateSessionMeta(
-              {
-                stopwatch: {
-                  startedAtMs: null,
-                  accumulatedMs: 0,
-                  lapsMs: [],
-                  manualDurationSec: null,
-                },
-              },
-              true
-            );
-            setNowMs(Date.now());
-          },
+    setResetConfirmVisible(true);
+  }, [stopwatch, saving, liveElapsedMs]);
+
+  const confirmResetStopwatch = useCallback(() => {
+    if (!stopwatch || saving) {
+      return;
+    }
+    setResetConfirmVisible(false);
+    triggerHaptic('warning', settings.hapticsEnabled);
+    updateSessionMeta(
+      {
+        stopwatch: {
+          startedAtMs: null,
+          accumulatedMs: 0,
+          lapsMs: [],
+          manualDurationSec: null,
         },
-      ]
+      },
+      true
     );
-  }, [stopwatch, saving, liveElapsedMs, settings.hapticsEnabled, updateSessionMeta]);
+    setNowMs(Date.now());
+  }, [stopwatch, saving, settings.hapticsEnabled, updateSessionMeta]);
 
   const handleManualChange = useCallback(
     (nextMins: string, nextSecs: string) => {
@@ -992,6 +989,17 @@ export default function SessionLoggerScreen() {
           </Text>
         </Pressable>
       </View>
+
+      <ConfirmModal
+        visible={resetConfirmVisible}
+        title="Reset Stopwatch?"
+        message="Clear the elapsed timer and all recorded laps for this session?"
+        confirmLabel="Reset"
+        cancelLabel="Cancel"
+        destructive
+        onConfirm={confirmResetStopwatch}
+        onCancel={() => setResetConfirmVisible(false)}
+      />
     </SafeAreaView>
   );
 }

@@ -114,4 +114,20 @@ describe('suggestionEngine', () => {
     });
     assert.equal(res.windowCounts.strength, 0);
   });
+
+  it('uses explicit "in the last 7 days" wording when summarizing recent pillar sessions', () => {
+    const sessions = [
+      makeSession('str-45', 'strength', 1),
+      makeSession('cardio-25', 'cardio', 2),
+      makeSession('mob-25', 'mobility', 3),
+      makeSession('sports-25', 'sports', 4),
+    ];
+    const res = suggestWorkout(CATALOG, sessions, {
+      energy: 'normal',
+      timeTargetMin: 25,
+      nowMs: NOW,
+    });
+    assert.ok(res.primary);
+    assert.match(res.primary.reason, /in the last 7 days/);
+  });
 });

@@ -176,7 +176,7 @@ function buildReason(
   }
 
   const unit = programCount === 1 ? 'session' : 'sessions';
-  return `Balances your week (${programCount} recent ${pillarName} ${unit}) in ${durationMin}m`;
+  return `${programCount} ${pillarName} ${unit} in the last 7 days — ${durationMin}m fits today`;
 }
 
 /**

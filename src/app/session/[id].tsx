@@ -24,6 +24,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
@@ -163,6 +164,7 @@ export default function SessionDetailScreen() {
 
   const [editing, setEditing] = useState(false);
   const [mutating, setMutating] = useState(false);
+  const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
 
   const [titleDraft, setTitleDraft] = useState('');
   const [durationMinDraft, setDurationMinDraft] = useState('');
@@ -315,31 +317,26 @@ export default function SessionDetailScreen() {
     if (!session || mutating) {
       return;
     }
-    Alert.alert(
-      'Delete Workout Session?',
-      `Permanently remove "${session.title}" and its logged sets? This updates your streak and weekly balance.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            setMutating(true);
-            void deleteSession(session.id)
-              .then(() => {
-                router.back();
-              })
-              .catch((err) => {
-                Alert.alert(
-                  'Could Not Delete',
-                  err instanceof Error ? err.message : 'Failed to delete session.'
-                );
-                setMutating(false);
-              });
-          },
-        },
-      ]
-    );
+    setDeleteConfirmVisible(true);
+  }, [session, mutating]);
+
+  const confirmDeleteSession = useCallback(() => {
+    if (!session || mutating) {
+      return;
+    }
+    setDeleteConfirmVisible(false);
+    setMutating(true);
+    void deleteSession(session.id)
+      .then(() => {
+        router.back();
+      })
+      .catch((err) => {
+        Alert.alert(
+          'Could Not Delete',
+          err instanceof Error ? err.message : 'Failed to delete session.'
+        );
+        setMutating(false);
+      });
   }, [session, mutating, router]);
 
   const groupedSets = useMemo(
@@ -926,6 +923,21 @@ export default function SessionDetailScreen() {
           </View>
         </KeyboardAvoidingView>
       )}
+
+      <ConfirmModal
+        visible={deleteConfirmVisible}
+        title="Delete Workout Session?"
+        message={
+          session
+            ? `Permanently remove "${session.title}" and its logged sets? This updates your streak and weekly balance.`
+            : ''
+        }
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        destructive
+        onConfirm={confirmDeleteSession}
+        onCancel={() => setDeleteConfirmVisible(false)}
+      />
     </SafeAreaView>
   );
 }

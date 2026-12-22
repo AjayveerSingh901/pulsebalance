@@ -61,6 +61,7 @@ export interface UserSettings {
   theme: AppThemeMode;
   onboardingDone: boolean;
   favoriteCategories: Category9[];
+  lastBackupAt: number | null;
   updatedAt: number;
 }
 

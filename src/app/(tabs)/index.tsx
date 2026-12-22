@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RoutinePreviewModal } from '@/components/home/routine-preview-modal';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { ScreenContainer } from '@/components/ui/screen-container';
 import {
   SegmentedControl,
@@ -93,6 +94,14 @@ export default function HomeScreen() {
   const [timeFilter, setTimeFilter] = useState<TimeOptionValue>('25');
   const [energyFilter, setEnergyFilter] = useState<EnergyLevel>('normal');
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    cancelLabel?: string | null;
+    destructive?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
 
   const [previewProgram, setPreviewProgram] = useState<Program | null>(null);
   const [previewDetails, setPreviewDetails] = useState<ProgramWithItems | null>(null);
@@ -200,29 +209,26 @@ export default function HomeScreen() {
     if (!activeDraft || !draftSummary) {
       return;
     }
-    Alert.alert(
-      'Discard Unfinished Workout?',
-      `Remove the saved draft for "${draftSummary.title}"? This cannot be undone.`,
-      [
-        { text: 'Keep', style: 'cancel' },
-        {
-          text: 'Discard',
-          style: 'destructive',
-          onPress: () => {
-            void useWorkoutStore
-              .getState()
-              .discardDraft()
-              .then(() => setActiveDraft(null))
-              .catch(() => {
-                Alert.alert(
-                  'Could Not Discard',
-                  'Please try discarding the unfinished draft again.'
-                );
-              });
-          },
-        },
-      ]
-    );
+    setConfirmState({
+      title: 'Discard Unfinished Workout?',
+      message: `Remove the saved draft for "${draftSummary.title}"? This cannot be undone.`,
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep',
+      destructive: true,
+      onConfirm: () => {
+        setConfirmState(null);
+        void useWorkoutStore
+          .getState()
+          .discardDraft()
+          .then(() => setActiveDraft(null))
+          .catch(() => {
+            Alert.alert(
+              'Could Not Discard',
+              'Please try discarding the unfinished draft again.'
+            );
+          });
+      },
+    });
   }, [activeDraft, draftSummary]);
 
   const handleResumeDraft = useCallback(() => {
@@ -231,24 +237,21 @@ export default function HomeScreen() {
     }
     const restored = useWorkoutStore.getState().hydrateFromDraft(activeDraft);
     if (!restored) {
-      Alert.alert(
-        'Corrupted Workout Draft',
-        'This saved draft could not be restored cleanly. Would you like to clear it?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Clear Draft',
-            style: 'destructive',
-            onPress: () => {
-              void useWorkoutStore
-                .getState()
-                .discardDraft()
-                .then(() => setActiveDraft(null))
-                .catch(() => {});
-            },
-          },
-        ]
-      );
+      setConfirmState({
+        title: 'Corrupted Workout Draft',
+        message: 'This saved draft could not be restored cleanly. Would you like to clear it?',
+        confirmLabel: 'Clear Draft',
+        cancelLabel: 'Cancel',
+        destructive: true,
+        onConfirm: () => {
+          setConfirmState(null);
+          void useWorkoutStore
+            .getState()
+            .discardDraft()
+            .then(() => setActiveDraft(null))
+            .catch(() => {});
+        },
+      });
       return;
     }
     if (restored.engineType === 'set_rep') {
@@ -392,7 +395,7 @@ export default function HomeScreen() {
       <SurfaceCard>
         <View style={styles.cardHeaderRow}>
           <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
-            Weekly Activity Balance
+            This Week (Mon–Sun)
           </Text>
           <View
             style={[
@@ -594,6 +597,17 @@ export default function HomeScreen() {
           closeRoutinePreview();
           router.push('/(tabs)/activities');
         }}
+      />
+
+      <ConfirmModal
+        visible={confirmState !== null}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        cancelLabel={confirmState?.cancelLabel}
+        destructive={confirmState?.destructive}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
       />
     </ScreenContainer>
   );

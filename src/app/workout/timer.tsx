@@ -19,6 +19,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
@@ -67,6 +68,7 @@ export default function GuidedTimerWorkoutScreen() {
   const finishWorkout = useWorkoutStore((s) => s.finishWorkout);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [finishConfirmVisible, setFinishConfirmVisible] = useState(false);
   const prevRemainingSecRef = useRef<number>(0);
   const lastTickKeyRef = useRef<string | null>(null);
   const completionPromptedRef = useRef(false);
@@ -201,21 +203,8 @@ export default function GuidedTimerWorkoutScreen() {
     if (!draft || saving) {
       return;
     }
-    Alert.alert(
-      'Finish Guided Session?',
-      `Save "${draft.title}" to your workout history?`,
-      [
-        {
-          text: 'Keep Going',
-          style: 'cancel',
-          onPress: () => {
-            completionPromptedRef.current = false;
-          },
-        },
-        { text: 'Finish & Save', onPress: () => void executeSaveWorkout() },
-      ]
-    );
-  }, [draft, saving, executeSaveWorkout]);
+    setFinishConfirmVisible(true);
+  }, [draft, saving]);
 
   // 3-2-1 audio ticks + automatic phase transition on 00:00
   useEffect(() => {
@@ -612,6 +601,22 @@ export default function GuidedTimerWorkoutScreen() {
           </Text>
         </View>
       </View>
+
+      <ConfirmModal
+        visible={finishConfirmVisible}
+        title="Finish Guided Session?"
+        message={`Save "${draft.title}" to your workout history?`}
+        confirmLabel="Finish & Save"
+        cancelLabel="Keep Going"
+        onConfirm={() => {
+          setFinishConfirmVisible(false);
+          void executeSaveWorkout();
+        }}
+        onCancel={() => {
+          setFinishConfirmVisible(false);
+          completionPromptedRef.current = false;
+        }}
+      />
     </SafeAreaView>
   );
 }

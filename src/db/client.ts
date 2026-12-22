@@ -3,7 +3,7 @@ import * as SQLite from 'expo-sqlite';
 import { seedStarterCatalog } from '@/db/seed';
 
 const DB_NAME = 'pulsebalance.db';
-const CURRENT_SCHEMA_VERSION = 1;
+const CURRENT_SCHEMA_VERSION = 2;
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -134,6 +134,21 @@ async function migrateToV1(db: SQLite.SQLiteDatabase): Promise<void> {
     `);
 
     await ensureDefaultSettings(txn);
+    await txn.execAsync('PRAGMA user_version = 1;');
+  });
+}
+
+async function migrateToV2(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const columns = await txn.getAllAsync<{ name: string }>(
+      'PRAGMA table_info(user_settings);'
+    );
+    const hasLastBackupAt = columns.some((c) => c.name === 'last_backup_at');
+    if (!hasLastBackupAt) {
+      await txn.execAsync(
+        'ALTER TABLE user_settings ADD COLUMN last_backup_at INTEGER;'
+      );
+    }
     await txn.execAsync(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION};`);
   });
 }
@@ -147,6 +162,9 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
 
   if (currentVersion < 1) {
     await migrateToV1(db);
+  }
+  if (currentVersion < 2) {
+    await migrateToV2(db);
   }
 
   await seedStarterCatalog(db);

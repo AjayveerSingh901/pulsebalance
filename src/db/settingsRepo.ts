@@ -19,6 +19,7 @@ interface SettingsRow {
   theme: AppThemeMode;
   onboarding_done: number;
   favorite_categories_json: string;
+  last_backup_at: number | null;
   updated_at: number;
 }
 
@@ -44,6 +45,10 @@ function mapRow(row: SettingsRow): UserSettings {
     theme: row.theme,
     onboardingDone: row.onboarding_done === 1,
     favoriteCategories: parseFavoriteCategories(row.favorite_categories_json),
+    lastBackupAt:
+      typeof row.last_backup_at === 'number' && Number.isFinite(row.last_backup_at)
+        ? row.last_backup_at
+        : null,
     updatedAt: row.updated_at,
   };
 }
@@ -99,6 +104,7 @@ export async function updateSettings(patch: SettingsPatch): Promise<UserSettings
       theme = ?,
       onboarding_done = ?,
       favorite_categories_json = ?,
+      last_backup_at = ?,
       updated_at = ?
     WHERE id = 1`,
     [
@@ -112,6 +118,7 @@ export async function updateSettings(patch: SettingsPatch): Promise<UserSettings
       next.theme,
       next.onboardingDone ? 1 : 0,
       JSON.stringify(next.favoriteCategories),
+      next.lastBackupAt,
       next.updatedAt,
     ]
   );

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
@@ -57,6 +58,14 @@ export default function ProgramPreviewScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [mutating, setMutating] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    cancelLabel?: string;
+    destructive?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
 
   const loading = Boolean(programId) && loadedId !== programId;
 
@@ -134,18 +143,16 @@ export default function ProgramPreviewScreen() {
         })),
       });
 
-      Alert.alert(
-        'Saved to My Templates',
-        `"${created.title}" is now saved under My Templates in Activities.`,
-        [
-          {
-            text: 'View Copy',
-            onPress: () =>
-              router.replace({ pathname: '/program/[id]', params: { id: created.id } }),
-          },
-          { text: 'OK', style: 'cancel' },
-        ]
-      );
+      setConfirmState({
+        title: 'Saved to My Templates',
+        message: `"${created.title}" is now saved under My Templates in Activities.`,
+        confirmLabel: 'View Copy',
+        cancelLabel: 'OK',
+        onConfirm: () => {
+          setConfirmState(null);
+          router.replace({ pathname: '/program/[id]', params: { id: created.id } });
+        },
+      });
     } catch (err) {
       Alert.alert(
         'Could Not Save Copy',
@@ -160,31 +167,28 @@ export default function ProgramPreviewScreen() {
     if (!program || !program.isCustom || mutating) {
       return;
     }
-    Alert.alert(
-      'Delete Template?',
-      `Delete "${program.title}" from My Templates? Existing workout history stays intact.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            setMutating(true);
-            void deleteCustomProgram(program.id)
-              .then(() => {
-                router.back();
-              })
-              .catch((err) => {
-                Alert.alert(
-                  'Could Not Delete',
-                  err instanceof Error ? err.message : 'Failed to delete template.'
-                );
-                setMutating(false);
-              });
-          },
-        },
-      ]
-    );
+    setConfirmState({
+      title: 'Delete Template?',
+      message: `Delete "${program.title}" from My Templates? Existing workout history stays intact.`,
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+      destructive: true,
+      onConfirm: () => {
+        setConfirmState(null);
+        setMutating(true);
+        void deleteCustomProgram(program.id)
+          .then(() => {
+            router.back();
+          })
+          .catch((err) => {
+            Alert.alert(
+              'Could Not Delete',
+              err instanceof Error ? err.message : 'Failed to delete template.'
+            );
+            setMutating(false);
+          });
+      },
+    });
   }, [program, mutating, router]);
 
   const launchProgramWorkout = useCallback(
@@ -223,14 +227,18 @@ export default function ProgramPreviewScreen() {
     const existing =
       useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
     if (existing) {
-      Alert.alert(
-        'Replace Unfinished Workout?',
-        'You already have an unfinished workout draft saved. Starting this routine will replace it.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Start New', onPress: () => void launchProgramWorkout(targetRoute) },
-        ]
-      );
+      setConfirmState({
+        title: 'Replace Unfinished Workout?',
+        message:
+          'You already have an unfinished workout draft saved. Starting this routine will replace it.',
+        confirmLabel: 'Start New',
+        cancelLabel: 'Cancel',
+        destructive: true,
+        onConfirm: () => {
+          setConfirmState(null);
+          void launchProgramWorkout(targetRoute);
+        },
+      });
       return;
     }
     await launchProgramWorkout(targetRoute);
@@ -476,6 +484,17 @@ export default function ProgramPreviewScreen() {
           </View>
         </>
       )}
+
+      <ConfirmModal
+        visible={confirmState !== null}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        cancelLabel={confirmState?.cancelLabel}
+        destructive={confirmState?.destructive}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </SafeAreaView>
   );
 }

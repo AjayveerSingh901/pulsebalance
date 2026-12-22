@@ -26,6 +26,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { SurfaceCard } from '@/components/ui/surface-card';
 import { ExercisePickerModal } from '@/components/workout/exercise-picker-modal';
 import {
@@ -166,6 +167,11 @@ export default function StrengthWorkoutScreen() {
   const insets = useSafeAreaInsets();
   const { settings } = useSettings();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [finishPrompt, setFinishPrompt] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+  } | null>(null);
 
   useEffect(() => {
     const showSub = Keyboard.addListener('keyboardDidShow', () =>
@@ -347,25 +353,19 @@ export default function StrengthWorkoutScreen() {
       return;
     }
     if (completedSets === 0) {
-      Alert.alert(
-        'No Sets Completed Yet',
-        'Check off at least one set first, or finish to log the session anyway.',
-        [
-          { text: 'Keep Training', style: 'cancel' },
-          { text: 'Finish Anyway', onPress: () => void executeSaveWorkout() },
-        ]
-      );
+      setFinishPrompt({
+        title: 'No Sets Completed Yet',
+        message: 'Check off at least one set first, or finish to log the session anyway.',
+        confirmLabel: 'Finish Anyway',
+      });
       return;
     }
     if (completedSets < totalSets) {
-      Alert.alert(
-        'Finish Workout Early?',
-        `${completedSets} of ${totalSets} sets are marked complete. Save completed sets now?`,
-        [
-          { text: 'Keep Training', style: 'cancel' },
-          { text: 'Finish & Save', onPress: () => void executeSaveWorkout() },
-        ]
-      );
+      setFinishPrompt({
+        title: 'Finish Workout Early?',
+        message: `${completedSets} of ${totalSets} sets are marked complete. Save completed sets now?`,
+        confirmLabel: 'Finish & Save',
+      });
       return;
     }
     void executeSaveWorkout();
@@ -877,6 +877,19 @@ export default function StrengthWorkoutScreen() {
         mode={pickerState.visible ? pickerState.mode : 'add'}
         onClose={() => setPickerState({ visible: false })}
         onSelect={handleSelectExercise}
+      />
+
+      <ConfirmModal
+        visible={finishPrompt !== null}
+        title={finishPrompt?.title ?? ''}
+        message={finishPrompt?.message ?? ''}
+        confirmLabel={finishPrompt?.confirmLabel}
+        cancelLabel="Keep Training"
+        onConfirm={() => {
+          setFinishPrompt(null);
+          void executeSaveWorkout();
+        }}
+        onCancel={() => setFinishPrompt(null)}
       />
     </SafeAreaView>
   );

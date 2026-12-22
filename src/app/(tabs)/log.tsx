@@ -10,6 +10,7 @@ import {
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { ScreenContainer } from '@/components/ui/screen-container';
 import { SurfaceCard } from '@/components/ui/surface-card';
 import {
@@ -50,6 +51,13 @@ export default function LogHubScreen() {
 
   const [activeDraft, setActiveDraft] = useState<ActiveDraft | null>(null);
   const [launching, setLaunching] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    destructive?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -84,27 +92,25 @@ export default function LogHubScreen() {
       const existing =
         useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
       if (existing) {
-        Alert.alert(
-          'Replace Unfinished Workout?',
-          'You already have a saved workout draft. Starting a new quick session will replace it.',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Start New',
-              onPress: () => {
-                setLaunching(true);
-                void action()
-                  .catch((err) => {
-                    Alert.alert(
-                      'Could Not Start',
-                      err instanceof Error ? err.message : 'Please try again.'
-                    );
-                  })
-                  .finally(() => setLaunching(false));
-              },
-            },
-          ]
-        );
+        setConfirmState({
+          title: 'Replace Unfinished Workout?',
+          message:
+            'You already have a saved workout draft. Starting a new quick session will replace it.',
+          confirmLabel: 'Start New',
+          destructive: true,
+          onConfirm: () => {
+            setConfirmState(null);
+            setLaunching(true);
+            void action()
+              .catch((err) => {
+                Alert.alert(
+                  'Could Not Start',
+                  err instanceof Error ? err.message : 'Please try again.'
+                );
+              })
+              .finally(() => setLaunching(false));
+          },
+        });
         return;
       }
       setLaunching(true);
@@ -155,24 +161,20 @@ export default function LogHubScreen() {
     }
     const restored = useWorkoutStore.getState().hydrateFromDraft(activeDraft);
     if (!restored) {
-      Alert.alert(
-        'Corrupted Workout Draft',
-        'This saved draft could not be restored cleanly. Would you like to clear it?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Clear Draft',
-            style: 'destructive',
-            onPress: () => {
-              void useWorkoutStore
-                .getState()
-                .discardDraft()
-                .then(() => setActiveDraft(null))
-                .catch(() => {});
-            },
-          },
-        ]
-      );
+      setConfirmState({
+        title: 'Corrupted Workout Draft',
+        message: 'This saved draft could not be restored cleanly. Would you like to clear it?',
+        confirmLabel: 'Clear Draft',
+        destructive: true,
+        onConfirm: () => {
+          setConfirmState(null);
+          void useWorkoutStore
+            .getState()
+            .discardDraft()
+            .then(() => setActiveDraft(null))
+            .catch(() => {});
+        },
+      });
       return;
     }
     if (restored.engineType === 'set_rep') {
@@ -346,6 +348,16 @@ export default function LogHubScreen() {
         </View>
         <ChevronRight color={theme.primary} size={20} />
       </Pressable>
+
+      <ConfirmModal
+        visible={confirmState !== null}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        destructive={confirmState?.destructive}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </ScreenContainer>
   );
 }

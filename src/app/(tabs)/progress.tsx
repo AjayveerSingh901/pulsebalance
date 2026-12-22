@@ -142,6 +142,7 @@ export default function ProgressScreen() {
     return { year: now.getFullYear(), month: now.getMonth() };
   });
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+  const [backupReminderDismissed, setBackupReminderDismissed] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -252,6 +253,12 @@ export default function ProgressScreen() {
   const streakLabel =
     streak.streakWeeks === 1 ? '1 Week' : `${streak.streakWeeks} Weeks`;
 
+  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+  const needsBackupReminder =
+    !backupReminderDismissed &&
+    stats.totalWorkouts >= 5 &&
+    (settings.lastBackupAt === null || nowMs - settings.lastBackupAt >= THIRTY_DAYS_MS);
+
   return (
     <ScreenContainer>
       <View>
@@ -291,6 +298,46 @@ export default function ProgressScreen() {
         </SurfaceCard>
       ) : (
         <>
+          {needsBackupReminder ? (
+            <SurfaceCard style={[styles.backupBanner, { borderColor: theme.primary }]}>
+              <Text style={[styles.backupBannerTitle, { color: theme.onSurface }]}>
+                Keep your history safe
+              </Text>
+              <Text style={[styles.backupBannerText, { color: theme.onSurfaceVariant }]}>
+                {settings.lastBackupAt === null
+                  ? `You have ${stats.totalWorkouts} workouts saved only on this device. Export a quick JSON backup anytime.`
+                  : 'It has been over 30 days since your last JSON backup.'}
+              </Text>
+              <View style={styles.backupBannerBtns}>
+                <Pressable
+                  onPress={() => router.push('/settings')}
+                  style={({ pressed }) => [
+                    styles.backupBannerPrimary,
+                    { backgroundColor: theme.primary, opacity: pressed ? 0.85 : 1 },
+                  ]}>
+                  <Text
+                    style={[styles.backupBannerPrimaryText, { color: theme.onPrimary }]}>
+                    Open Backup
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setBackupReminderDismissed(true)}
+                  style={({ pressed }) => [
+                    styles.backupBannerLater,
+                    {
+                      backgroundColor: theme.surfaceContainerHigh,
+                      borderColor: theme.outlineVariant,
+                      opacity: pressed ? 0.8 : 1,
+                    },
+                  ]}>
+                  <Text style={[styles.backupBannerLaterText, { color: theme.onSurface }]}>
+                    Later
+                  </Text>
+                </Pressable>
+              </View>
+            </SurfaceCard>
+          ) : null}
+
           {/* Weekly Streak Card */}
           <SurfaceCard style={styles.streakCard}>
             <View style={styles.cardHeaderRow}>
@@ -1036,5 +1083,45 @@ const styles = StyleSheet.create({
   sessionDur: {
     fontFamily: Fonts.monoBold,
     fontSize: FontSizes.bodyMd,
+  },
+  backupBanner: {
+    gap: 8,
+  },
+  backupBannerTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleMd,
+  },
+  backupBannerText: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
+    lineHeight: 19,
+  },
+  backupBannerBtns: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 2,
+  },
+  backupBannerPrimary: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: Radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backupBannerPrimaryText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelMd,
+  },
+  backupBannerLater: {
+    minHeight: 42,
+    paddingHorizontal: 16,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backupBannerLaterText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelMd,
   },
 });
