@@ -39,6 +39,8 @@ function run() {
         path.join(repoRoot, 'src', 'services', 'suggestionEngine.ts'),
         path.join(repoRoot, 'src', 'services', 'timerService.ts'),
         path.join(repoRoot, 'src', 'services', 'backupService.ts'),
+        path.join(repoRoot, 'src', 'db', 'seed.ts'),
+        path.join(repoRoot, 'src', 'db', 'client.ts'),
         path.join(repoRoot, 'src', 'db', 'sessionRepo.ts'),
       ],
     })

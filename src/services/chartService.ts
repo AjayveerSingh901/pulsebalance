@@ -17,6 +17,7 @@ export interface RawExerciseHistorySet {
   reps: number | null;
   durationSec: number | null;
   isCompleted: boolean;
+  isWarmup?: boolean;
 }
 
 export type ExerciseTrendMetric = 'weight' | 'reps';
@@ -134,7 +135,7 @@ export function buildExerciseTrendSeries(
   let hasWeight = false;
 
   for (const r of rows) {
-    if (!r.isCompleted || !Number.isFinite(r.startedAt)) {
+    if (!r.isCompleted || r.isWarmup || !Number.isFinite(r.startedAt)) {
       continue;
     }
     const w =

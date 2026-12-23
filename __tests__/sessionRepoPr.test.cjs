@@ -156,4 +156,25 @@ describe('computePrFlagsForExerciseTimeline', () => {
     assert.equal(prs.has('b1'), true);
     assert.equal(prs.has('c1'), false);
   });
+
+  it('ignores warm-up sets (isWarmup = true) during PR detection and timeline replay', () => {
+    const timeline = [
+      {
+        sessionId: 's1',
+        startedAt: 1000,
+        sets: [{ id: 'a1', weightKg: 40, reps: 8, isCompleted: true, isWarmup: false }],
+      },
+      {
+        sessionId: 's2',
+        startedAt: 2000,
+        sets: [
+          { id: 'w1', weightKg: 100, reps: 5, isCompleted: true, isWarmup: true },
+          { id: 'b1', weightKg: 50, reps: 5, isCompleted: true, isWarmup: false },
+        ],
+      },
+    ];
+    const prs = computePrFlagsForExerciseTimeline(timeline);
+    assert.equal(prs.has('w1'), false);
+    assert.equal(prs.has('b1'), true);
+  });
 });

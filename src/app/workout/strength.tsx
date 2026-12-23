@@ -62,7 +62,7 @@ const KEEP_AWAKE_TAG = 'pulsebalance-engine-a';
  * Final all-time PR flags are computed authoritatively in saveCompletedSession().
  */
 function isLiveSetPr(s: WorkoutSetEntry): boolean {
-  if (!s.isCompleted) {
+  if (!s.isCompleted || s.isWarmup) {
     return false;
   }
   const hasPrev = (s.prevWeightKg ?? 0) > 0 || (s.prevReps ?? 0) > 0;
@@ -189,6 +189,8 @@ export default function StrengthWorkoutScreen() {
   const draft = useWorkoutStore((s) => s.draft);
   const saving = useWorkoutStore((s) => s.saving);
   const toggleSetComplete = useWorkoutStore((s) => s.toggleSetComplete);
+  const toggleSetWarmup = useWorkoutStore((s) => s.toggleSetWarmup);
+  const updateExerciseNote = useWorkoutStore((s) => s.updateExerciseNote);
   const updateSetInput = useWorkoutStore((s) => s.updateSetInput);
   const addSet = useWorkoutStore((s) => s.addSet);
   const removeSet = useWorkoutStore((s) => s.removeSet);
@@ -201,6 +203,7 @@ export default function StrengthWorkoutScreen() {
   const finishWorkout = useWorkoutStore((s) => s.finishWorkout);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
   const [pickerState, setPickerState] = useState<
     { visible: true; mode: 'add' } | { visible: true; mode: 'swap'; exerciseIndex: number } | { visible: false }
   >({ visible: false });
@@ -551,6 +554,23 @@ export default function StrengthWorkoutScreen() {
                 </Text>
               ) : null}
 
+              {expandedNotes[ex.id] ? (
+                <TextInput
+                  value={ex.note ?? ''}
+                  onChangeText={(txt) => updateExerciseNote(exIdx, txt)}
+                  placeholder="Optional exercise note (e.g. seat height, grip)..."
+                  placeholderTextColor={theme.onSurfaceVariant}
+                  style={[
+                    styles.exNoteInput,
+                    {
+                      backgroundColor: theme.surfaceContainerHigh,
+                      borderColor: theme.outlineVariant,
+                      color: theme.onSurface,
+                    },
+                  ]}
+                />
+              ) : null}
+
               {/* Table Header */}
               <View style={styles.tableHeader}>
                 <Text style={[styles.colSet, styles.colLabel, { color: theme.onSurfaceVariant }]}>
@@ -572,7 +592,10 @@ export default function StrengthWorkoutScreen() {
 
               {/* Set Rows */}
               <View style={styles.setList}>
-                {ex.sets.map((s, sIdx) => {
+                {(() => {
+                  let workingCounter = 0;
+                  return ex.sets.map((s, sIdx) => {
+                  const displaySetLabel = s.isWarmup ? 'W' : String(++workingCounter);
                   const displayWeight =
                     s.weightKg !== null ? toDisplayWeight(s.weightKg, weightUnit) : null;
                   const prevLabel =
@@ -605,9 +628,39 @@ export default function StrengthWorkoutScreen() {
                             borderColor: 'transparent',
                           },
                       ]}>
-                      <Text style={[styles.colSet, styles.setNumberText, { color: theme.onSurface }]}>
-                        {s.setNumber}
-                      </Text>
+                      <Pressable
+                        onPress={() => {
+                          triggerSetHaptic();
+                          toggleSetWarmup(exIdx, sIdx);
+                        }}
+                        accessibilityLabel={
+                          s.isWarmup
+                            ? `Set marked as warm-up. Tap to switch to working set.`
+                            : `Set ${displaySetLabel}. Tap to mark as warm-up set.`
+                        }
+                        style={[
+                          styles.colSet,
+                          styles.setBadgeBtn,
+                          s.isWarmup && {
+                            backgroundColor: 'rgba(251, 191, 36, 0.18)',
+                            borderColor: '#D97706',
+                            borderWidth: 1,
+                          },
+                        ]}>
+                        <Text
+                          style={[
+                            styles.setNumberText,
+                            {
+                              color: s.isWarmup
+                                ? settings.theme === 'light'
+                                  ? '#B45309'
+                                  : '#F59E0B'
+                                : theme.onSurface,
+                            },
+                          ]}>
+                          {displaySetLabel}
+                        </Text>
+                      </Pressable>
 
                       <View style={styles.colPrev}>
                         <Text
@@ -680,7 +733,8 @@ export default function StrengthWorkoutScreen() {
                       </View>
                     </View>
                   );
-                })}
+                });
+                })()}
               </View>
 
               {/* Card Set Actions */}
@@ -698,6 +752,39 @@ export default function StrengthWorkoutScreen() {
                   <Plus color={theme.primary} size={15} />
                   <Text style={[styles.cardActionText, { color: theme.onSurface }]}>
                     Add Set
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() =>
+                    setExpandedNotes((prev) => ({
+                      ...prev,
+                      [ex.id]: !prev[ex.id],
+                    }))
+                  }
+                  style={({ pressed }) => [
+                    styles.noteToggleBtn,
+                    {
+                      backgroundColor: theme.surfaceContainerHigh,
+                      borderColor: theme.outlineVariant,
+                      opacity: pressed ? 0.78 : 1,
+                    },
+                  ]}>
+                  <Text
+                    style={[
+                      styles.cardActionText,
+                      {
+                        color:
+                          !expandedNotes[ex.id] && (ex.note ?? '').trim().length > 0
+                            ? theme.primary
+                            : theme.onSurfaceVariant,
+                      },
+                    ]}>
+                    {expandedNotes[ex.id]
+                      ? 'Hide Note'
+                      : (ex.note ?? '').trim().length > 0
+                        ? 'Note •'
+                        : '+ Note'}
                   </Text>
                 </Pressable>
 
@@ -1090,6 +1177,29 @@ const styles = StyleSheet.create({
   setNumberText: {
     fontFamily: Fonts.monoBold,
     fontSize: FontSizes.labelMd,
+  },
+  setBadgeBtn: {
+    minHeight: 32,
+    borderRadius: Radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exNoteInput: {
+    minHeight: 38,
+    borderRadius: Radii.default,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
+  },
+  noteToggleBtn: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: Radii.default,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   prevText: {
     fontFamily: Fonts.mono,

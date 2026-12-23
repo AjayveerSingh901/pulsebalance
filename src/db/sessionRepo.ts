@@ -39,6 +39,8 @@ interface SetLogRow {
   duration_sec: number | null;
   is_completed: number;
   is_pr: number;
+  is_warmup?: number;
+  note?: string;
 }
 
 interface DraftRow {
@@ -79,6 +81,8 @@ function mapSetLog(row: SetLogRow): SetLog {
     durationSec: row.duration_sec,
     isCompleted: row.is_completed === 1,
     isPr: row.is_pr === 1,
+    isWarmup: row.is_warmup === 1,
+    note: typeof row.note === 'string' ? row.note : '',
   };
 }
 
@@ -102,6 +106,8 @@ export interface SaveSessionInput {
     reps: number | null;
     durationSec: number | null;
     isCompleted: boolean;
+    isWarmup?: boolean;
+    note?: string;
   }[];
 }
 
@@ -144,6 +150,7 @@ export function selectBestPrSetForExercise(
     reps: number | null;
     durationSec?: number | null;
     isCompleted: boolean;
+    isWarmup?: boolean;
   }[],
   prior: PriorExerciseBest
 ): { index: number; kind: 'weight' | 'reps' } | null {
@@ -160,7 +167,7 @@ export function selectBestPrSetForExercise(
   } | null = null;
 
   for (const s of sets) {
-    if (!s.isCompleted) {
+    if (!s.isCompleted || s.isWarmup) {
       continue;
     }
     const w = typeof s.weightKg === 'number' && Number.isFinite(s.weightKg) && s.weightKg > 0 ? s.weightKg : 0;
@@ -287,11 +294,13 @@ export async function saveCompletedSession(
       reps: safeNonNegative(s.reps, true),
       durationSec: safeNonNegative(s.durationSec, true),
       isCompleted: Boolean(s.isCompleted),
+      isWarmup: Boolean(s.isWarmup),
+      note: typeof s.note === 'string' ? s.note.trim() : '',
     }));
 
     const setsByExercise = new Map<string, typeof sanitizedSets>();
     for (const s of sanitizedSets) {
-      if (!s.isCompleted || !s.exerciseId) {
+      if (!s.isCompleted || s.isWarmup || !s.exerciseId) {
         continue;
       }
       const list = setsByExercise.get(s.exerciseId) ?? [];
@@ -312,6 +321,7 @@ export async function saveCompletedSession(
          INNER JOIN workout_sessions ws ON ws.id = sl.session_id
          WHERE sl.exercise_id = ?
            AND sl.is_completed = 1
+           AND sl.is_warmup = 0
            AND ws.is_completed = 1
            AND ws.id != ?`,
         [exerciseId, sessionId]
@@ -382,13 +392,15 @@ export async function saveCompletedSession(
         durationSec: s.durationSec,
         isCompleted: s.isCompleted,
         isPr,
+        isWarmup: s.isWarmup,
+        note: s.note,
       };
 
       await txn.runAsync(
         `INSERT INTO set_logs (
           id, session_id, exercise_id, exercise_name_snap, set_number,
-          weight_kg, reps, duration_sec, is_completed, is_pr
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          weight_kg, reps, duration_sec, is_completed, is_pr, is_warmup, note
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           setLog.id,
           setLog.sessionId,
@@ -400,6 +412,8 @@ export async function saveCompletedSession(
           setLog.durationSec,
           setLog.isCompleted ? 1 : 0,
           setLog.isPr ? 1 : 0,
+          setLog.isWarmup ? 1 : 0,
+          setLog.note ?? '',
         ]
       );
 
@@ -479,6 +493,7 @@ export interface PrTimelineSession {
     reps: number | null;
     durationSec?: number | null;
     isCompleted: boolean;
+    isWarmup?: boolean;
   }[];
 }
 
@@ -506,6 +521,7 @@ export function computePrFlagsForExerciseTimeline(
         reps: s.reps,
         durationSec: s.durationSec,
         isCompleted: s.isCompleted,
+        isWarmup: s.isWarmup,
       })),
       { bestWeightKg, bestRepsAtTopWeight, bestBodyweightReps }
     );
@@ -515,7 +531,7 @@ export function computePrFlagsForExerciseTimeline(
     }
 
     for (const s of sess.sets) {
-      if (!s.isCompleted) {
+      if (!s.isCompleted || s.isWarmup) {
         continue;
       }
       const w =
@@ -564,6 +580,7 @@ async function recomputePrsForExercisesInTxn(
       reps: number | null;
       duration_sec: number | null;
       is_completed: number;
+      is_warmup: number;
     }>(
       `SELECT
          sl.id,
@@ -572,7 +589,8 @@ async function recomputePrsForExercisesInTxn(
          sl.weight_kg,
          sl.reps,
          sl.duration_sec,
-         sl.is_completed
+         sl.is_completed,
+         sl.is_warmup
        FROM set_logs sl
        INNER JOIN workout_sessions ws ON ws.id = sl.session_id
        WHERE sl.exercise_id = ? AND ws.is_completed = 1
@@ -593,6 +611,7 @@ async function recomputePrsForExercisesInTxn(
         reps: r.reps,
         durationSec: r.duration_sec,
         isCompleted: r.is_completed === 1,
+        isWarmup: r.is_warmup === 1,
       });
     }
 
@@ -824,6 +843,7 @@ export async function listTrackedStrengthExercises(): Promise<TrackedExerciseOpt
      INNER JOIN workout_sessions ws ON ws.id = sl.session_id
      WHERE sl.exercise_id IS NOT NULL
        AND sl.is_completed = 1
+       AND sl.is_warmup = 0
        AND ws.is_completed = 1
        AND ws.engine_type = 'set_rep'
      GROUP BY sl.exercise_id
@@ -871,6 +891,7 @@ export async function getExerciseHistorySets(
      INNER JOIN workout_sessions ws ON ws.id = sl.session_id
      WHERE sl.exercise_id = ?
        AND sl.is_completed = 1
+       AND sl.is_warmup = 0
        AND ws.is_completed = 1
        AND ws.engine_type = 'set_rep'
      ORDER BY ws.started_at ASC, sl.set_number ASC`,
@@ -895,7 +916,7 @@ export async function getPreviousExerciseSets(
     `SELECT sl.session_id
      FROM set_logs sl
      INNER JOIN workout_sessions ws ON ws.id = sl.session_id
-     WHERE sl.exercise_id = ? AND sl.is_completed = 1 AND ws.is_completed = 1
+     WHERE sl.exercise_id = ? AND sl.is_completed = 1 AND sl.is_warmup = 0 AND ws.is_completed = 1
      ORDER BY ws.started_at DESC
      LIMIT 1`,
     [exerciseId]
@@ -912,7 +933,7 @@ export async function getPreviousExerciseSets(
   }>(
     `SELECT set_number, weight_kg, reps
      FROM set_logs
-     WHERE session_id = ? AND exercise_id = ? AND is_completed = 1
+     WHERE session_id = ? AND exercise_id = ? AND is_completed = 1 AND is_warmup = 0
      ORDER BY set_number ASC`,
     [latestSession.session_id, exerciseId]
   );

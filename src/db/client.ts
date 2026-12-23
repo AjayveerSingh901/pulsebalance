@@ -3,7 +3,7 @@ import * as SQLite from 'expo-sqlite';
 import { seedStarterCatalog } from '@/db/seed';
 
 const DB_NAME = 'pulsebalance.db';
-const CURRENT_SCHEMA_VERSION = 2;
+const CURRENT_SCHEMA_VERSION = 3;
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -149,14 +149,33 @@ async function migrateToV2(db: SQLite.SQLiteDatabase): Promise<void> {
         'ALTER TABLE user_settings ADD COLUMN last_backup_at INTEGER;'
       );
     }
+    await txn.execAsync('PRAGMA user_version = 2;');
+  });
+}
+
+async function migrateToV3(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const columns = await txn.getAllAsync<{ name: string }>(
+      'PRAGMA table_info(set_logs);'
+    );
+    const colNames = new Set(columns.map((c) => c.name));
+    if (!colNames.has('is_warmup')) {
+      await txn.execAsync(
+        'ALTER TABLE set_logs ADD COLUMN is_warmup INTEGER NOT NULL DEFAULT 0;'
+      );
+    }
+    if (!colNames.has('note')) {
+      await txn.execAsync(
+        "ALTER TABLE set_logs ADD COLUMN note TEXT NOT NULL DEFAULT '';"
+      );
+    }
     await txn.execAsync(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION};`);
   });
 }
 
-async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
-  const db = await SQLite.openDatabaseAsync(DB_NAME);
-  await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-
+export async function runDatabaseMigrations(
+  db: SQLite.SQLiteDatabase
+): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;');
   const currentVersion = row?.user_version ?? 0;
 
@@ -166,6 +185,16 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
   if (currentVersion < 2) {
     await migrateToV2(db);
   }
+  if (currentVersion < 3) {
+    await migrateToV3(db);
+  }
+}
+
+async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
+  const db = await SQLite.openDatabaseAsync(DB_NAME);
+  await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+
+  await runDatabaseMigrations(db);
 
   await seedStarterCatalog(db);
 

@@ -29,6 +29,7 @@ export interface WorkoutSetEntry {
   reps: number | null;
   durationSec: number | null;
   isCompleted: boolean;
+  isWarmup?: boolean;
   prevWeightKg: number | null;
   prevReps: number | null;
 }
@@ -39,6 +40,7 @@ export interface WorkoutExerciseBlock {
   name: string;
   equipment: string;
   formCue: string;
+  note?: string;
   workSec: number;
   restSec: number;
   sets: WorkoutSetEntry[];
@@ -122,6 +124,8 @@ interface WorkoutStoreState {
   clearLastCompletedSummary: () => void;
 
   toggleSetComplete: (exerciseIndex: number, setIndex: number) => void;
+  toggleSetWarmup: (exerciseIndex: number, setIndex: number) => void;
+  updateExerciseNote: (exerciseIndex: number, note: string) => void;
   updateSetInput: (
     exerciseIndex: number,
     setIndex: number,
@@ -355,6 +359,7 @@ export function parseActiveDraftPayload(row: ActiveDraft): ActiveWorkoutDraft | 
                 ? s.durationSec
                 : null,
             isCompleted: Boolean(s.isCompleted),
+            isWarmup: Boolean(s.isWarmup),
             prevWeightKg:
               typeof s.prevWeightKg === 'number' && Number.isFinite(s.prevWeightKg)
                 ? s.prevWeightKg
@@ -369,6 +374,7 @@ export function parseActiveDraftPayload(row: ActiveDraft): ActiveWorkoutDraft | 
           name: String(ex.name),
           equipment: typeof ex.equipment === 'string' ? ex.equipment : 'None',
           formCue: typeof ex.formCue === 'string' ? ex.formCue : '',
+          note: typeof ex.note === 'string' ? ex.note : '',
           workSec: typeof ex.workSec === 'number' && Number.isFinite(ex.workSec) ? ex.workSec : 0,
           restSec: typeof ex.restSec === 'number' && Number.isFinite(ex.restSec) ? ex.restSec : 90,
           sets,
@@ -669,6 +675,48 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
         },
       });
       schedulePersist(0);
+    },
+
+    toggleSetWarmup: (exerciseIndex, setIndex) => {
+      if (get().saving) {
+        return;
+      }
+      const current = get().draft;
+      if (!current || !current.exercises[exerciseIndex]?.sets[setIndex]) {
+        return;
+      }
+
+      const nextExercises = current.exercises.map((ex, eIdx) => {
+        if (eIdx !== exerciseIndex) {
+          return ex;
+        }
+        return {
+          ...ex,
+          sets: ex.sets.map((s, sIdx) =>
+            sIdx === setIndex ? { ...s, isWarmup: !s.isWarmup } : s
+          ),
+        };
+      });
+
+      set({ draft: { ...current, exercises: nextExercises } });
+      schedulePersist(0);
+    },
+
+    updateExerciseNote: (exerciseIndex, note) => {
+      if (get().saving) {
+        return;
+      }
+      const current = get().draft;
+      if (!current || !current.exercises[exerciseIndex]) {
+        return;
+      }
+
+      const nextExercises = current.exercises.map((ex, eIdx) =>
+        eIdx === exerciseIndex ? { ...ex, note: note.slice(0, 240) } : ex
+      );
+
+      set({ draft: { ...current, exercises: nextExercises } });
+      schedulePersist(400);
     },
 
     updateSetInput: (exerciseIndex, setIndex, patch) => {
@@ -1277,7 +1325,7 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
         current.engineType === 'session_log'
           ? []
           : current.exercises.flatMap((ex) =>
-              ex.sets.map((s) => ({
+              ex.sets.map((s, sIdx) => ({
                 exerciseId: ex.exerciseId,
                 exerciseNameSnap: ex.name,
                 setNumber: s.setNumber,
@@ -1285,6 +1333,8 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
                 reps: s.reps,
                 durationSec: s.durationSec,
                 isCompleted: s.isCompleted,
+                isWarmup: Boolean(s.isWarmup),
+                note: sIdx === 0 ? (ex.note ?? '').trim() : '',
               }))
             );
 

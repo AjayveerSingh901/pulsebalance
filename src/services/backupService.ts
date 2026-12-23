@@ -90,6 +90,8 @@ interface BackupSetLogRow {
   duration_sec: number | null;
   is_completed: number;
   is_pr: number;
+  is_warmup?: number;
+  note?: string;
 }
 
 export interface PulseBalanceBackupV1 {
@@ -397,6 +399,8 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
         duration_sec: safeDur !== null ? Math.round(safeDur) : null,
         is_completed: toIntFlag(r.is_completed, 1),
         is_pr: toIntFlag(r.is_pr, 0),
+        is_warmup: toIntFlag(r.is_warmup, 0),
+        note: typeof r.note === 'string' ? r.note.trim().slice(0, 240) : '',
       };
     });
 
@@ -460,7 +464,7 @@ export async function createBackupPayload(): Promise<PulseBalanceBackupV1> {
     ),
     db.getAllAsync<BackupSetLogRow>(
       `SELECT id, session_id, exercise_id, exercise_name_snap, set_number,
-              weight_kg, reps, duration_sec, is_completed, is_pr
+              weight_kg, reps, duration_sec, is_completed, is_pr, is_warmup, note
        FROM set_logs ORDER BY rowid ASC`
     ),
   ]);
@@ -688,8 +692,8 @@ export async function restoreBackupMerge(
       const r = await txn.runAsync(
         `INSERT OR IGNORE INTO set_logs
           (id, session_id, exercise_id, exercise_name_snap, set_number,
-           weight_kg, reps, duration_sec, is_completed, is_pr)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           weight_kg, reps, duration_sec, is_completed, is_pr, is_warmup, note)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           set.id,
           set.session_id,
@@ -701,6 +705,8 @@ export async function restoreBackupMerge(
           set.duration_sec,
           set.is_completed,
           set.is_pr,
+          set.is_warmup ?? 0,
+          set.note ?? '',
         ]
       );
       setsAdded += r.changes;

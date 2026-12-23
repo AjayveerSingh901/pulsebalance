@@ -2,7 +2,7 @@ import type * as SQLite from 'expo-sqlite';
 
 import type { Category9, DifficultyLevel, EngineType, Pillar4 } from '@/types/workout';
 
-interface SeedExercise {
+export interface SeedExercise {
   id: string;
   name: string;
   category9: Category9;
@@ -12,7 +12,7 @@ interface SeedExercise {
   formCue: string;
 }
 
-interface SeedProgramItem {
+export interface SeedProgramItem {
   id: string;
   exerciseId: string;
   targetSets: number;
@@ -22,7 +22,7 @@ interface SeedProgramItem {
   notes?: string;
 }
 
-interface SeedProgram {
+export interface SeedProgram {
   id: string;
   title: string;
   description: string;
@@ -35,7 +35,7 @@ interface SeedProgram {
   items: SeedProgramItem[];
 }
 
-const SEED_EXERCISES: SeedExercise[] = [
+export const SEED_EXERCISES: SeedExercise[] = [
   // Gym & Strength
   {
     id: 'seed-ex-incline-db-press',
@@ -434,9 +434,394 @@ const SEED_EXERCISES: SeedExercise[] = [
     equipment: 'None',
     formCue: 'Stay low in an athletic stance with crisp, controlled cuts.',
   },
+
+  // --- Step 7.4 Library Expansion (+41 exercises -> 84 total) ---
+
+  // Gym: Barbell, Cable & Machines (+14)
+  {
+    id: 'seed-ex-bb-bench',
+    name: 'Barbell Bench Press',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Full Gym',
+    formCue: 'Retract shoulder blades, plant feet flat, lower bar smoothly to mid-chest.',
+  },
+  {
+    id: 'seed-ex-bb-squat',
+    name: 'Barbell Back Squat',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Full Gym',
+    formCue: 'Brace core before descending; drive knees out and push up through mid-foot.',
+  },
+  {
+    id: 'seed-ex-bb-deadlift',
+    name: 'Barbell Deadlift',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Full Gym',
+    formCue: 'Keep bar close to shins, spine neutral, and lock out with glutes.',
+  },
+  {
+    id: 'seed-ex-bb-row',
+    name: 'Barbell Bent-Over Row',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Full Gym',
+    formCue: 'Hinge torso near 45° and pull bar cleanly toward lower ribs.',
+  },
+  {
+    id: 'seed-ex-face-pull',
+    name: 'Cable Face Pull',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Full Gym',
+    formCue: 'Pull rope toward forehead with high elbows and externally rotated thumbs.',
+  },
+  {
+    id: 'seed-ex-bicep-curl',
+    name: 'Cable Bicep Curl',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Full Gym',
+    formCue: 'Keep elbows tucked at sides and control the lowering phase.',
+  },
+  {
+    id: 'seed-ex-leg-press',
+    name: 'Leg Press Machine',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Full Gym',
+    formCue: 'Lower until knees reach 90° while keeping hips glued to the pad.',
+  },
+  {
+    id: 'seed-ex-leg-curl',
+    name: 'Seated Leg Curl',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Full Gym',
+    formCue: 'Squeeze hamstrings at full curl and avoid swinging your torso.',
+  },
+  {
+    id: 'seed-ex-leg-extension',
+    name: 'Leg Extension',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Full Gym',
+    formCue: 'Pause briefly at the top for quad contraction, then lower slowly.',
+  },
+  {
+    id: 'seed-ex-calf-raise',
+    name: 'Standing Calf Raise',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Full Gym',
+    formCue: 'Full stretch at the bottom and 1-second hold at peak height.',
+  },
+  {
+    id: 'seed-ex-chest-press-machine',
+    name: 'Machine Chest Press',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Full Gym',
+    formCue: 'Keep chest lifted and stop just short of locking out elbows.',
+  },
+  {
+    id: 'seed-ex-assisted-pullup',
+    name: 'Assisted Pull-Up',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Full Gym',
+    formCue: 'Lead with chest toward the bar and lower under full control.',
+  },
+  {
+    id: 'seed-ex-hammer-curl',
+    name: 'Dumbbell Hammer Curl',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Dumbbells',
+    formCue: 'Keep palms facing inward and avoid rocking at the lower back.',
+  },
+  {
+    id: 'seed-ex-lateral-raise',
+    name: 'Dumbbell Lateral Raise',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Dumbbells',
+    formCue: 'Raise arms softly to shoulder height leading slightly with elbows.',
+  },
+
+  // Strength: Kettlebell & Dumbbell (+6)
+  {
+    id: 'seed-ex-kb-swing',
+    name: 'Kettlebell Swing',
+    category9: 'strength',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Kettlebell',
+    formCue: 'Snap hips forward sharply; let arms stay relaxed like ropes.',
+  },
+  {
+    id: 'seed-ex-kb-goblet-squat',
+    name: 'Kettlebell Goblet Squat',
+    category9: 'strength',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Kettlebell',
+    formCue: 'Grip bell by the horns close to chest and sit tall between hips.',
+  },
+  {
+    id: 'seed-ex-kb-clean-press',
+    name: 'Kettlebell Clean & Press',
+    category9: 'strength',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Kettlebell',
+    formCue: 'Tuck elbow tight in the rack position, then press straight overhead.',
+  },
+  {
+    id: 'seed-ex-kb-halo',
+    name: 'Kettlebell Halo',
+    category9: 'strength',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Kettlebell',
+    formCue: 'Circle bell closely around head while keeping ribs and neck still.',
+  },
+  {
+    id: 'seed-ex-farmers-carry',
+    name: "Dumbbell Farmer's Carry",
+    category9: 'strength',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Dumbbells',
+    formCue: 'Stand tall, pack shoulders down, and walk with crisp even steps.',
+  },
+  {
+    id: 'seed-ex-db-sumo-squat',
+    name: 'Dumbbell Sumo Squat',
+    category9: 'strength',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Dumbbells',
+    formCue: 'Wide stance with toes turned out; keep torso upright and squeeze glutes.',
+  },
+
+  // Bodyweight (+6)
+  {
+    id: 'seed-ex-pullup',
+    name: 'Pull-Up',
+    category9: 'bodyweight',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'Pull-Up Bar',
+    formCue: 'Start from a relaxed dead hang, pull elbows down toward pockets.',
+  },
+  {
+    id: 'seed-ex-bench-dip',
+    name: 'Bench or Chair Dip',
+    category9: 'bodyweight',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'None',
+    formCue: 'Keep back close to the edge and elbows pointing straight behind.',
+  },
+  {
+    id: 'seed-ex-diamond-pushup',
+    name: 'Diamond Push-Up',
+    category9: 'bodyweight',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'None',
+    formCue: 'Form a loose diamond under chest and keep elbows grazing ribs.',
+  },
+  {
+    id: 'seed-ex-pike-pushup',
+    name: 'Pike Push-Up',
+    category9: 'bodyweight',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'None',
+    formCue: 'Lift hips high into an inverted V and lower crown of head forward.',
+  },
+  {
+    id: 'seed-ex-wall-sit',
+    name: 'Wall Sit',
+    category9: 'bodyweight',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'None',
+    formCue: 'Back flat against wall, thighs parallel to floor, steady breathing.',
+  },
+  {
+    id: 'seed-ex-step-up',
+    name: 'Bodyweight Step-Up',
+    category9: 'bodyweight',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    equipment: 'None',
+    formCue: 'Drive through the top heel without pushing off the trailing foot.',
+  },
+
+  // Home Workout (+4)
+  {
+    id: 'seed-ex-dead-bug',
+    name: 'Dead Bug Core Control',
+    category9: 'home',
+    pillar4: 'mobility',
+    engineType: 'guided_timer',
+    equipment: 'Mat',
+    formCue: 'Extend opposite arm and leg slowly while lower back stays glued down.',
+  },
+  {
+    id: 'seed-ex-bird-dog',
+    name: 'Bird-Dog Balance Hold',
+    category9: 'home',
+    pillar4: 'mobility',
+    engineType: 'guided_timer',
+    equipment: 'Mat',
+    formCue: 'Reach long through fingertips and heel without twisting hips.',
+  },
+  {
+    id: 'seed-ex-bear-crawl-hold',
+    name: 'Bear Crawl Knee Hover',
+    category9: 'home',
+    pillar4: 'mobility',
+    engineType: 'guided_timer',
+    equipment: 'Mat',
+    formCue: 'Hover knees 1 inch off the mat with a flat tabletop spine.',
+  },
+  {
+    id: 'seed-ex-wall-angels',
+    name: 'Wall Angels',
+    category9: 'home',
+    pillar4: 'mobility',
+    engineType: 'guided_timer',
+    equipment: 'None',
+    formCue: 'Slide wrists gently up the wall while keeping ribs tucked down.',
+  },
+
+  // Cardio & Running (+5)
+  {
+    id: 'seed-ex-burpee-stepback',
+    name: 'Step-Back Burpee',
+    category9: 'cardio',
+    pillar4: 'cardio',
+    engineType: 'guided_timer',
+    equipment: 'None',
+    formCue: 'Hands down, step feet smoothly to plank, stand tall with overhead reach.',
+  },
+  {
+    id: 'seed-ex-jump-rope',
+    name: 'Jump Rope or Invisible Rope',
+    category9: 'cardio',
+    pillar4: 'cardio',
+    engineType: 'guided_timer',
+    equipment: 'None',
+    formCue: 'Small springy hops just clear of the floor with relaxed wrists.',
+  },
+  {
+    id: 'seed-ex-boxing-combos',
+    name: 'Jab-Cross-Hook Combo',
+    category9: 'cardio',
+    pillar4: 'cardio',
+    engineType: 'guided_timer',
+    equipment: 'None',
+    formCue: 'Rotate hips into each strike and keep guard hands up by cheekbones.',
+  },
+  {
+    id: 'seed-ex-tempo-run',
+    name: 'Tempo / Progression Run',
+    category9: 'running',
+    pillar4: 'cardio',
+    engineType: 'session_log',
+    equipment: 'None',
+    formCue: 'Ease into the opening 10 minutes before settling into brisk rhythm.',
+  },
+  {
+    id: 'seed-ex-hill-walk',
+    name: 'Incline Power Walk',
+    category9: 'running',
+    pillar4: 'cardio',
+    engineType: 'session_log',
+    equipment: 'None',
+    formCue: 'Short uphill strides leaning gently from ankles without holding rails.',
+  },
+
+  // Yoga & Stretching (+4)
+  {
+    id: 'seed-ex-pigeon-pose',
+    name: 'Half Pigeon Hip Stretch',
+    category9: 'yoga',
+    pillar4: 'mobility',
+    engineType: 'guided_timer',
+    equipment: 'Mat',
+    formCue: 'Square hips gently toward mat; prop front hip if needed for comfort.',
+  },
+  {
+    id: 'seed-ex-legs-up-wall',
+    name: 'Legs-Up-the-Wall Rest',
+    category9: 'yoga',
+    pillar4: 'mobility',
+    engineType: 'guided_timer',
+    equipment: 'Mat',
+    formCue: 'Soften jaw and shoulders; slow down your exhales.',
+  },
+  {
+    id: 'seed-ex-quad-stretch',
+    name: 'Standing Quad Stretch',
+    category9: 'stretching',
+    pillar4: 'mobility',
+    engineType: 'guided_timer',
+    equipment: 'None',
+    formCue: 'Keep knees close together and tuck hips gently forward.',
+  },
+  {
+    id: 'seed-ex-shoulder-cross',
+    name: 'Cross-Body Shoulder Stretch',
+    category9: 'stretching',
+    pillar4: 'mobility',
+    engineType: 'guided_timer',
+    equipment: 'None',
+    formCue: 'Draw arm gently across chest while keeping shoulder dropped low.',
+  },
+
+  // Sports (+2)
+  {
+    id: 'seed-ex-leg-swings',
+    name: 'Dynamic Leg Swings',
+    category9: 'sports',
+    pillar4: 'sports',
+    engineType: 'guided_timer',
+    equipment: 'None',
+    formCue: 'Hold a wall lightly and swing smoothly front-to-back and side-to-side.',
+  },
+  {
+    id: 'seed-ex-lateral-shuffle',
+    name: 'Lateral Defensive Shuffles',
+    category9: 'sports',
+    pillar4: 'sports',
+    engineType: 'guided_timer',
+    equipment: 'None',
+    formCue: 'Stay athletic and low; never cross your feet during side shuffles.',
+  },
 ];
 
-const SEED_PROGRAMS: SeedProgram[] = [
+export const SEED_PROGRAMS: SeedProgram[] = [
   // 1. Gym (2)
   {
     id: 'seed-prog-gym-push',
@@ -751,10 +1136,203 @@ const SEED_PROGRAMS: SeedProgram[] = [
       { id: 'seed-pi-spd-1', exerciseId: 'seed-ex-sport-agility', targetSets: 1, targetReps: 1, workSec: 1500, restSec: 0 },
     ],
   },
+
+  // --- Step 7.4 Program Expansion (+10 programs -> 28 total) ---
+
+  // Gym (+2)
+  {
+    id: 'seed-prog-gym-pull',
+    title: 'Upper Body Pull',
+    description: 'Back, rear delt, and bicep session built around compound pulls.',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    durationMin: 45,
+    difficulty: 'intermediate',
+    equipment: 'Full Gym',
+    items: [
+      { id: 'seed-pi-gpl-1', exerciseId: 'seed-ex-bb-row', targetSets: 4, targetReps: 8, workSec: 0, restSec: 90 },
+      { id: 'seed-pi-gpl-2', exerciseId: 'seed-ex-assisted-pullup', targetSets: 3, targetReps: 10, workSec: 0, restSec: 90 },
+      { id: 'seed-pi-gpl-3', exerciseId: 'seed-ex-seated-row', targetSets: 3, targetReps: 12, workSec: 0, restSec: 75 },
+      { id: 'seed-pi-gpl-4', exerciseId: 'seed-ex-face-pull', targetSets: 3, targetReps: 15, workSec: 0, restSec: 60 },
+      { id: 'seed-pi-gpl-5', exerciseId: 'seed-ex-bicep-curl', targetSets: 3, targetReps: 12, workSec: 0, restSec: 60 },
+    ],
+  },
+  {
+    id: 'seed-prog-gym-legs',
+    title: 'Barbell Leg Foundation',
+    description: 'Classic squat, leg press, hamstring, and calf strength workout.',
+    category9: 'gym',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    durationMin: 45,
+    difficulty: 'intermediate',
+    equipment: 'Full Gym',
+    items: [
+      { id: 'seed-pi-glg-1', exerciseId: 'seed-ex-bb-squat', targetSets: 4, targetReps: 6, workSec: 0, restSec: 120 },
+      { id: 'seed-pi-glg-2', exerciseId: 'seed-ex-leg-press', targetSets: 3, targetReps: 10, workSec: 0, restSec: 90 },
+      { id: 'seed-pi-glg-3', exerciseId: 'seed-ex-leg-curl', targetSets: 3, targetReps: 12, workSec: 0, restSec: 75 },
+      { id: 'seed-pi-glg-4', exerciseId: 'seed-ex-calf-raise', targetSets: 3, targetReps: 15, workSec: 0, restSec: 60 },
+    ],
+  },
+
+  // Strength (+1)
+  {
+    id: 'seed-prog-str-kettlebell',
+    title: 'Kettlebell Full-Body Power',
+    description: 'Athletic kettlebell conditioning combining hinges, squats, and presses.',
+    category9: 'strength',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    durationMin: 25,
+    difficulty: 'intermediate',
+    equipment: 'Kettlebell',
+    items: [
+      { id: 'seed-pi-skb-1', exerciseId: 'seed-ex-kb-halo', targetSets: 2, targetReps: 10, workSec: 0, restSec: 45 },
+      { id: 'seed-pi-skb-2', exerciseId: 'seed-ex-kb-goblet-squat', targetSets: 3, targetReps: 10, workSec: 0, restSec: 75 },
+      { id: 'seed-pi-skb-3', exerciseId: 'seed-ex-kb-swing', targetSets: 4, targetReps: 15, workSec: 0, restSec: 75 },
+      { id: 'seed-pi-skb-4', exerciseId: 'seed-ex-kb-clean-press', targetSets: 3, targetReps: 8, workSec: 0, restSec: 90 },
+    ],
+  },
+
+  // Bodyweight (+1)
+  {
+    id: 'seed-prog-bw-lower',
+    title: 'Lower Body Bodyweight Burn',
+    description: 'Quads, glutes, and balance circuit requiring zero equipment.',
+    category9: 'bodyweight',
+    pillar4: 'strength',
+    engineType: 'set_rep',
+    durationMin: 25,
+    difficulty: 'intermediate',
+    equipment: 'None',
+    items: [
+      { id: 'seed-pi-bwl-1', exerciseId: 'seed-ex-bw-squat', targetSets: 3, targetReps: 20, workSec: 0, restSec: 60 },
+      { id: 'seed-pi-bwl-2', exerciseId: 'seed-ex-walking-lunge', targetSets: 3, targetReps: 16, workSec: 0, restSec: 60 },
+      { id: 'seed-pi-bwl-3', exerciseId: 'seed-ex-step-up', targetSets: 3, targetReps: 12, workSec: 0, restSec: 60 },
+      { id: 'seed-pi-bwl-4', exerciseId: 'seed-ex-wall-sit', targetSets: 3, targetReps: 1, workSec: 45, restSec: 60 },
+    ],
+  },
+
+  // Home (+1)
+  {
+    id: 'seed-prog-home-core-flow',
+    title: '45-Min Home Core & Mobility Flow',
+    description: 'Extended guided session blending core stability and full-body flow.',
+    category9: 'home',
+    pillar4: 'mobility',
+    engineType: 'guided_timer',
+    durationMin: 45,
+    difficulty: 'intermediate',
+    equipment: 'Mat',
+    items: [
+      { id: 'seed-pi-hcf-1', exerciseId: 'seed-ex-wall-angels', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
+      { id: 'seed-pi-hcf-2', exerciseId: 'seed-ex-dead-bug', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
+      { id: 'seed-pi-hcf-3', exerciseId: 'seed-ex-bird-dog', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
+      { id: 'seed-pi-hcf-4', exerciseId: 'seed-ex-bear-crawl-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 20 },
+      { id: 'seed-pi-hcf-5', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
+      { id: 'seed-pi-hcf-6', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
+    ],
+  },
+
+  // Cardio (+1)
+  {
+    id: 'seed-prog-cardio-conditioning',
+    title: '25-Min Boxing & Step-Back Cardio',
+    description: 'High-energy guided intervals with zero box jumps or loud landings.',
+    category9: 'cardio',
+    pillar4: 'cardio',
+    engineType: 'guided_timer',
+    durationMin: 25,
+    difficulty: 'intermediate',
+    equipment: 'None',
+    items: [
+      { id: 'seed-pi-cc-1', exerciseId: 'seed-ex-jump-rope', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20 },
+      { id: 'seed-pi-cc-2', exerciseId: 'seed-ex-boxing-combos', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20 },
+      { id: 'seed-pi-cc-3', exerciseId: 'seed-ex-burpee-stepback', targetSets: 1, targetReps: 1, workSec: 45, restSec: 20 },
+      { id: 'seed-pi-cc-4', exerciseId: 'seed-ex-skater-steps', targetSets: 1, targetReps: 1, workSec: 45, restSec: 20 },
+      { id: 'seed-pi-cc-5', exerciseId: 'seed-ex-boxing-combos', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20 },
+    ],
+  },
+
+  // Running (+1)
+  {
+    id: 'seed-prog-run-tempo',
+    title: '45-Min Tempo Endurance Run',
+    description: 'Progressive run tracked with stopwatch, lap splits, and effort.',
+    category9: 'running',
+    pillar4: 'cardio',
+    engineType: 'session_log',
+    durationMin: 45,
+    difficulty: 'intermediate',
+    equipment: 'None',
+    items: [
+      { id: 'seed-pi-rt-1', exerciseId: 'seed-ex-tempo-run', targetSets: 1, targetReps: 1, workSec: 2700, restSec: 0 },
+    ],
+  },
+
+  // Yoga (+1)
+  {
+    id: 'seed-prog-yoga-bedtime',
+    title: '10-Min Bedtime Wind-Down',
+    description: 'Restorative floor poses to down-regulate breathing before sleep.',
+    category9: 'yoga',
+    pillar4: 'mobility',
+    engineType: 'guided_timer',
+    durationMin: 10,
+    difficulty: 'beginner',
+    equipment: 'Mat',
+    items: [
+      { id: 'seed-pi-yb-1', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
+      { id: 'seed-pi-yb-2', exerciseId: 'seed-ex-pigeon-pose', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Left then right' },
+      { id: 'seed-pi-yb-3', exerciseId: 'seed-ex-supine-twist', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
+      { id: 'seed-pi-yb-4', exerciseId: 'seed-ex-legs-up-wall', targetSets: 1, targetReps: 1, workSec: 120, restSec: 0 },
+    ],
+  },
+
+  // Stretching (+1)
+  {
+    id: 'seed-prog-stretch-full',
+    title: '25-Min Full-Body Mobility Reset',
+    description: 'Head-to-toe decompression for shoulders, hips, quads, and spine.',
+    category9: 'stretching',
+    pillar4: 'mobility',
+    engineType: 'guided_timer',
+    durationMin: 25,
+    difficulty: 'all',
+    equipment: 'Mat',
+    items: [
+      { id: 'seed-pi-sf-1', exerciseId: 'seed-ex-neck-release', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10 },
+      { id: 'seed-pi-sf-2', exerciseId: 'seed-ex-shoulder-cross', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10 },
+      { id: 'seed-pi-sf-3', exerciseId: 'seed-ex-thoracic-open', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
+      { id: 'seed-pi-sf-4', exerciseId: 'seed-ex-quad-stretch', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
+      { id: 'seed-pi-sf-5', exerciseId: 'seed-ex-figure-four', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
+      { id: 'seed-pi-sf-6', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 60, restSec: 0 },
+    ],
+  },
+
+  // Sports (+1)
+  {
+    id: 'seed-prog-sports-warmup',
+    title: '10-Min Dynamic Sports Warm-Up',
+    description: 'Prime hips, ankles, and lateral footwork before match play.',
+    category9: 'sports',
+    pillar4: 'sports',
+    engineType: 'guided_timer',
+    durationMin: 10,
+    difficulty: 'beginner',
+    equipment: 'None',
+    items: [
+      { id: 'seed-pi-sw-1', exerciseId: 'seed-ex-leg-swings', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
+      { id: 'seed-pi-sw-2', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
+      { id: 'seed-pi-sw-3', exerciseId: 'seed-ex-lateral-shuffle', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15 },
+      { id: 'seed-pi-sw-4', exerciseId: 'seed-ex-marching-knees', targetSets: 1, targetReps: 1, workSec: 45, restSec: 0 },
+    ],
+  },
 ];
 
 /**
- * Idempotently seeds starter exercises and 18 guided programs across all 9 categories.
+ * Idempotently seeds starter exercises and 28 guided programs across all 9 categories.
  * Uses deterministic IDs + INSERT OR IGNORE so user-created custom data is never overwritten.
  */
 export async function seedStarterCatalog(db: SQLite.SQLiteDatabase): Promise<void> {

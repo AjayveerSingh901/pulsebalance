@@ -693,13 +693,28 @@ export default function SessionDetailScreen() {
                     style={[styles.editSetsHint, { color: theme.onSurfaceVariant }]}>
                     Saving recalculates Personal Records automatically across your history.
                   </Text>
-                  {groupedSets.map((group, groupIdx) => (
+                  {groupedSets.map((group, groupIdx) => {
+                    const groupNote =
+                      group.sets
+                        .map((item) => item.note?.trim() ?? '')
+                        .find((n) => n.length > 0) ?? '';
+                    let editWorkingCounter = 0;
+                    return (
                     <SurfaceCard
                       key={`edit-${group.name}-${groupIdx}`}
                       style={styles.exCard}>
                       <Text style={[styles.exName, { color: theme.onSurface }]}>
                         {group.name}
                       </Text>
+                      {groupNote ? (
+                        <Text
+                          style={[
+                            styles.exNoteText,
+                            { color: theme.onSurfaceVariant },
+                          ]}>
+                          {groupNote}
+                        </Text>
+                      ) : null}
                       <View style={styles.setHeaderRow}>
                         <Text
                           style={[
@@ -739,6 +754,9 @@ export default function SessionDetailScreen() {
                         if (!d) {
                           return null;
                         }
+                        const displaySetLabel = s.isWarmup
+                          ? 'W'
+                          : String(++editWorkingCounter);
                         const isTimedHoldOnly =
                           d.originalReps === null &&
                           typeof d.durationSec === 'number' &&
@@ -750,14 +768,39 @@ export default function SessionDetailScreen() {
                               styles.setRow,
                               { borderTopColor: theme.outlineVariant },
                             ]}>
-                            <Text
-                              style={[
-                                styles.colSet,
-                                styles.setTextMono,
-                                { color: theme.onSurface },
-                              ]}>
-                              {s.setNumber}
-                            </Text>
+                            <View style={styles.colSet}>
+                              {s.isWarmup ? (
+                                <View
+                                  style={[
+                                    styles.warmupBadge,
+                                    {
+                                      backgroundColor: 'rgba(251, 191, 36, 0.18)',
+                                      borderColor: '#D97706',
+                                    },
+                                  ]}>
+                                  <Text
+                                    style={[
+                                      styles.warmupBadgeText,
+                                      {
+                                        color:
+                                          settings.theme === 'light'
+                                            ? '#B45309'
+                                            : '#F59E0B',
+                                      },
+                                    ]}>
+                                    W
+                                  </Text>
+                                </View>
+                              ) : (
+                                <Text
+                                  style={[
+                                    styles.setTextMono,
+                                    { color: theme.onSurface },
+                                  ]}>
+                                  {displaySetLabel}
+                                </Text>
+                              )}
+                            </View>
                             <View style={styles.colInputWrap}>
                               <TextInput
                                 value={d.weightStr}
@@ -862,7 +905,8 @@ export default function SessionDetailScreen() {
                         );
                       })}
                     </SurfaceCard>
-                  ))}
+                    );
+                  })}
                 </View>
               ) : null}
             </>
@@ -991,7 +1035,13 @@ export default function SessionDetailScreen() {
                       style={[styles.sectionTitle, { color: theme.onSurface }]}>
                       Logged Exercises
                     </Text>
-                    {groupedSets.map((group, groupIdx) => (
+                    {groupedSets.map((group, groupIdx) => {
+                      const groupNote =
+                        group.sets
+                          .map((item) => item.note?.trim() ?? '')
+                          .find((n) => n.length > 0) ?? '';
+                      let workingCounter = 0;
+                      return (
                       <SurfaceCard
                         key={`${group.name}-${groupIdx}`}
                         style={styles.exCard}>
@@ -999,6 +1049,15 @@ export default function SessionDetailScreen() {
                           style={[styles.exName, { color: theme.onSurface }]}>
                           {group.name}
                         </Text>
+                        {groupNote ? (
+                          <Text
+                            style={[
+                              styles.exNoteText,
+                              { color: theme.onSurfaceVariant },
+                            ]}>
+                            {groupNote}
+                          </Text>
+                        ) : null}
                         {session.engineType === 'guided_timer' ? (
                           <View style={styles.guidedRow}>
                             <Text
@@ -1056,21 +1115,51 @@ export default function SessionDetailScreen() {
                                 STATUS
                               </Text>
                             </View>
-                            {group.sets.map((s) => (
+                            {group.sets.map((s) => {
+                              const displaySetLabel = s.isWarmup
+                                ? 'W'
+                                : String(++workingCounter);
+                              return (
                               <View
                                 key={s.id}
                                 style={[
                                   styles.setRow,
                                   { borderTopColor: theme.outlineVariant },
                                 ]}>
-                                <Text
-                                  style={[
-                                    styles.colSet,
-                                    styles.setTextMono,
-                                    { color: theme.onSurface },
-                                  ]}>
-                                  {s.setNumber}
-                                </Text>
+                                <View style={styles.colSet}>
+                                  {s.isWarmup ? (
+                                    <View
+                                      style={[
+                                        styles.warmupBadge,
+                                        {
+                                          backgroundColor:
+                                            'rgba(251, 191, 36, 0.18)',
+                                          borderColor: '#D97706',
+                                        },
+                                      ]}>
+                                      <Text
+                                        style={[
+                                          styles.warmupBadgeText,
+                                          {
+                                            color:
+                                              settings.theme === 'light'
+                                                ? '#B45309'
+                                                : '#F59E0B',
+                                          },
+                                        ]}>
+                                        W
+                                      </Text>
+                                    </View>
+                                  ) : (
+                                    <Text
+                                      style={[
+                                        styles.setTextMono,
+                                        { color: theme.onSurface },
+                                      ]}>
+                                      {displaySetLabel}
+                                    </Text>
+                                  )}
+                                </View>
                                 <Text
                                   style={[
                                     styles.colVal,
@@ -1130,11 +1219,13 @@ export default function SessionDetailScreen() {
                                   )}
                                 </View>
                               </View>
-                            ))}
+                              );
+                            })}
                           </>
                         )}
                       </SurfaceCard>
-                    ))}
+                      );
+                    })}
                   </View>
                 ) : null}
 
@@ -1366,6 +1457,24 @@ const styles = StyleSheet.create({
   exName: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: FontSizes.titleMd,
+  },
+  exNoteText: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
+    lineHeight: 18,
+    marginTop: -2,
+  },
+  warmupBadge: {
+    width: 26,
+    height: 24,
+    borderRadius: Radii.default,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  warmupBadgeText: {
+    fontFamily: Fonts.monoBold,
+    fontSize: FontSizes.labelMd,
   },
   guidedRow: {
     flexDirection: 'row',

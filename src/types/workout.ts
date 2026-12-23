@@ -143,6 +143,8 @@ export interface SetLog {
   durationSec: number | null;
   isCompleted: boolean;
   isPr: boolean;
+  isWarmup?: boolean;
+  note?: string;
 }
 
 export interface WorkoutSessionWithSets extends WorkoutSession {
