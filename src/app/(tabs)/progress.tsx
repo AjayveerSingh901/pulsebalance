@@ -8,7 +8,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -18,6 +18,10 @@ import {
   View,
 } from 'react-native';
 
+import {
+  ExerciseTrendLineChart,
+  WeeklyMinutesBarChart,
+} from '@/components/progress/progress-charts';
 import { ScreenContainer } from '@/components/ui/screen-container';
 import { SurfaceCard } from '@/components/ui/surface-card';
 import {
@@ -29,12 +33,20 @@ import {
 } from '@/constants/theme';
 import { useSettings } from '@/context/settings-context';
 import {
+  getExerciseHistorySets,
   getPersonalRecordCount,
   listPersonalRecords,
   listSessions,
+  listTrackedStrengthExercises,
+  type ExerciseHistorySetRow,
   type PersonalRecordItem,
+  type TrackedExerciseOption,
 } from '@/db/sessionRepo';
 import { usePillarColors, useTheme } from '@/hooks/use-theme';
+import {
+  buildExerciseTrendSeries,
+  buildWeeklyMinutesSeries,
+} from '@/services/chartService';
 import {
   calculateWeeklyStreak,
   toLocalDateKey,
@@ -143,6 +155,12 @@ export default function ProgressScreen() {
   });
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [backupReminderDismissed, setBackupReminderDismissed] = useState(false);
+  const [trackedExercises, setTrackedExercises] = useState<TrackedExerciseOption[]>([]);
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string | null>(null);
+  const [exerciseHistoryState, setExerciseHistoryState] = useState<{
+    exerciseId: string | null;
+    rows: ExerciseHistorySetRow[];
+  }>({ exerciseId: null, rows: [] });
 
   useFocusEffect(
     useCallback(() => {
@@ -154,14 +172,22 @@ export default function ProgressScreen() {
         listSessions(),
         listPersonalRecords(20),
         getPersonalRecordCount(),
+        listTrackedStrengthExercises(),
       ])
-        .then(([sessionRows, prRows, totalPrs]) => {
+        .then(([sessionRows, prRows, totalPrs, exOptions]) => {
           if (!active) {
             return;
           }
           setSessions(sessionRows);
           setPrs(prRows);
           setPrTotalCount(totalPrs);
+          setTrackedExercises(exOptions);
+          setSelectedExerciseId((prev) => {
+            if (prev && exOptions.some((o) => o.exerciseId === prev)) {
+              return prev;
+            }
+            return exOptions[0]?.exerciseId ?? null;
+          });
           setLoadError(null);
           setLoading(false);
         })
@@ -179,6 +205,42 @@ export default function ProgressScreen() {
         active = false;
       };
     }, [reloadTick])
+  );
+
+  useEffect(() => {
+    if (!selectedExerciseId) {
+      return;
+    }
+    let active = true;
+    getExerciseHistorySets(selectedExerciseId)
+      .then((rows) => {
+        if (active) {
+          setExerciseHistoryState({ exerciseId: selectedExerciseId, rows });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setExerciseHistoryState({ exerciseId: selectedExerciseId, rows: [] });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedExerciseId, sessions]);
+
+  const weeklyMinutesSeries = useMemo(
+    () => buildWeeklyMinutesSeries(sessions, 8, nowMs),
+    [sessions, nowMs]
+  );
+
+  const exerciseTrendSeries = useMemo(
+    () =>
+      buildExerciseTrendSeries(
+        selectedExerciseId && exerciseHistoryState.exerciseId === selectedExerciseId
+          ? exerciseHistoryState.rows
+          : []
+      ),
+    [selectedExerciseId, exerciseHistoryState]
   );
 
   const todayKey = useMemo(() => toLocalDateKey(nowMs), [nowMs]);
@@ -452,6 +514,16 @@ export default function ProgressScreen() {
               </SurfaceCard>
             </View>
           </View>
+
+          {/* Lightweight SVG Progress Charts */}
+          <WeeklyMinutesBarChart points={weeklyMinutesSeries} />
+          <ExerciseTrendLineChart
+            exercises={trackedExercises}
+            selectedExerciseId={selectedExerciseId}
+            onSelectExercise={setSelectedExerciseId}
+            series={exerciseTrendSeries}
+            weightUnit={settings.weightUnit}
+          />
 
           {/* Monthly Pillar-Dot Calendar */}
           <SurfaceCard style={styles.calendarCard}>

@@ -800,6 +800,93 @@ export async function getPersonalRecordCount(): Promise<number> {
   return row?.cnt ?? 0;
 }
 
+export interface TrackedExerciseOption {
+  exerciseId: string;
+  exerciseName: string;
+  sessionCount: number;
+  lastTrainedAt: number;
+}
+
+export async function listTrackedStrengthExercises(): Promise<TrackedExerciseOption[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{
+    exercise_id: string;
+    exercise_name_snap: string;
+    session_count: number;
+    last_trained_at: number;
+  }>(
+    `SELECT
+       sl.exercise_id,
+       MAX(sl.exercise_name_snap) AS exercise_name_snap,
+       COUNT(DISTINCT sl.session_id) AS session_count,
+       MAX(ws.started_at) AS last_trained_at
+     FROM set_logs sl
+     INNER JOIN workout_sessions ws ON ws.id = sl.session_id
+     WHERE sl.exercise_id IS NOT NULL
+       AND sl.is_completed = 1
+       AND ws.is_completed = 1
+       AND ws.engine_type = 'set_rep'
+     GROUP BY sl.exercise_id
+     ORDER BY session_count DESC, last_trained_at DESC
+     LIMIT 25`
+  );
+
+  return rows.map((r) => ({
+    exerciseId: r.exercise_id,
+    exerciseName: r.exercise_name_snap,
+    sessionCount: r.session_count,
+    lastTrainedAt: r.last_trained_at,
+  }));
+}
+
+export interface ExerciseHistorySetRow {
+  sessionId: string;
+  startedAt: number;
+  weightKg: number | null;
+  reps: number | null;
+  durationSec: number | null;
+  isCompleted: boolean;
+}
+
+export async function getExerciseHistorySets(
+  exerciseId: string
+): Promise<ExerciseHistorySetRow[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{
+    session_id: string;
+    started_at: number;
+    weight_kg: number | null;
+    reps: number | null;
+    duration_sec: number | null;
+    is_completed: number;
+  }>(
+    `SELECT
+       sl.session_id,
+       ws.started_at,
+       sl.weight_kg,
+       sl.reps,
+       sl.duration_sec,
+       sl.is_completed
+     FROM set_logs sl
+     INNER JOIN workout_sessions ws ON ws.id = sl.session_id
+     WHERE sl.exercise_id = ?
+       AND sl.is_completed = 1
+       AND ws.is_completed = 1
+       AND ws.engine_type = 'set_rep'
+     ORDER BY ws.started_at ASC, sl.set_number ASC`,
+    [exerciseId]
+  );
+
+  return rows.map((r) => ({
+    sessionId: r.session_id,
+    startedAt: r.started_at,
+    weightKg: r.weight_kg,
+    reps: r.reps,
+    durationSec: r.duration_sec,
+    isCompleted: r.is_completed === 1,
+  }));
+}
+
 export async function getPreviousExerciseSets(
   exerciseId: string
 ): Promise<{ setNumber: number; weightKg: number | null; reps: number | null }[]> {
