@@ -8,6 +8,7 @@ const dist = process.env.TEST_DIST_DIR;
 const state = {
   scheduled: [],
   canceled: [],
+  channels: [],
   deferred: [],
   players: [],
   haptics: [],
@@ -18,9 +19,27 @@ const state = {
 
 const origLoad = Module._load;
 Module._load = function (request, parent, isMain) {
+  if (request === 'react-native') {
+    return {
+      Platform: { OS: 'android' },
+      AppState: { currentState: 'background' },
+    };
+  }
+  if (request === 'expo-notifications/build/NotificationChannelManager.types') {
+    return {
+      AndroidImportance: { HIGH: 4 },
+      AndroidNotificationVisibility: { PUBLIC: 1 },
+    };
+  }
   if (request === 'expo-notifications') {
     return {
       SchedulableTriggerInputTypes: { DATE: 'date' },
+      AndroidImportance: { HIGH: 4 },
+      AndroidNotificationPriority: { MAX: 'max' },
+      AndroidNotificationVisibility: { PUBLIC: 1 },
+      async setNotificationChannelAsync(id, config) {
+        state.channels.push({ id, config });
+      },
       setNotificationHandler() {},
       async getPermissionsAsync() {
         return { granted: true, canAskAgain: true };
@@ -109,7 +128,15 @@ describe('timerService', () => {
     await timer.scheduleTimerAlert('rest', now + 20_000, 'Rest', 'Go', { sound: false });
     await timer.scheduleTimerAlert('guided', now + 30_000, 'Guided', 'Next');
     assert.equal(state.scheduled[0].req.content.sound, false);
-    assert.equal(state.scheduled[1].req.content.sound, true);
+    assert.equal(state.scheduled[0].req.trigger.channelId, 'timer-alerts-silent');
+    assert.equal(state.scheduled[1].req.content.sound, 'cue_chime.wav');
+    assert.equal(state.scheduled[1].req.trigger.channelId, 'timer-alerts-sound');
+    assert.equal(state.scheduled[1].req.trigger.delivery, 'alarmClock');
+    assert.equal(state.scheduled[1].req.content.priority, 'max');
+    assert.equal(state.channels.length, 2);
+    assert.equal(state.channels[0].config.importance, 4);
+    assert.equal(state.channels[0].config.sound, 'cue_chime.wav');
+    assert.equal(state.channels[1].config.sound, null);
 
     await timer.cancelAllTimerAlerts();
     assert.ok(state.canceled.includes('notif-1'));

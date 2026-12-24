@@ -12,7 +12,10 @@ function run() {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
 
-  fs.writeFileSync(ambientDtsPath, 'declare const require: (id: string) => any;\n');
+  fs.writeFileSync(
+    ambientDtsPath,
+    "declare const require: (id: string) => any;\ndeclare module 'react-native';\n"
+  );
   fs.writeFileSync(
     tsconfigPath,
     JSON.stringify({

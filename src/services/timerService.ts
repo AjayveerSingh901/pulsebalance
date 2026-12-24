@@ -6,9 +6,18 @@ import {
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Notifications from 'expo-notifications';
+import {
+  AndroidImportance,
+  AndroidNotificationVisibility,
+} from 'expo-notifications/build/NotificationChannelManager.types';
+import { AppState, Platform } from 'react-native';
 
 export type TimerAlertSlot = 'rest' | 'guided';
 export type HapticKind = 'tap' | 'complete' | 'warning';
+
+export const TIMER_CHANNEL_SOUND_ID = 'timer-alerts-sound';
+export const TIMER_CHANNEL_SILENT_ID = 'timer-alerts-silent';
+const TIMER_VIBRATION_PATTERN = [0, 250, 150, 250];
 
 const CUE_CHIME_SOURCE = require('../../assets/sounds/cue_chime.wav');
 const TICK_BEEP_SOURCE = require('../../assets/sounds/tick_beep.wav');
@@ -19,6 +28,7 @@ const slotGenerations: Record<TimerAlertSlot, number> = {
   guided: 0,
 };
 let notificationHandlerConfigured = false;
+let notificationChannelsConfigured = false;
 let audioModeConfigured = false;
 let chimePlayer: AudioPlayer | null = null;
 let beepPlayer: AudioPlayer | null = null;
@@ -85,6 +95,37 @@ export function getTimerProgress(remainingMs: number, totalDurationSec: number):
 /* Local Background Notification Backup (expo-notifications)                  */
 /* -------------------------------------------------------------------------- */
 
+export async function ensureNotificationChannels(): Promise<void> {
+  if (Platform.OS !== 'android' || notificationChannelsConfigured) {
+    return;
+  }
+  notificationChannelsConfigured = true;
+  try {
+    await Notifications.setNotificationChannelAsync(TIMER_CHANNEL_SOUND_ID, {
+      name: 'Workout Timers (Sound)',
+      importance: AndroidImportance.HIGH,
+      sound: 'cue_chime.wav',
+      vibrationPattern: TIMER_VIBRATION_PATTERN,
+      enableVibrate: true,
+      enableLights: true,
+      lightColor: '#C8F550',
+      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+    });
+    await Notifications.setNotificationChannelAsync(TIMER_CHANNEL_SILENT_ID, {
+      name: 'Workout Timers (Vibrate Only)',
+      importance: AndroidImportance.HIGH,
+      sound: null,
+      vibrationPattern: TIMER_VIBRATION_PATTERN,
+      enableVibrate: true,
+      enableLights: true,
+      lightColor: '#C8F550',
+      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+    });
+  } catch {
+    notificationChannelsConfigured = false;
+  }
+}
+
 export function configureTimerNotifications(): void {
   if (notificationHandlerConfigured) {
     return;
@@ -92,15 +133,42 @@ export function configureTimerNotifications(): void {
   notificationHandlerConfigured = true;
   try {
     Notifications.setNotificationHandler({
-      handleNotification: async () => ({
-        shouldShowBanner: false,
-        shouldShowList: false,
-        shouldPlaySound: false,
-        shouldSetBadge: false,
-      }),
+      handleNotification: async () => {
+        const inForeground = AppState.currentState === 'active';
+        return {
+          shouldShowBanner: !inForeground,
+          shouldShowList: !inForeground,
+          shouldPlaySound: !inForeground,
+          shouldSetBadge: false,
+        };
+      },
     });
   } catch {
     notificationHandlerConfigured = false;
+  }
+}
+
+export async function isExactAlarmPermissionGranted(): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return true;
+  }
+  try {
+    const res = await Notifications.getExactAlarmPermissionsAsync();
+    return Boolean(res?.granted);
+  } catch {
+    return false;
+  }
+}
+
+export async function requestExactAlarmPermission(): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return true;
+  }
+  try {
+    const res = await Notifications.requestExactAlarmPermissionsAsync();
+    return Boolean(res?.granted);
+  } catch {
+    return false;
   }
 }
 
@@ -161,20 +229,28 @@ export async function scheduleTimerAlert(
     return;
   }
   configureTimerNotifications();
+  await ensureNotificationChannels();
   const allowed = await ensureNotificationPermission();
   if (!allowed || gen !== slotGenerations[slot]) {
     return;
   }
+  const wantSound = options?.sound ?? true;
+  const channelId = wantSound ? TIMER_CHANNEL_SOUND_ID : TIMER_CHANNEL_SILENT_ID;
   try {
     const id = await Notifications.scheduleNotificationAsync({
       content: {
         title,
         body,
-        sound: options?.sound ?? true,
+        sound: wantSound ? 'cue_chime.wav' : false,
+        vibrate: TIMER_VIBRATION_PATTERN,
+        priority: Notifications.AndroidNotificationPriority.MAX,
+        color: '#C8F550',
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: new Date(targetEndMs),
+        channelId,
+        delivery: 'alarmClock',
       },
     });
     if (gen !== slotGenerations[slot]) {

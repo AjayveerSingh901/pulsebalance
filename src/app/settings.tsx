@@ -1,8 +1,10 @@
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Download, Minus, Plus, Upload, Volume2 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -24,7 +26,12 @@ import {
   pickBackupFile,
   restoreBackupMerge,
 } from '@/services/backupService';
-import { playCueChime, triggerHaptic } from '@/services/timerService';
+import {
+  isExactAlarmPermissionGranted,
+  playCueChime,
+  requestExactAlarmPermission,
+  triggerHaptic,
+} from '@/services/timerService';
 import type { AppThemeMode, DistanceUnit, WeightUnit } from '@/types/workout';
 
 const REST_OPTIONS = [30, 60, 90, 120, 180];
@@ -51,6 +58,9 @@ export default function SettingsScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [backupBusy, setBackupBusy] = useState<'export' | 'restore' | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [exactAlarmGranted, setExactAlarmGranted] = useState<boolean>(
+    Platform.OS !== 'android'
+  );
   const [confirmState, setConfirmState] = useState<{
     title: string;
     message: string;
@@ -73,6 +83,32 @@ export default function SettingsScreen() {
       year: 'numeric',
     })}`;
   })();
+
+  const refreshExactAlarmStatus = useCallback(() => {
+    void isExactAlarmPermissionGranted().then((granted) => {
+      setExactAlarmGranted(granted);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') {
+      return;
+    }
+    refreshExactAlarmStatus();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        refreshExactAlarmStatus();
+      }
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [refreshExactAlarmStatus]);
+
+  const handleEnableExactAlarm = useCallback(async () => {
+    const granted = await requestExactAlarmPermission();
+    setExactAlarmGranted(granted);
+  }, []);
 
   const applyPatch = async (patch: Parameters<typeof saveSettings>[0]) => {
     setErrorMsg(null);
@@ -300,6 +336,50 @@ export default function SettingsScreen() {
             value={settings.hapticsEnabled}
             onValueChange={(val) => void applyPatch({ hapticsEnabled: val })}
           />
+
+          {Platform.OS === 'android' ? (
+            <>
+              <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
+              <View style={styles.rowBetween}>
+                <View style={styles.rowTextWrap}>
+                  <Text style={[styles.label, { color: theme.onSurface }]}>
+                    Exact Lock-Screen Timers
+                  </Text>
+                  <Text style={[styles.subLabel, { color: theme.onSurfaceVariant }]}>
+                    Fires rest alerts right at 00:00 when locked
+                  </Text>
+                </View>
+                {exactAlarmGranted ? (
+                  <View
+                    style={[
+                      styles.statusPill,
+                      {
+                        backgroundColor: theme.primaryContainer,
+                        borderColor: theme.primary,
+                      },
+                    ]}>
+                    <Text style={[styles.statusPillText, { color: theme.primary }]}>
+                      Enabled
+                    </Text>
+                  </View>
+                ) : (
+                  <Pressable
+                    onPress={() => void handleEnableExactAlarm()}
+                    style={({ pressed }) => [
+                      styles.allowPill,
+                      {
+                        backgroundColor: theme.primary,
+                        opacity: pressed ? 0.8 : 1,
+                      },
+                    ]}>
+                    <Text style={[styles.allowPillText, { color: theme.onPrimary }]}>
+                      Allow
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            </>
+          ) : null}
 
           <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
 
@@ -590,6 +670,27 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.bodySm,
     textAlign: 'center',
     marginTop: 2,
+  },
+  statusPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+  },
+  statusPillText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelMd,
+  },
+  allowPill: {
+    minHeight: 36,
+    paddingHorizontal: 16,
+    borderRadius: Radii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  allowPillText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelMd,
   },
   outlineBtn: {
     minHeight: TouchTargets.minTap,
