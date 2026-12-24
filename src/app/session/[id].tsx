@@ -1,9 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
+  BookmarkPlus,
   Clock,
   Gauge,
   Pencil,
+  RotateCcw,
   Route,
   Trash2,
   Trophy,
@@ -35,12 +37,19 @@ import {
 } from '@/constants/theme';
 import { useSettings } from '@/context/settings-context';
 import {
+  createCustomProgram,
+  getProgramWithItems,
+  listExercises,
+} from '@/db/programRepo';
+import {
   deleteSession,
+  getActiveDraft,
   getSessionWithSets,
   updateSessionAndSets,
   type EditedSetLogPatch,
 } from '@/db/sessionRepo';
 import { usePillarColors, useTheme } from '@/hooks/use-theme';
+import { useWorkoutStore } from '@/store/workoutStore';
 import {
   formatClockSec,
   formatDistance,
@@ -151,6 +160,23 @@ function groupSetsByExercise(sets: SetLog[]): GroupedExerciseSets[] {
   return groups;
 }
 
+async function loadSessionExerciseContext(session: WorkoutSessionWithSets) {
+  const [allExercises, linkedProgram] = await Promise.all([
+    listExercises(),
+    session.programId
+      ? getProgramWithItems(session.programId).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  const validExercises = new Map(allExercises.map((ex) => [ex.id, ex]));
+  const programRestByExerciseId = new Map<string, number>();
+  if (linkedProgram) {
+    for (const item of linkedProgram.items) {
+      programRestByExerciseId.set(item.exerciseId, item.restSec);
+    }
+  }
+  return { validExercises, programRestByExerciseId };
+}
+
 export default function SessionDetailScreen() {
   const theme = useTheme();
   const pillars = usePillarColors();
@@ -168,6 +194,8 @@ export default function SessionDetailScreen() {
   const [editing, setEditing] = useState(false);
   const [mutating, setMutating] = useState(false);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
+  const [repeatConfirmVisible, setRepeatConfirmVisible] = useState(false);
+  const [savedTemplateTitle, setSavedTemplateTitle] = useState<string | null>(null);
 
   const [titleDraft, setTitleDraft] = useState('');
   const [durationMinDraft, setDurationMinDraft] = useState('');
@@ -439,6 +467,196 @@ export default function SessionDetailScreen() {
         setMutating(false);
       });
   }, [session, mutating, router]);
+
+  const runRepeatWorkout = useCallback(async () => {
+    if (!session) {
+      return;
+    }
+    const { validExercises, programRestByExerciseId } =
+      await loadSessionExerciseContext(session);
+
+    const { skippedCount } = await useWorkoutStore
+      .getState()
+      .startFromSession(session, {
+        validExercises,
+        defaultRestSec: settings.defaultRestSec,
+        programRestByExerciseId,
+      });
+
+    const targetRoute =
+      session.engineType === 'guided_timer'
+        ? '/workout/timer'
+        : session.engineType === 'session_log'
+          ? '/workout/session'
+          : '/workout/strength';
+
+    if (skippedCount > 0) {
+      Alert.alert(
+        'Some Exercises Skipped',
+        `${skippedCount} removed ${skippedCount === 1 ? 'exercise was' : 'exercises were'} skipped because ${skippedCount === 1 ? 'it is' : 'they are'} no longer in your library.`,
+        [{ text: 'Start Workout', onPress: () => router.push(targetRoute) }]
+      );
+      return;
+    }
+
+    router.push(targetRoute);
+  }, [session, settings.defaultRestSec, router]);
+
+  const executeRepeatWorkout = useCallback(async () => {
+    if (!session || mutating) {
+      return;
+    }
+    setRepeatConfirmVisible(false);
+    setMutating(true);
+    try {
+      await runRepeatWorkout();
+    } catch (err) {
+      Alert.alert(
+        'Could Not Repeat Workout',
+        err instanceof Error ? err.message : 'Please try again.'
+      );
+    } finally {
+      setMutating(false);
+    }
+  }, [session, mutating, runRepeatWorkout]);
+
+  const handleRepeatPress = useCallback(async () => {
+    if (!session || mutating) {
+      return;
+    }
+    setMutating(true);
+    try {
+      let existingDraft = null;
+      try {
+        existingDraft = await getActiveDraft();
+      } catch {
+        existingDraft = null;
+      }
+      if (existingDraft) {
+        setRepeatConfirmVisible(true);
+        return;
+      }
+      await runRepeatWorkout();
+    } catch (err) {
+      Alert.alert(
+        'Could Not Repeat Workout',
+        err instanceof Error ? err.message : 'Please try again.'
+      );
+    } finally {
+      setMutating(false);
+    }
+  }, [session, mutating, runRepeatWorkout]);
+
+  const handleSaveAsTemplate = useCallback(async () => {
+    if (!session || mutating) {
+      return;
+    }
+    setMutating(true);
+    try {
+      const { validExercises, programRestByExerciseId } =
+        await loadSessionExerciseContext(session);
+
+      const groups = groupSetsByExercise(session.sets);
+      const isGuided = session.engineType === 'guided_timer';
+      const items: {
+        exerciseId: string;
+        targetSets: number;
+        targetReps: number;
+        workSec: number;
+        restSec: number;
+        notes?: string;
+      }[] = [];
+
+      let firstEquipment = 'Custom';
+      for (const group of groups) {
+        const exId = group.sets.find((s) => Boolean(s.exerciseId))?.exerciseId;
+        const ex = exId ? validExercises.get(exId) : undefined;
+        if (!ex) {
+          continue;
+        }
+        if (items.length === 0 && ex.equipment.trim()) {
+          firstEquipment = ex.equipment;
+        }
+        const groupNote =
+          group.sets
+            .map((s) => (s.note ?? '').trim())
+            .find((n) => n.length > 0)
+            ?.slice(0, 240) ?? '';
+        const restFromProg = programRestByExerciseId.get(ex.id);
+        if (isGuided) {
+          const workSec = group.sets[0]?.durationSec ?? 45;
+          items.push({
+            exerciseId: ex.id,
+            targetSets: 1,
+            targetReps: 1,
+            workSec: workSec > 0 ? workSec : 45,
+            restSec:
+              typeof restFromProg === 'number' && restFromProg >= 0
+                ? restFromProg
+                : settings.defaultRestSec,
+            notes: groupNote,
+          });
+        } else {
+          const workingSets = group.sets.filter((s) => !s.isWarmup);
+          const sourceSets = workingSets.length > 0 ? workingSets : group.sets;
+          const targetReps =
+            sourceSets.find((s) => typeof s.reps === 'number' && s.reps > 0)?.reps ??
+            10;
+          items.push({
+            exerciseId: ex.id,
+            targetSets: Math.max(1, sourceSets.length),
+            targetReps: Math.max(1, targetReps),
+            workSec: 0,
+            restSec:
+              typeof restFromProg === 'number' && restFromProg > 0
+                ? restFromProg
+                : settings.defaultRestSec,
+            notes: groupNote,
+          });
+        }
+      }
+
+      if (items.length === 0) {
+        Alert.alert(
+          'Cannot Save Template',
+          'None of the exercises from this session remain in your library.'
+        );
+        return;
+      }
+
+      const templateTitle = session.title.trim() || 'Saved Workout';
+      const durationMin =
+        session.durationSec > 0
+          ? Math.max(5, Math.round(session.durationSec / 60))
+          : 20;
+
+      await createCustomProgram({
+        title: templateTitle,
+        description: 'Saved from your completed workout history.',
+        category9: session.category9,
+        pillar4: session.pillar4,
+        engineType: session.engineType,
+        durationMin,
+        difficulty: 'all',
+        equipment: firstEquipment,
+        items,
+      });
+
+      setSavedTemplateTitle(templateTitle);
+    } catch (err) {
+      Alert.alert(
+        'Could Not Save Template',
+        err instanceof Error ? err.message : 'Please try again.'
+      );
+    } finally {
+      setMutating(false);
+    }
+  }, [session, mutating, settings.defaultRestSec]);
+
+  const canSaveTemplate =
+    session !== null &&
+    session.engineType !== 'session_log' &&
+    session.sets.some((s) => Boolean(s.exerciseId));
 
   const groupedSets = useMemo(
     () => (session ? groupSetsByExercise(session.sets) : []),
@@ -1245,6 +1463,58 @@ export default function SessionDetailScreen() {
                     </Text>
                   </SurfaceCard>
                 ) : null}
+
+                {/* Secondary Actions Row */}
+                <View style={styles.secondaryActionRow}>
+                  {canSaveTemplate ? (
+                    <Pressable
+                      disabled={mutating}
+                      onPress={() => void handleSaveAsTemplate()}
+                      style={({ pressed }) => [
+                        styles.secondaryBtn,
+                        {
+                          backgroundColor: theme.surfaceContainer,
+                          borderColor: theme.outlineVariant,
+                          opacity: pressed || mutating ? 0.72 : 1,
+                        },
+                      ]}>
+                      <BookmarkPlus color={theme.primary} size={16} />
+                      <Text
+                        style={[
+                          styles.secondaryBtnText,
+                          { color: theme.onSurface },
+                        ]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.85}>
+                        Save as Template
+                      </Text>
+                    </Pressable>
+                  ) : null}
+
+                  <Pressable
+                    disabled={mutating}
+                    onPress={handleDelete}
+                    style={({ pressed }) => [
+                      styles.secondaryBtn,
+                      {
+                        borderColor: pillars.strength.color,
+                        opacity: pressed || mutating ? 0.72 : 1,
+                      },
+                    ]}>
+                    <Trash2 color={pillars.strength.color} size={16} />
+                    <Text
+                      style={[
+                        styles.secondaryBtnText,
+                        { color: pillars.strength.color },
+                      ]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}>
+                      Delete Session
+                    </Text>
+                  </Pressable>
+                </View>
               </>
             )}
           </ScrollView>
@@ -1278,21 +1548,19 @@ export default function SessionDetailScreen() {
             ) : (
               <Pressable
                 disabled={mutating}
-                onPress={handleDelete}
+                onPress={() => void handleRepeatPress()}
                 style={({ pressed }) => [
-                  styles.deleteBtn,
+                  styles.primaryBtn,
+                  styles.primaryBtnRow,
                   {
-                    borderColor: pillars.strength.color,
+                    backgroundColor: theme.primary,
                     opacity: pressed || mutating ? 0.72 : 1,
                   },
                 ]}>
-                <Trash2 color={pillars.strength.color} size={18} />
+                <RotateCcw color={theme.onPrimary} size={18} strokeWidth={2.3} />
                 <Text
-                  style={[
-                    styles.deleteBtnText,
-                    { color: pillars.strength.color },
-                  ]}>
-                  Delete Session
+                  style={[styles.primaryBtnText, { color: theme.onPrimary }]}>
+                  Repeat Workout
                 </Text>
               </Pressable>
             )}
@@ -1313,6 +1581,37 @@ export default function SessionDetailScreen() {
         destructive
         onConfirm={confirmDeleteSession}
         onCancel={() => setDeleteConfirmVisible(false)}
+      />
+
+      <ConfirmModal
+        visible={repeatConfirmVisible}
+        title="Replace Active Workout?"
+        message={
+          session
+            ? `Starting "${session.title}" will replace your current unfinished workout draft.`
+            : ''
+        }
+        confirmLabel="Replace & Start"
+        cancelLabel="Cancel"
+        onConfirm={() => void executeRepeatWorkout()}
+        onCancel={() => setRepeatConfirmVisible(false)}
+      />
+
+      <ConfirmModal
+        visible={savedTemplateTitle !== null}
+        title="Saved to My Templates"
+        message={
+          savedTemplateTitle
+            ? `"${savedTemplateTitle}" is now available under Activities → My Templates.`
+            : ''
+        }
+        confirmLabel="View Templates"
+        cancelLabel="Done"
+        onConfirm={() => {
+          setSavedTemplateTitle(null);
+          router.push('/(tabs)/activities');
+        }}
+        onCancel={() => setSavedTemplateTitle(null)}
       />
     </SafeAreaView>
   );
@@ -1613,22 +1912,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  primaryBtnRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
   primaryBtnText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: FontSizes.titleMd,
   },
-  deleteBtn: {
-    minHeight: TouchTargets.primaryCtaHeight,
+  secondaryActionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: Spacing.one,
+  },
+  secondaryBtn: {
+    flex: 1,
+    minHeight: TouchTargets.minTap,
     borderRadius: Radii.md,
     borderWidth: 1,
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.two,
+    gap: 6,
   },
-  deleteBtnText: {
+  secondaryBtnText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: FontSizes.titleMd,
+    fontSize: FontSizes.titleSm,
   },
   editSetsHint: {
     fontFamily: Fonts.body,

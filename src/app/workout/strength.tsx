@@ -291,7 +291,8 @@ export default function StrengthWorkoutScreen() {
         nextIncomplete: null as {
           exerciseIndex: number;
           setIndex: number;
-          setNumber: number;
+          displaySetNumber: number;
+          isWarmup: boolean;
           exerciseName: string;
         } | null,
       };
@@ -302,20 +303,27 @@ export default function StrengthWorkoutScreen() {
     let firstOpen: {
       exerciseIndex: number;
       setIndex: number;
-      setNumber: number;
+      displaySetNumber: number;
+      isWarmup: boolean;
       exerciseName: string;
     } | null = null;
 
     draft.exercises.forEach((ex, exIdx) => {
+      let workingCounter = 0;
       ex.sets.forEach((s, setIdx) => {
         total += 1;
+        const isWarmup = Boolean(s.isWarmup);
+        if (!isWarmup) {
+          workingCounter += 1;
+        }
         if (s.isCompleted) {
           completed += 1;
         } else if (!firstOpen) {
           firstOpen = {
             exerciseIndex: exIdx,
             setIndex: setIdx,
-            setNumber: s.setNumber,
+            displaySetNumber: isWarmup ? 0 : workingCounter,
+            isWarmup,
             exerciseName: ex.name,
           };
         }
@@ -951,7 +959,9 @@ export default function StrengthWorkoutScreen() {
               {totalSets === 0
                 ? 'Add First Exercise'
                 : nextIncomplete
-                  ? `Complete Set ${nextIncomplete.setNumber} • ${nextIncomplete.exerciseName}`
+                  ? nextIncomplete.isWarmup
+                    ? `Complete Warm-Up • ${nextIncomplete.exerciseName}`
+                    : `Complete Set ${nextIncomplete.displaySetNumber} • ${nextIncomplete.exerciseName}`
                   : 'All Sets Done • Finish Workout'}
             </Text>
           </Pressable>

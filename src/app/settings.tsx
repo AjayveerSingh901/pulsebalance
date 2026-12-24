@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Download, Minus, Plus, Upload } from 'lucide-react-native';
+import { ArrowLeft, Download, Minus, Plus, Upload, Volume2 } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -24,6 +24,7 @@ import {
   pickBackupFile,
   restoreBackupMerge,
 } from '@/services/backupService';
+import { playCueChime, triggerHaptic } from '@/services/timerService';
 import type { AppThemeMode, DistanceUnit, WeightUnit } from '@/types/workout';
 
 const REST_OPTIONS = [30, 60, 90, 120, 180];
@@ -299,6 +300,45 @@ export default function SettingsScreen() {
             value={settings.hapticsEnabled}
             onValueChange={(val) => void applyPatch({ hapticsEnabled: val })}
           />
+
+          <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
+
+          <Pressable
+            disabled={!settings.soundEnabled && !settings.hapticsEnabled}
+            onPress={() => {
+              playCueChime(settings.soundEnabled);
+              triggerHaptic('complete', settings.hapticsEnabled);
+            }}
+            style={({ pressed }) => [
+              styles.testCueBtn,
+              {
+                backgroundColor: theme.surfaceContainerHigh,
+                borderColor: theme.outlineVariant,
+                opacity:
+                  !settings.soundEnabled && !settings.hapticsEnabled
+                    ? 0.45
+                    : pressed
+                      ? 0.78
+                      : 1,
+              },
+            ]}>
+            <Volume2
+              color={
+                settings.soundEnabled || settings.hapticsEnabled
+                  ? theme.primary
+                  : theme.onSurfaceVariant
+              }
+              size={16}
+            />
+            <Text style={[styles.testCueBtnText, { color: theme.onSurface }]}>
+              Test Chime &amp; Vibration
+            </Text>
+          </Pressable>
+          {!settings.soundEnabled && !settings.hapticsEnabled ? (
+            <Text style={[styles.testCueHint, { color: theme.onSurfaceVariant }]}>
+              Turn on sound or haptics to test
+            </Text>
+          ) : null}
         </SurfaceCard>
 
         {/* Appearance */}
@@ -526,6 +566,26 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.titleSm,
   },
   backupMeta: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.bodySm,
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  testCueBtn: {
+    minHeight: TouchTargets.minTap,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  testCueBtnText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.titleSm,
+  },
+  testCueHint: {
     fontFamily: Fonts.body,
     fontSize: FontSizes.bodySm,
     textAlign: 'center',

@@ -19,6 +19,7 @@ import {
   type ProgramWithItems,
   type SetLog,
   type WorkoutSession,
+  type WorkoutSessionWithSets,
 } from '@/types/workout';
 import { createId } from '@/utils/id';
 
@@ -112,6 +113,10 @@ export interface FinishWorkoutResult {
   prHighlights: PrHighlight[];
 }
 
+export interface StartFromSessionResult {
+  skippedCount: number;
+}
+
 interface WorkoutStoreState {
   draft: ActiveWorkoutDraft | null;
   saving: boolean;
@@ -120,6 +125,14 @@ interface WorkoutStoreState {
 
   startFromProgram: (program: ProgramWithItems, defaultRestSec?: number) => Promise<void>;
   startBlankWorkout: (input: StartBlankWorkoutInput) => Promise<void>;
+  startFromSession: (
+    session: WorkoutSessionWithSets,
+    options: {
+      validExercises: Map<string, Exercise>;
+      defaultRestSec?: number;
+      programRestByExerciseId?: Map<string, number>;
+    }
+  ) => Promise<StartFromSessionResult>;
   hydrateFromDraft: (row: ActiveDraft) => ActiveWorkoutDraft | null;
   clearLastCompletedSummary: () => void;
 
@@ -618,6 +631,154 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
 
       set({ draft, lastError: null });
       await persistDraftSnapshot(draft, setError);
+    },
+
+    startFromSession: async (session, options) => {
+      clearDebounceTimer();
+      const restDefault = clampRestSec(options.defaultRestSec);
+
+      if (session.engineType === 'session_log') {
+        const draft = createInitialDraft({
+          programId: session.programId,
+          title: session.title.trim() || 'Quick Session',
+          category9: session.category9,
+          pillar4: session.pillar4,
+          engineType: 'session_log',
+          defaultRestSec: restDefault,
+          exercises: [],
+        });
+        set({ draft, lastError: null });
+        await persistDraftSnapshot(draft, setError);
+        return { skippedCount: 0 };
+      }
+
+      const groups: {
+        exerciseId: string | null;
+        name: string;
+        sets: SetLog[];
+      }[] = [];
+      for (const s of session.sets) {
+        const last = groups[groups.length - 1];
+        if (
+          last &&
+          last.exerciseId === s.exerciseId &&
+          last.name === s.exerciseNameSnap
+        ) {
+          last.sets.push(s);
+        } else {
+          groups.push({
+            exerciseId: s.exerciseId,
+            name: s.exerciseNameSnap,
+            sets: [s],
+          });
+        }
+      }
+
+      const validGroups: { exercise: Exercise; sets: SetLog[] }[] = [];
+      let skippedCount = 0;
+      for (const g of groups) {
+        const ex = g.exerciseId ? options.validExercises.get(g.exerciseId) : undefined;
+        if (!ex) {
+          skippedCount += 1;
+          continue;
+        }
+        validGroups.push({ exercise: ex, sets: g.sets });
+      }
+
+      if (validGroups.length === 0) {
+        throw new Error(
+          'None of the exercises from this workout exist in your library anymore.'
+        );
+      }
+
+      const isGuided = session.engineType === 'guided_timer';
+      const prevMap = isGuided
+        ? new Map<string, PreviousSetHint[]>()
+        : await fetchPreviousSetsMap(validGroups.map((g) => g.exercise.id));
+
+      const exercises: WorkoutExerciseBlock[] = validGroups.map(({ exercise, sets }) => {
+        const restFromProg = options.programRestByExerciseId?.get(exercise.id);
+        const carriedNote =
+          sets
+            .map((s) => (s.note ?? '').trim())
+            .find((n) => n.length > 0)
+            ?.slice(0, 240) ?? '';
+
+        if (isGuided) {
+          const rawWorkSec = sets[0]?.durationSec ?? 45;
+          const workSec = rawWorkSec > 0 ? rawWorkSec : 45;
+          return {
+            id: createId(),
+            exerciseId: exercise.id,
+            name: exercise.name,
+            equipment: exercise.equipment,
+            formCue: exercise.formCue,
+            note: carriedNote,
+            workSec,
+            restSec: clampRestSec(restFromProg, restDefault),
+            sets: [
+              {
+                id: createId(),
+                setNumber: 1,
+                weightKg: null,
+                reps: 1,
+                durationSec: workSec,
+                isCompleted: false,
+                isWarmup: false,
+                prevWeightKg: null,
+                prevReps: null,
+              },
+            ],
+          };
+        }
+
+        const prev = prevMap.get(exercise.id) ?? [];
+        let workingIdx = 0;
+        const nextSets: WorkoutSetEntry[] = sets.map((s, sIdx) => {
+          const isWarmup = Boolean(s.isWarmup);
+          const hint = isWarmup ? undefined : prev[workingIdx++];
+          return {
+            id: createId(),
+            setNumber: sIdx + 1,
+            weightKg: s.weightKg,
+            reps: s.reps,
+            durationSec: s.durationSec,
+            isCompleted: false,
+            isWarmup,
+            prevWeightKg: hint?.weightKg ?? null,
+            prevReps: hint?.reps ?? null,
+          };
+        });
+
+        return {
+          id: createId(),
+          exerciseId: exercise.id,
+          name: exercise.name,
+          equipment: exercise.equipment,
+          formCue: exercise.formCue,
+          note: carriedNote,
+          workSec: 0,
+          restSec:
+            typeof restFromProg === 'number' && restFromProg > 0
+              ? restFromProg
+              : restDefault,
+          sets: nextSets,
+        };
+      });
+
+      const draft = createInitialDraft({
+        programId: session.programId,
+        title: session.title.trim() || 'Repeated Workout',
+        category9: session.category9,
+        pillar4: session.pillar4,
+        engineType: session.engineType,
+        defaultRestSec: restDefault,
+        exercises,
+      });
+
+      set({ draft, lastError: null });
+      await persistDraftSnapshot(draft, setError);
+      return { skippedCount };
     },
 
     hydrateFromDraft: (row) => {
