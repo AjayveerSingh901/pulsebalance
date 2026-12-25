@@ -11,10 +11,10 @@
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
 | **Current Phase** | Phase 8 — Play Store Build & Launch |
-| **Next Active Step** | `8.2` Privacy Policy & Play Data Safety |
-| **Progress** | **31 / 33 steps complete** (Step `8.1` real-phone verified, reviewed & pushed — `40/40` tests, `expo-doctor` `20/20`!) |
+| **Next Active Step** | `8.3` EAS Production `.aab` Build & Play Store Release |
+| **Progress** | **32 / 33 steps complete** (Step `8.2` reviewed, tested & pushed — only **1 step left** to Play Store!) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
-| **Last Committed Hash** | `63c323e` (`feat(step-8.1): add brand icons, EAS config, exact lock-screen alarms & SDK 58 patches`) |
+| **Last Committed Hash** | `0c42009` (`feat(step-8.2): add Privacy Policy site, Play Data Safety guide & Settings feedback/legal links`) |
 | **Environment Health** | Expo SDK `~58.1.5` • `expo-doctor` `20/20` • EAS `@ajayveersingh/pulsebalance` • Real Android phone verified |
 
 ---
@@ -79,7 +79,7 @@ Every step follows this exact loop in order:
 
 ### Phase 8: Play Store Build & Launch
 - [x] **`8.1` Brand Assets, Production Notifications & Real-Phone Preview APK** — Generated PulseBalance v3 OLED+Lime icons (`7` PNGs), removed unused Expo starter images, configured `app.json` (`com.pulsebalance.app`, `versionCode: 1`, `SCHEDULE_EXACT_ALARM`, blocked unused mic/media perms) & `eas.json`, updated 7 SDK 58 patches (`expo-doctor` `20/20`), fixed dual `HIGH`-importance Android notification channels + `AppState`-aware handler + `delivery: 'alarmClock'`, added `Exact Lock-Screen Timers` row in Settings, and verified 3 EAS Cloud Preview APKs on a real Android phone *(final: `98b578c5-f326-4975-9eac-b6a97e389470`; clean Demo Mode Play Store screenshots to be captured later)*.
-- [ ] **`8.2` Privacy Policy & Play Data Safety** — Publish Privacy Policy page and complete Google Play Data Safety declarations (zero ads, local-only data, disclosing OS-managed `allowBackup: true`).
+- [x] **`8.2` Privacy Policy & Play Data Safety** — Created OLED-matched GitHub Pages site (`docs/privacy.html`, `docs/index.html`, `docs/.nojekyll`) using `pulsebalance.in@gmail.com` and disclosing OS-managed `allowBackup: true`, exact permissions, and voluntary support emails; added `doc/PLAY_DATA_SAFETY.md` copy-paste Play Console worksheet (Data Safety, `SCHEDULE_EXACT_ALARM` justification, Store Listing draft, asset checklist); added `Support & Legal` card (`Send Feedback` `mailto:` + `Privacy Policy` browser link + dynamic version footer) in `src/app/settings.tsx`.
 - [ ] **`8.3` EAS Production `.aab` Build & Play Store Release** — Configure `eas.json`, build signed `.aab`, run Google Play Internal & Closed Testing, and submit to Production.
 
 ---
@@ -118,6 +118,7 @@ Every step follows this exact loop in order:
 | 2026-12-23 | `7.5` (Stage 1 Discuss) | Added Mini Step `7.5` (`Repeat Workout`, `Save as Template`, Engine A working-set/warm-up CTA label fix, Settings `Test Chime & Vibration`) as the final v1.0 polish before feature freeze and Phase 8. Zero DB migrations; awaiting `confirm` tomorrow for Stage 2: Code. | `doc/PROJECT_STATUS.md` | `—` |
 | 2026-12-24 | `7.5` + Review + Test | Added `startFromSession()` (Engines A/B/C with `W` flags, carried-over notes, working-set-aligned `PREV` hints, safe `exerciseId` filtering) in `src/store/workoutStore.ts`; added sticky `Repeat Workout` + `Save as Template` / `Delete Session` row & `<ConfirmModal />` guards on `src/app/session/[id].tsx`; fixed Engine A CTA to read `Complete Warm-Up` / sequential working-set number in `src/app/workout/strength.tsx`; added `Test Chime & Vibration` (with disabled helper state when both toggles off) in `src/app/settings.tsx`; applied 3 Stage 3 fixes (double-tap `mutating` lock, deferred skipped-exercise navigation, shared `loadSessionExerciseContext()` + `paddingHorizontal: 10`); fixed `HapticKind` `'complete'`; verified `npm test` (`40/40`), `tsc`, `lint` (0/0), and live `emulator-5554` testing across Light Mode `W` contrast, Settings disabled state, `Save as Template` (`29 → 28`), `Repeat Workout`, replace-draft modal, and clean draft discard. | `src/store/workoutStore.ts`, `src/app/session/[id].tsx`, `src/app/workout/strength.tsx`, `src/app/settings.tsx`, `doc/PROJECT_STATUS.md` | `eb2fc98` |
 | 2026-12-24 | `8.1` + Real-Phone QA + Review | Generated custom PulseBalance **v3** OLED `#0F1115` + Electric Lime `#C8F550` PNG icons (`7` assets) and deleted 14 unused Expo starter images; updated 7 SDK 58 patch packages (`expo-doctor` `20/20`); configured `app.json` (`com.pulsebalance.app`, `versionCode: 1`, `allowBackup: true`, `expo-notifications` w/ `cue_chime.wav`, `expo-audio` mic/bg off, `SCHEDULE_EXACT_ALARM` enabled, `RECORD_AUDIO`/`FOREGROUND_SERVICE_MEDIA_PLAYBACK` blocked) & `eas.json`; linked `@ajayveersingh/pulsebalance` (`6570d83d-a211-4781-954f-29af72018961`); fixed real-phone lock-screen alerts (dual `HIGH`-importance Android channels `timer-alerts-sound` / `timer-alerts-silent`, `AppState`-aware suppression, `delivery: 'alarmClock'`, exact-alarm helpers + Settings `Exact Lock-Screen Timers` row); updated `timerService.test.cjs` & `run-tests.cjs`; verified `npm test` (`40/40`), `tsc` (0), `lint` (0/0), `expo-doctor` (`20/20`), and live physical Android phone sweat testing (build `98b578c5-f326-4975-9eac-b6a97e389470`). | `app.json`, `eas.json`, `package.json`, `package-lock.json`, `assets/images/*`, `src/services/timerService.ts`, `src/app/settings.tsx`, `scripts/run-tests.cjs`, `__tests__/timerService.test.cjs`, `doc/PROJECT_STATUS.md` | `63c323e` |
+| 2026-12-25 | `8.2` + Review + Test | Created standalone OLED-styled Privacy Policy & landing page (`docs/privacy.html`, `docs/index.html`, `docs/.nojekyll`) for free GitHub Pages hosting using **`pulsebalance.in@gmail.com`** (disclosing local SQLite, manual JSON backup, OS-managed `allowBackup: true`, exact permissions, blocked mic/media perms, data deletion & voluntary support emails); wrote `doc/PLAY_DATA_SAFETY.md` copy-paste Play Console worksheet (Data Safety, `SCHEDULE_EXACT_ALARM` justification, Store Listing `12/30` & `77/80`, graphics checklist); added `Support & Legal` card (`Send Feedback` pre-filled `mailto:` + `Privacy Policy` browser link + `<ConfirmModal />` fallbacks + dynamic `Constants.expoConfig?.version` footer) in `src/app/settings.tsx`; verified `tsc` (0), `lint` (0/0), `expo-doctor` (`20/20`), and live `emulator-5554` testing (`Send Feedback` launched Gmail cleanly). | `docs/privacy.html`, `docs/index.html`, `docs/.nojekyll`, `doc/PLAY_DATA_SAFETY.md`, `src/app/settings.tsx`, `doc/PROJECT_STATUS.md` | `0c42009` |
 
 ---
 
@@ -409,3 +410,14 @@ Every step follows this exact loop in order:
   - Build 2 (`76493f5c`): Confirmed banner, chime, vibration, and white status-bar icon — caught 10–20s inexact alarm delay.
   - Build 3 (`98b578c5`): Added `SCHEDULE_EXACT_ALARM` + `delivery: 'alarmClock'` + Settings row; confirmed working cleanly on physical Android phone.
   - *(Note: Clean status-bar-free Play Store screenshots will be captured later via emulator Demo Mode.)*
+
+### Step `8.2` — Privacy Policy, Play Data Safety & Settings Feedback/Legal Card
+- **GitHub Pages Privacy Site (`docs/privacy.html`, `docs/index.html`, `docs/.nojekyll`):**
+  - Standalone mobile-responsive OLED Charcoal (`#0F1115`) + Electric Lime (`#C8F550`) Privacy Policy and landing page using **`pulsebalance.in@gmail.com`**, placed in `/docs` plural so internal planning files in `/doc` remain unexposed.
+  - Discloses zero accounts/ads/analytics/tracking, local SQLite storage, manual JSON backup/restore, **OS-managed Android Auto Backup (`android.allowBackup: true`)**, exact permissions (`POST_NOTIFICATIONS`, optional `SCHEDULE_EXACT_ALARM`, `VIBRATE`, `WAKE_LOCK`), blocked mic/media permissions, data deletion steps, and voluntary support emails.
+- **Play Console Submission Worksheet (`doc/PLAY_DATA_SAFETY.md`):**
+  - Complete copy-paste answers for Data Safety (`No data collected / shared`), App Content (`Activity and Fitness`, `No ads`, `All functionality available without special access`), `SCHEDULE_EXACT_ALARM` justification, Store Listing draft (`12/30` name, `77/80` short description), 1-minute GitHub Pages setup steps, and Play Store graphics checklist.
+- **In-App `Support & Legal` Card (`src/app/settings.tsx`):**
+  - Added **`Send Feedback`** (`mailto:pulsebalance.in@gmail.com` with pre-filled app version & Android API level) and **`Privacy Policy`** (opens GitHub Pages URL) with `<ConfirmModal />` fallbacks (no `canOpenURL` `<queries>` issues on Android 11+).
+  - Updated footer to read `Constants.expoConfig?.version ?? '1.0.0'` dynamically.
+- **Verification Summary:** Passed `npx tsc --noEmit` (0), `npm run lint` (0 errors, 0 warnings), `npx expo-doctor` (`20/20`), and live `emulator-5554` verification (`Support & Legal` layout clean, `Send Feedback` launched Gmail immediately). *(Will ship inside Step `8.3` Production `.aab` build.)*
