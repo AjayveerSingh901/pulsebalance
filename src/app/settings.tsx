@@ -1,9 +1,20 @@
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Download, Minus, Plus, Upload, Volume2 } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  Download,
+  Mail,
+  Minus,
+  Plus,
+  ShieldCheck,
+  Upload,
+  Volume2,
+} from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -33,6 +44,10 @@ import {
   triggerHaptic,
 } from '@/services/timerService';
 import type { AppThemeMode, DistanceUnit, WeightUnit } from '@/types/workout';
+
+const FEEDBACK_EMAIL = 'pulsebalance.in@gmail.com';
+const PRIVACY_POLICY_URL =
+  'https://ajayveersingh901.github.io/pulsebalance/privacy.html';
 
 const REST_OPTIONS = [30, 60, 90, 120, 180];
 
@@ -108,6 +123,44 @@ export default function SettingsScreen() {
   const handleEnableExactAlarm = useCallback(async () => {
     const granted = await requestExactAlarmPermission();
     setExactAlarmGranted(granted);
+  }, []);
+
+  const handleSendFeedback = useCallback(async () => {
+    const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+    const platformLabel =
+      Platform.OS === 'android'
+        ? `Android (API ${Platform.Version})`
+        : `${Platform.OS} ${Platform.Version}`;
+    const subject = encodeURIComponent(`PulseBalance Feedback (v${appVersion})`);
+    const body = encodeURIComponent(
+      `Hi PulseBalance team,\n\n[Write your feedback, bug report, or feature idea here]\n\n---\nApp Version: ${appVersion}\nPlatform: ${platformLabel}`
+    );
+    const mailtoUrl = `mailto:${FEEDBACK_EMAIL}?subject=${subject}&body=${body}`;
+    try {
+      await Linking.openURL(mailtoUrl);
+    } catch {
+      setConfirmState({
+        title: 'No Email App Found',
+        message: `You can email your feedback or bug reports anytime to:\n${FEEDBACK_EMAIL}`,
+        confirmLabel: 'OK',
+        cancelLabel: null,
+        onConfirm: () => setConfirmState(null),
+      });
+    }
+  }, []);
+
+  const handleOpenPrivacyPolicy = useCallback(async () => {
+    try {
+      await Linking.openURL(PRIVACY_POLICY_URL);
+    } catch {
+      setConfirmState({
+        title: 'Privacy Policy',
+        message: `View our Privacy Policy in your browser:\n${PRIVACY_POLICY_URL}`,
+        confirmLabel: 'OK',
+        cancelLabel: null,
+        onConfirm: () => setConfirmState(null),
+      });
+    }
   }, []);
 
   const applyPatch = async (patch: Parameters<typeof saveSettings>[0]) => {
@@ -510,8 +563,66 @@ export default function SettingsScreen() {
           </Pressable>
         </SurfaceCard>
 
+        {/* Support & Legal */}
+        <SurfaceCard>
+          <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>Support &amp; Legal</Text>
+
+          <View style={styles.rowTextWrap}>
+            <Text style={[styles.label, { color: theme.onSurface }]}>
+              Feedback &amp; Privacy
+            </Text>
+            <Text style={[styles.subLabel, { color: theme.onSurfaceVariant }]}>
+              Send bug reports or feature ideas straight to {FEEDBACK_EMAIL}
+            </Text>
+          </View>
+
+          <View style={styles.backupBtnRow}>
+            <Pressable
+              onPress={() => void handleSendFeedback()}
+              style={({ pressed }) => [
+                styles.backupBtn,
+                {
+                  backgroundColor: theme.surfaceContainerHigh,
+                  borderColor: theme.outlineVariant,
+                  borderWidth: 1,
+                  opacity: pressed ? 0.72 : 1,
+                },
+              ]}>
+              <Mail color={theme.primary} size={16} />
+              <Text
+                style={[styles.backupBtnText, { color: theme.onSurface }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}>
+                Send Feedback
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => void handleOpenPrivacyPolicy()}
+              style={({ pressed }) => [
+                styles.backupBtn,
+                {
+                  backgroundColor: theme.surfaceContainerHigh,
+                  borderColor: theme.outlineVariant,
+                  borderWidth: 1,
+                  opacity: pressed ? 0.72 : 1,
+                },
+              ]}>
+              <ShieldCheck color={theme.primary} size={16} />
+              <Text
+                style={[styles.backupBtnText, { color: theme.onSurface }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}>
+                Privacy Policy
+              </Text>
+            </Pressable>
+          </View>
+        </SurfaceCard>
+
         <Text style={[styles.footerNote, { color: theme.onSurfaceVariant }]}>
-          PulseBalance v1.0 • 100% Ad-Free &amp; Offline-First
+          PulseBalance v{Constants.expoConfig?.version ?? '1.0.0'} • 100% Ad-Free &amp; Offline-First
         </Text>
       </ScrollView>
 
