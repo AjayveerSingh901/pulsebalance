@@ -209,6 +209,8 @@ export default function StrengthWorkoutScreen() {
   >({ visible: false });
 
   const prevRestSecRef = useRef(0);
+  const restTargetEndMsRef = useRef<number | null>(null);
+  const silentExpiryTargetRef = useRef<number | null>(null);
 
   const hasDraft = draft !== null;
 
@@ -224,6 +226,12 @@ export default function StrengthWorkoutScreen() {
   }, [hasDraft, settings.keepAwakeEnabled]);
 
   const restTargetEndMs = draft?.restTimer.targetEndMs ?? null;
+  useEffect(() => {
+    restTargetEndMsRef.current = restTargetEndMs;
+    if (restTargetEndMs === null) {
+      silentExpiryTargetRef.current = null;
+    }
+  }, [restTargetEndMs]);
 
   // Schedule/cancel OS backup notification for active rest countdown
   useEffect(() => {
@@ -248,7 +256,11 @@ export default function StrengthWorkoutScreen() {
 
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        setNowMs(Date.now());
+        const now = Date.now();
+        if (restTargetEndMsRef.current !== null && now >= restTargetEndMsRef.current) {
+          silentExpiryTargetRef.current = restTargetEndMsRef.current;
+        }
+        setNowMs(now);
       } else {
         void flushDraftPersistence();
       }
@@ -266,13 +278,23 @@ export default function StrengthWorkoutScreen() {
     [restTargetEndMs, nowMs]
   );
 
-  // Chime + haptic alert when an active rest timer hits 00:00 (not when skipped/cleared)
+  // Chime + haptic alert when an active rest timer hits 00:00 (not when skipped/cleared or already alerted while locked)
   useEffect(() => {
     const prev = prevRestSecRef.current;
     prevRestSecRef.current = remainingRestSec;
     if (prev > 0 && remainingRestSec === 0 && restTargetEndMs !== null) {
-      playCueChime(settings.soundEnabled);
-      triggerHaptic('complete', settings.hapticsEnabled);
+      const alreadyHandledInBg = silentExpiryTargetRef.current === restTargetEndMs;
+      if (alreadyHandledInBg) {
+        silentExpiryTargetRef.current = null;
+      }
+      const shouldAlert =
+        !alreadyHandledInBg &&
+        AppState.currentState === 'active' &&
+        Date.now() - restTargetEndMs < 2000;
+      if (shouldAlert) {
+        playCueChime(settings.soundEnabled);
+        triggerHaptic('complete', settings.hapticsEnabled);
+      }
       skipRestTimer();
     }
   }, [

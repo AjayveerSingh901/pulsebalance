@@ -103,12 +103,13 @@ flowchart LR
 - **Store Compliance (`8.2`):**
   - Publish a simple **Privacy Policy** webpage (e.g., GitHub Pages) stating local-only storage, zero ads/trackers, and OS-managed Android Auto Backup (`allowBackup: true`).
   - Complete the Google Play **Data Safety** form accurately.
-- **Production Build (`8.3`):** Configure `eas.json` and run `eas build --platform android --profile production` to generate a signed **`.aab`** file.
-- **Google Play Console Release Pipeline:**
+- **Free `v1.0.0` APK Pre-Launch (`8.3`):** Finalize & clean up Option A store graphics, rebuild the final `v1.0.0` Android APK on EAS (`preview` profile, including Step `8.2`'s `Support & Legal` card), publish a permanent **GitHub Release `v1.0.0`** (`PulseBalance-v1.0.0.apk`), upgrade the live GitHub Pages landing page (`docs/index.html`) with a visual showcase & download CTA, and replace the starter `README.md`.
+- **Google Play Production Build & Launch (`8.4`):** Configure `eas.json` and run `eas build --platform android --profile production` to generate a signed **`.aab`** file.
   1. Register **Google Play Console** account (one-time \$25 fee).
   2. Upload `.aab` to **Internal Testing** and test install directly from Play Store.
-  3. Complete **Closed Testing** (required by Google for new personal developer accounts before Production approval).
+  3. Complete **Closed Testing** (required by Google for new personal developer accounts before Production approval: 12 testers × 14 days).
   4. Submit for **Production** review and launch v1.0!
+- **Apple App Store (iOS) Launch (`8.5` — Optional Future):** When ready (\$99/year + real iPhone test), add iOS metadata in `app.json` (`bundleIdentifier: "com.pulsebalance.app"`, `buildNumber`, `icon`, `supportsTablet: false`, `ITSAppUsesNonExemptEncryption: false`), guard Android-only notification trigger options, expand `docs/privacy.html` for iOS/iCloud Backup, render `6.7"`/`6.9"` iOS Option A screenshots, and ship via EAS Build + EAS Submit.
 
 ---
 

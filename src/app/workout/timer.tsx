@@ -125,6 +125,9 @@ export default function GuidedTimerWorkoutScreen() {
     };
   }, [isGuidedDraft, settings.keepAwakeEnabled]);
 
+  const targetEndMsRef = useRef<number | null>(null);
+  const silentExpiryTargetRef = useRef<number | null>(null);
+
   // 250ms smooth foreground tick + AppState background flush / foreground resync
   useEffect(() => {
     const interval = setInterval(() => {
@@ -133,7 +136,11 @@ export default function GuidedTimerWorkoutScreen() {
 
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        setNowMs(Date.now());
+        const now = Date.now();
+        if (targetEndMsRef.current !== null && now >= targetEndMsRef.current) {
+          silentExpiryTargetRef.current = targetEndMsRef.current;
+        }
+        setNowMs(now);
       } else {
         void flushDraftPersistence();
       }
@@ -149,6 +156,13 @@ export default function GuidedTimerWorkoutScreen() {
   const currentExerciseName = currentExercise?.name ?? '';
   const currentExerciseRestSec = currentExercise?.restSec ?? 0;
   const nextExerciseName = nextExercise?.name ?? null;
+
+  useEffect(() => {
+    targetEndMsRef.current = targetEndMs;
+    if (targetEndMs === null) {
+      silentExpiryTargetRef.current = null;
+    }
+  }, [targetEndMs]);
 
   // Schedule/cancel OS backup alert for active guided countdown
   useEffect(() => {
@@ -212,7 +226,7 @@ export default function GuidedTimerWorkoutScreen() {
       return;
     }
 
-    if (remainingSec >= 1 && remainingSec <= 3) {
+    if (AppState.currentState === 'active' && remainingSec >= 1 && remainingSec <= 3) {
       const tickId = `${stepKey}:${remainingSec}`;
       if (lastTickKeyRef.current !== tickId) {
         lastTickKeyRef.current = tickId;
@@ -224,8 +238,20 @@ export default function GuidedTimerWorkoutScreen() {
     prevRemainingSecRef.current = remainingSec;
 
     if (prev > 0 && remainingSec === 0) {
-      playCueChime(settings.soundEnabled);
-      triggerHaptic('complete', settings.hapticsEnabled);
+      const alreadyHandledInBg =
+        targetEndMs !== null && silentExpiryTargetRef.current === targetEndMs;
+      if (alreadyHandledInBg) {
+        silentExpiryTargetRef.current = null;
+      }
+      const shouldAlert =
+        !alreadyHandledInBg &&
+        AppState.currentState === 'active' &&
+        targetEndMs !== null &&
+        Date.now() - targetEndMs < 2000;
+      if (shouldAlert) {
+        playCueChime(settings.soundEnabled);
+        triggerHaptic('complete', settings.hapticsEnabled);
+      }
       const finishedAll = advanceGuidedStep();
       setNowMs(Date.now());
       if (finishedAll && !completionPromptedRef.current) {

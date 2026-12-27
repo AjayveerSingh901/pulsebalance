@@ -1,56 +1,98 @@
-# Welcome to your Expo app 👋
+<div align="center">
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+<img src="./docs/images/icon-192.png" alt="PulseBalance icon" width="88" height="88" />
 
-## Get started
+# PulseBalance
 
-1. Install dependencies
+**100% Free • Ad-Free • Offline-First Workout Tracker**
 
-   ```bash
-   npm install
-   ```
+Track gym, strength, bodyweight, cardio, running, yoga, stretching, and sports in one calm OLED app — with zero accounts, zero subscriptions, and zero tracking.
 
-2. Start the app
+[![Download v1.0.0 APK](https://img.shields.io/badge/Download-Android%20APK%20v1.0.0-C8F550?style=for-the-badge&labelColor=0F1115)](https://github.com/AjayveerSingh901/pulsebalance/releases/tag/v1.0.0)
+[![Live Landing Page](https://img.shields.io/badge/Website-GitHub%20Pages-1A1E26?style=for-the-badge&labelColor=0F1115)](https://ajayveersingh901.github.io/pulsebalance/)
+[![Privacy Policy](https://img.shields.io/badge/Privacy-No%20Data%20Collected-38BDF8?style=for-the-badge&labelColor=0F1115)](https://ajayveersingh901.github.io/pulsebalance/privacy.html)
 
-   ```bash
-   npx expo start
-   ```
+</div>
 
-In the output, you'll find options to open the app in a
+<p align="center">
+  <img src="./docs/images/feature-graphic.jpg" alt="PulseBalance — Free, Ad-Free, Offline-First" width="100%" />
+</p>
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+---
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Screenshots
 
-## Get a fresh project
+| Home | Activities | Strength | Guided Timer | Progress | Settings & Privacy |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src="./docs/images/01-hero.jpg" width="140" /> | <img src="./docs/images/02-library.jpg" width="140" /> | <img src="./docs/images/03-strength.jpg" width="140" /> | <img src="./docs/images/04-timer.jpg" width="140" /> | <img src="./docs/images/05-progress.jpg" width="140" /> | <img src="./docs/images/06-privacy.jpg" width="140" /> |
 
-When you're ready, run:
+---
+
+## Download (Android `v1.0.0`)
+
+- **Direct APK:** [`PulseBalance-v1.0.0.apk`](https://github.com/AjayveerSingh901/pulsebalance/releases/download/v1.0.0/PulseBalance-v1.0.0.apk) *(via [GitHub Releases](https://github.com/AjayveerSingh901/pulsebalance/releases/tag/v1.0.0))*
+- **Landing Page & Install Guide:** <https://ajayveersingh901.github.io/pulsebalance/>
+- **Google Play Store:** Coming soon (*Step `8.4`*)
+
+> **Switching to Google Play later?** Export your workout history via **Settings → Export JSON**, uninstall this APK, install from Google Play once live, and tap **Settings → Restore** to keep every session and PR.
+
+---
+
+## Highlights
+
+- **4 Balanced Fitness Pillars:** Strength, Cardio, Mobility, and Sports across 9 categories
+- **3 Purpose-Built Workout Engines:**
+  - **Engine A (Set & Rep Tracker):** Weights (`kg`/`lbs`), reps, warm-up tags (`W`), per-exercise notes, `PREV` hints, automatic PR detection, crash recovery, and exact lock-screen rest timers
+  - **Engine B (Guided Timer):** Circular SVG countdown ring, 3-2-1 audio ticks, chimes, haptics, pause/resume/skip, and *Up Next* cues
+  - **Engine C (Session Logger):** Live stopwatch with lap splits, manual past-session entry, distance (`km`/`mi`), live pace, and perceived effort pills
+- **Starter Library & Custom Builder:** `84` starter exercises, `28` guided routines, custom exercises, reusable templates, one-tap **Repeat Workout**, and **Save as Template**
+- **Zero-Guilt Progress & Charts:** Mon–Sun weekly frequency streak, offline smart suggestions (`10m`/`25m`/`45m` × `High`/`Normal`/`Tired`), 8-week Active Minutes SVG bar chart, per-exercise strength/rep trend line chart, and cross-session PR recalculation when editing past sets
+- **Privacy First:** Local SQLite database, manual JSON export/restore, zero ads, zero analytics, zero accounts — **OLED Dark** & **Light** themes
+
+---
+
+## Tech Stack
+
+- **Framework:** React Native + Expo SDK 58 + Expo Router + TypeScript
+- **Storage & State:** `expo-sqlite` (`WAL` mode, versioned `PRAGMA user_version` migrations) + Zustand
+- **Timers & Hardware:** Epoch-based zero-drift math, `expo-notifications` (`delivery: 'alarmClock'` on Android), `expo-audio`, `expo-haptics`, `expo-keep-awake`
+- **Charts & UI:** `react-native-svg`, `lucide-react-native`, OLED Charcoal (`#0F1115`) & Electric Lime (`#C8F550`) design system
+- **Backups:** `expo-file-system`, `expo-sharing`, `expo-document-picker`
+- **Testing:** Built-in zero-dependency `node:test` runner (`npm test` — `40/40` passing)
+
+---
+
+## Local Development
 
 ```bash
-npm run reset-project
+npm install
+npx expo start --android --port 8081
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Run checks & unit tests:
 
-### Other setup steps
+```bash
+npm test
+npx tsc --noEmit
+npm run lint
+npx expo-doctor
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+---
 
-## Learn more
+## Roadmap Status
 
-To learn more about developing your project with Expo, look at the following resources:
+- **Phases 0–7:** Complete (Core app, 3 workout engines, SQLite `v3`, SVG charts, warm-up sets, Repeat Workout, feature freeze)
+- **Step `8.1`:** Custom brand icons, exact lock-screen alarms & real-phone Preview APK ✅
+- **Step `8.2`:** Privacy Policy site, Play Data Safety guide & Settings `Support & Legal` ✅
+- **Step `8.3`:** Free `v1.0.0` APK pre-launch via GitHub Releases *(in progress)*
+- **Step `8.4`:** Google Play Store `.aab` build & release *(upcoming)*
+- **Step `8.5`:** Apple App Store (iOS) launch *(optional future)*
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+See [doc/PROJECT_STATUS.md](./doc/PROJECT_STATUS.md) for full details.
 
-## Join the community
+---
 
-Join our community of developers creating universal apps.
+## Support & Feedback
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Found a bug or have an idea for `v1.1`? Email **[pulsebalance.in@gmail.com](mailto:pulsebalance.in@gmail.com)** (or tap **Settings → Send Feedback** inside the app).

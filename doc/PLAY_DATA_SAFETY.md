@@ -116,15 +116,15 @@ Support: pulsebalance.in@gmail.com
 
 ---
 
-## 6. Store Listing Graphics Checklist (for Step `8.3`)
+## 6. Store Listing Graphics Checklist (for Step `8.4`)
 
-- [ ] **App Icon:** `512 × 512` PNG (32-bit, no alpha transparency — resize from `assets/images/icon.png`)
-- [ ] **Feature Graphic:** `1024 × 500` PNG or JPG (OLED `#0F1115` background + PulseBalance lime emblem + tagline `"Free • Ad-Free • Offline-First"`)
-- [ ] **Phone Screenshots (4–8 images, `1080 × 2400` or `16:9` / `9:16`):**
-  1. Home Dashboard (Weekly Balance + Suggested Routine)
-  2. Activities Library (`28 Routines`)
-  3. Engine A Set & Rep Tracker (showing `W` badge + Rest Timer)
-  4. Engine B Guided Timer Ring
-  5. Progress Tab (8-week Bar Chart + Exercise Trend Line Chart)
-  6. Session Detail (`Repeat Workout` + `Save as Template`)
-  *(Tip: Capture on `emulator-5554` with Android Demo Mode ON so battery/signal icons look clean!)*
+- [x] **App Icon:** `512 × 512` PNG (32-bit, no alpha transparency — `store-assets/icon-512.png`)
+- [x] **Feature Graphic:** `1024 × 500` PNG (`store-assets/feature-graphic.png` — OLED `#0F1115` Option A + PulseBalance lime emblem + tagline)
+- [x] **Phone Screenshots (6 designed Option A slides, `1080 × 1920`, in `store-assets/slides/`):**
+  1. `01-hero.png` — Home Dashboard (Weekly Balance + Suggested Routine)
+  2. `02-library.png` — Activities Library (`28 Routines` / `84 Exercises`)
+  3. `03-strength.png` — Engine A Set & Rep Tracker (`W` warm-up badge + Rest Timer)
+  4. `04-timer.png` — Engine B Guided Timer Ring
+  5. `05-progress.png` — Progress Tab (8-week Bar Chart + Exercise Trend Line Chart)
+  6. `06-privacy.png` — Settings, Privacy & Offline Backup
+  *(Spotless Android Demo Mode `9:00` captures saved in `store-assets/raw/`.)*

@@ -3,86 +3,531 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PulseBalance — Free Offline Workout Tracker</title>
-  <meta name="description" content="PulseBalance is a 100% free, ad-free, offline-first Android workout app for gym, strength, bodyweight, cardio, running, yoga, stretching, and sports." />
+  <title>PulseBalance — Free, Ad-Free, Offline Workout Tracker</title>
+  <meta name="description" content="PulseBalance is a 100% free, ad-free, offline-first Android workout tracker for gym, strength, bodyweight, cardio, running, yoga, stretching, and sports." />
+  <link rel="icon" type="image/png" href="./images/icon-192.png" />
   <style>
-    * { box-sizing: border-box; }
+    :root {
+      --bg: #0f1115;
+      --surface: #1a1e26;
+      --surface-alt: #232833;
+      --border: #2f3035;
+      --text: #f3f4f6;
+      --muted: #b0b7c3;
+      --lime: #c8f550;
+      --lime-ink: #151f00;
+      --strength: #ff6b6b;
+      --cardio: #38bdf8;
+      --mobility: #a78bfa;
+      --sports: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
     body {
       margin: 0;
-      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Nav */
+    nav {
       display: flex;
       align-items: center;
-      justify-content: center;
-      padding: 24px;
-      background: #0f1115;
-      color: #f3f4f6;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      justify-content: space-between;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
     }
-    .card {
-      max-width: 480px;
-      width: 100%;
-      background: #1a1e26;
-      border: 1px solid #2f3035;
-      border-radius: 20px;
-      padding: 32px 26px;
-      text-align: center;
-    }
-    .pill {
-      display: inline-block;
-      color: #c8f550;
-      background: rgba(200, 245, 80, 0.14);
-      border: 1px solid rgba(200, 245, 80, 0.35);
-      border-radius: 999px;
-      padding: 4px 12px;
-      font-size: 12px;
-      font-weight: 600;
-      margin-bottom: 14px;
-    }
-    h1 {
-      margin: 0 0 10px;
-      font-size: 30px;
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 19px;
       letter-spacing: -0.02em;
     }
-    p {
-      margin: 0 0 22px;
-      color: #b0b7c3;
+
+    .brand img {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: block;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .nav-links a {
+      text-decoration: none;
+    }
+
+    .nav-links a:hover {
+      color: var(--lime);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 52px 0 36px;
+      text-align: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--lime);
+      background: rgba(200, 245, 80, 0.12);
+      border: 1px solid rgba(200, 245, 80, 0.35);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0 auto 14px;
+      max-width: 720px;
+      font-size: clamp(32px, 5.4vw, 52px);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+    }
+
+    h1 span {
+      color: var(--lime);
+    }
+
+    .lead {
+      margin: 0 auto 28px;
+      max-width: 640px;
+      color: var(--muted);
+      font-size: clamp(15px, 2vw, 18px);
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--lime);
+      color: var(--lime-ink);
+      font-weight: 800;
       font-size: 15px;
+      text-decoration: none;
+      padding: 14px 26px;
+      border-radius: 14px;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 15px;
+      text-decoration: none;
+      padding: 13px 22px;
+      border-radius: 14px;
+    }
+
+    .btn-secondary:hover {
+      border-color: rgba(200, 245, 80, 0.5);
+      color: var(--lime);
+    }
+
+    .meta-note {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .banner-card {
+      margin: 34px auto 0;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .banner-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Sections */
+    section {
+      padding: 44px 0;
+    }
+
+    .section-head {
+      margin-bottom: 24px;
+    }
+
+    .section-head h2 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      letter-spacing: -0.02em;
+    }
+
+    .section-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    /* Screenshot strip */
+    .gallery {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(220px, 260px);
+      gap: 16px;
+      overflow-x: auto;
+      padding-bottom: 14px;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .gallery::-webkit-scrollbar {
+      height: 8px;
+    }
+
+    .gallery::-webkit-scrollbar-track {
+      background: var(--surface);
+      border-radius: 999px;
+    }
+
+    .gallery::-webkit-scrollbar-thumb {
+      background: #3a404c;
+      border-radius: 999px;
+    }
+
+    .shot {
+      scroll-snap-align: start;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .shot img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      object-fit: cover;
+    }
+
+    /* Pillars */
+    .pillar-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
       line-height: 1.55;
     }
-    .btn {
+
+    /* Install card */
+    .install-box {
+      background: var(--surface);
+      border: 1px solid rgba(200, 245, 80, 0.28);
+      border-radius: 20px;
+      padding: 26px;
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin: 18px 0;
+    }
+
+    .step {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .step-num {
       display: inline-block;
-      background: #c8f550;
-      color: #151f00;
-      font-weight: 700;
-      font-size: 15px;
-      text-decoration: none;
-      padding: 12px 22px;
-      border-radius: 12px;
-    }
-    .email {
-      display: block;
-      margin-top: 18px;
-      color: #b0b7c3;
+      color: var(--lime);
+      font-weight: 800;
       font-size: 13px;
+      margin-bottom: 6px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
     }
-    .email a {
-      color: #c8f550;
+
+    .step p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .backup-note {
+      margin: 14px 0 0;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    .backup-note strong {
+      color: var(--text);
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 24px;
+      padding: 28px 0 44px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    footer a {
+      color: var(--lime);
       text-decoration: none;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    @media (max-width: 600px) {
+      .nav-links {
+        gap: 12px;
+        font-size: 13px;
+      }
+
+      .hero {
+        padding-top: 34px;
+      }
+
+      .gallery {
+        grid-auto-columns: 74vw;
+      }
+
+      .btn-primary,
+      .btn-secondary {
+        width: 100%;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="pill">100% Free • Ad-Free • Offline-First</div>
-    <h1>PulseBalance</h1>
-    <p>
-      Track gym, strength, bodyweight, cardio, running, yoga, stretching, and sports
-      in one calm Android app — with zero accounts, zero ads, and complete privacy.
-    </p>
-    <a class="btn" href="./privacy.html">Read Privacy Policy</a>
-    <span class="email">
-      Support: <a href="mailto:pulsebalance.in@gmail.com">pulsebalance.in@gmail.com</a>
-    </span>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="./">
+        <img src="./images/icon-192.png" alt="PulseBalance app icon" />
+        <span>PulseBalance</span>
+      </a>
+      <div class="nav-links">
+        <a href="#preview">Preview</a>
+        <a href="#install">Install</a>
+        <a href="./privacy.html">Privacy</a>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <div class="pill">100% Free &bull; Ad-Free &bull; Offline-First</div>
+      <h1>One calm tracker for <span>every</span> workout.</h1>
+      <p class="lead">
+        Track gym, strength, bodyweight, cardio, running, yoga, stretching, and sports
+        in a fast OLED Android app. Zero accounts, zero subscriptions, zero ads — your data never leaves your phone.
+      </p>
+      <div class="cta-row">
+        <a
+          class="btn-primary"
+          href="https://github.com/AjayveerSingh901/pulsebalance/releases/download/v1.0.0/PulseBalance-v1.0.0.apk"
+        >
+          Download Android APK (v1.0.0)
+        </a>
+        <a
+          class="btn-secondary"
+          href="https://github.com/AjayveerSingh901/pulsebalance/releases/tag/v1.0.0"
+        >
+          Release Notes
+        </a>
+        <a class="btn-secondary" href="./privacy.html">Privacy Policy</a>
+      </div>
+      <p class="meta-note">
+        Android APK via GitHub Releases &bull; Package <code>com.pulsebalance.app</code> &bull; Google Play Store coming soon
+      </p>
+
+      <div class="banner-card">
+        <img src="./images/feature-graphic.jpg" alt="PulseBalance feature banner — Free, Ad-Free, Offline-First" />
+      </div>
+    </header>
+
+    <section id="preview">
+      <div class="section-head">
+        <h2>Inside PulseBalance</h2>
+        <p>Scroll across real screens from v1.0.0 — zero clutter, built for the gym floor.</p>
+      </div>
+      <div class="gallery">
+        <div class="shot">
+          <img src="./images/01-hero.jpg" alt="PulseBalance Home Dashboard with weekly balance and smart suggestion" loading="lazy" />
+        </div>
+        <div class="shot">
+          <img src="./images/02-library.jpg" alt="Activities library with 84 exercises and 28 routines" loading="lazy" />
+        </div>
+        <div class="shot">
+          <img src="./images/03-strength.jpg" alt="Strength set and rep tracker with warm-up tags and rest timer" loading="lazy" />
+        </div>
+        <div class="shot">
+          <img src="./images/04-timer.jpg" alt="Guided interval timer ring with audio chimes and up-next cue" loading="lazy" />
+        </div>
+        <div class="shot">
+          <img src="./images/05-progress.jpg" alt="Progress tab with 8-week active minutes bar chart and PR trends" loading="lazy" />
+        </div>
+        <div class="shot">
+          <img src="./images/06-privacy.jpg" alt="Settings, local JSON backup, exact lock-screen timers, and privacy" loading="lazy" />
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>4 Pillars. 3 Purpose-Built Engines.</h2>
+        <p>Everything stays offline inside a fast local SQLite database with manual JSON export and restore.</p>
+      </div>
+      <div class="pillar-grid">
+        <div class="card">
+          <h3><span class="dot" style="background: var(--strength);"></span>Strength</h3>
+          <p>Log weights (kg/lbs), reps, warm-up sets (W), notes, previous hints, automatic PR detection, and exact lock-screen rest timers.</p>
+        </div>
+        <div class="card">
+          <h3><span class="dot" style="background: var(--cardio);"></span>Cardio</h3>
+          <p>Track HIIT, steady-state cardio, walking, and running with live stopwatch splits, distance (km/mi), pace, and perceived effort.</p>
+        </div>
+        <div class="card">
+          <h3><span class="dot" style="background: var(--mobility);"></span>Mobility</h3>
+          <p>Follow guided yoga, stretching, and spine/hip resets with a circular countdown ring, 3-2-1 beeps, chimes, and haptics.</p>
+        </div>
+        <div class="card">
+          <h3><span class="dot" style="background: var(--sports);"></span>Sports</h3>
+          <p>Log match play, agility, and footwork sessions in seconds — plus zero-guilt Mon–Sun weekly streaks and honest SVG charts.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="install-box">
+        <div class="section-head" style="margin-bottom: 6px;">
+          <h2>How to Install (Android)</h2>
+          <p>Direct APK release while our Google Play Store launch is on the way.</p>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <span class="step-num">Step 1</span>
+            <p>Tap <strong>Download Android APK (v1.0.0)</strong> above to save <code>PulseBalance-v1.0.0.apk</code>.</p>
+          </div>
+          <div class="step">
+            <span class="step-num">Step 2</span>
+            <p>Open the file and allow <strong>Install unknown apps</strong> for your browser when Android prompts you.</p>
+          </div>
+          <div class="step">
+            <span class="step-num">Step 3</span>
+            <p>Launch PulseBalance offline — optionally allow <strong>Exact Lock-Screen Timers</strong> in Settings for 00:00 rest chimes.</p>
+          </div>
+        </div>
+        <p class="backup-note">
+          <strong>Switching to Google Play later?</strong> Go to <em>Settings &rarr; Export JSON</em> before uninstalling this APK,
+          install PulseBalance from Google Play when it launches, then tap <em>Settings &rarr; Restore</em> to keep 100% of your workout history.
+        </p>
+      </div>
+    </section>
+
+    <footer>
+      <span>&copy; 2026 PulseBalance &bull; Free, Ad-Free &amp; Offline-First</span>
+      <div class="footer-links">
+        <a href="https://github.com/AjayveerSingh901/pulsebalance">GitHub</a>
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="mailto:pulsebalance.in@gmail.com">pulsebalance.in@gmail.com</a>
+      </div>
+    </footer>
   </div>
 </body>
 </html>
