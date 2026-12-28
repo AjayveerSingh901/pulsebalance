@@ -28,6 +28,11 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { SurfaceCard } from '@/components/ui/surface-card';
+import {
+  ExerciseDemoModal,
+  ExerciseThumbnail,
+  type ExerciseDemoInfo,
+} from '@/components/workout/exercise-demo-modal';
 import { ExercisePickerModal } from '@/components/workout/exercise-picker-modal';
 import {
   Fonts,
@@ -205,6 +210,7 @@ export default function StrengthWorkoutScreen() {
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
+  const [demoInfo, setDemoInfo] = useState<ExerciseDemoInfo | null>(null);
   const [pickerState, setPickerState] = useState<
     { visible: true; mode: 'add' } | { visible: true; mode: 'swap'; exerciseIndex: number } | { visible: false }
   >({ visible: false });
@@ -551,6 +557,20 @@ export default function StrengthWorkoutScreen() {
           {draft.exercises.map((ex, exIdx) => (
             <SurfaceCard key={ex.id} style={styles.exerciseCard}>
               <View style={styles.exerciseHeader}>
+                <ExerciseThumbnail
+                  exerciseId={ex.exerciseId}
+                  width={80}
+                  showExpandHint
+                  onPress={() =>
+                    setDemoInfo({
+                      exerciseId: ex.exerciseId,
+                      name: ex.name,
+                      equipment: ex.equipment,
+                      formCue: ex.formCue,
+                      note: ex.note || undefined,
+                    })
+                  }
+                />
                 <View style={styles.exerciseTitleWrap}>
                   <Text style={[styles.exerciseName, { color: theme.onSurface }]}>
                     {ex.name}
@@ -1013,6 +1033,8 @@ export default function StrengthWorkoutScreen() {
         }}
         onCancel={() => setFinishPrompt(null)}
       />
+
+      <ExerciseDemoModal demo={demoInfo} onClose={() => setDemoInfo(null)} />
     </SafeAreaView>
   );
 }

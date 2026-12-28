@@ -22,6 +22,12 @@ import Svg, { Circle } from 'react-native-svg';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { SurfaceCard } from '@/components/ui/surface-card';
 import {
+  ExerciseDemoModal,
+  ExerciseThumbnail,
+  type ExerciseDemoInfo,
+} from '@/components/workout/exercise-demo-modal';
+import { hasExerciseIllustration } from '@/constants/exerciseMedia';
+import {
   Fonts,
   FontSizes,
   Radii,
@@ -46,10 +52,9 @@ import { formatClockSec } from '@/services/unitConverter';
 import { useWorkoutStore } from '@/store/workoutStore';
 
 const KEEP_AWAKE_TAG = 'pulsebalance-engine-b';
-const RING_SIZE = 216;
-const RING_STROKE = 14;
-const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const RING_SIZE_LARGE = 216;
+const RING_SIZE_COMPACT = 160;
+const RING_STROKE = 13;
 
 export default function GuidedTimerWorkoutScreen() {
   const theme = useTheme();
@@ -69,6 +74,7 @@ export default function GuidedTimerWorkoutScreen() {
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [finishConfirmVisible, setFinishConfirmVisible] = useState(false);
+  const [demoInfo, setDemoInfo] = useState<ExerciseDemoInfo | null>(null);
   const prevRemainingSecRef = useRef<number>(0);
   const lastTickKeyRef = useRef<string | null>(null);
   const completionPromptedRef = useRef(false);
@@ -378,8 +384,15 @@ export default function GuidedTimerWorkoutScreen() {
   const elapsedSec = getElapsedSec(draft.startedAtMs, 0, nowMs);
   const elapsedProgress = getTimerProgress(remainingMs, phaseTotalSec);
   const remainingRatio = Math.max(0, Math.min(1, 1 - elapsedProgress));
-  const strokeDashoffset = RING_CIRCUMFERENCE * (1 - remainingRatio);
   const ringColor = phase === 'rest' ? theme.primary : pillar.color;
+  const displayExercise = phase === 'rest' ? nextExercise : currentExercise;
+  const showIllustration = Boolean(
+    displayExercise && hasExerciseIllustration(displayExercise.exerciseId)
+  );
+  const ringSize = showIllustration ? RING_SIZE_COMPACT : RING_SIZE_LARGE;
+  const ringRadius = (ringSize - RING_STROKE) / 2;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const strokeDashoffset = ringCircumference * (1 - remainingRatio);
 
   return (
     <SafeAreaView
@@ -481,33 +494,55 @@ export default function GuidedTimerWorkoutScreen() {
           </Text>
         </View>
 
-        <View style={styles.ringWrap}>
-          <Svg width={RING_SIZE} height={RING_SIZE}>
+        {showIllustration && displayExercise ? (
+          <ExerciseThumbnail
+            exerciseId={displayExercise.exerciseId}
+            width={184}
+            showExpandHint
+            onPress={() =>
+              setDemoInfo({
+                exerciseId: displayExercise.exerciseId,
+                name: displayExercise.name,
+                equipment: displayExercise.equipment,
+                formCue: displayExercise.formCue,
+                note: displayExercise.note || undefined,
+              })
+            }
+          />
+        ) : null}
+
+        <View style={[styles.ringWrap, { width: ringSize, height: ringSize }]}>
+          <Svg width={ringSize} height={ringSize}>
             <Circle
-              cx={RING_SIZE / 2}
-              cy={RING_SIZE / 2}
-              r={RING_RADIUS}
+              cx={ringSize / 2}
+              cy={ringSize / 2}
+              r={ringRadius}
               stroke={theme.surfaceContainerHigh}
               strokeWidth={RING_STROKE}
               fill="none"
             />
             <Circle
-              cx={RING_SIZE / 2}
-              cy={RING_SIZE / 2}
-              r={RING_RADIUS}
+              cx={ringSize / 2}
+              cy={ringSize / 2}
+              r={ringRadius}
               stroke={ringColor}
               strokeWidth={RING_STROKE}
               strokeLinecap="round"
-              strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`}
+              strokeDasharray={`${ringCircumference} ${ringCircumference}`}
               strokeDashoffset={strokeDashoffset}
               rotation={-90}
-              origin={`${RING_SIZE / 2}, ${RING_SIZE / 2}`}
+              origin={`${ringSize / 2}, ${ringSize / 2}`}
               fill="none"
             />
           </Svg>
 
           <View style={styles.ringCenterText}>
-            <Text style={[styles.timerDigits, { color: theme.onSurface }]}>
+            <Text
+              style={[
+                styles.timerDigits,
+                { color: theme.onSurface },
+                showIllustration ? { fontSize: 40, lineHeight: 46 } : null,
+              ]}>
               {formatClockSec(remainingSec)}
             </Text>
             <Text
@@ -663,6 +698,8 @@ export default function GuidedTimerWorkoutScreen() {
           completionPromptedRef.current = false;
         }}
       />
+
+      <ExerciseDemoModal demo={demoInfo} onClose={() => setDemoInfo(null)} />
     </SafeAreaView>
   );
 }
@@ -753,8 +790,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   ringWrap: {
-    width: RING_SIZE,
-    height: RING_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
   },

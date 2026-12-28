@@ -1,4 +1,5 @@
 import { Play, X } from 'lucide-react-native';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -9,6 +10,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import {
+  ExerciseDemoModal,
+  ExerciseThumbnail,
+  type ExerciseDemoInfo,
+} from '@/components/workout/exercise-demo-modal';
 
 import {
   Fonts,
@@ -52,6 +59,7 @@ export function RoutinePreviewModal({
   const theme = useTheme();
   const pillars = usePillarColors();
   const insets = useSafeAreaInsets();
+  const [demoInfo, setDemoInfo] = useState<ExerciseDemoInfo | null>(null);
   const activeProgram = details ?? program;
   const pillar = activeProgram ? pillars[activeProgram.pillar4] : pillars.mobility;
   const canStart = Boolean(details && !loading && !error && !starting);
@@ -187,6 +195,20 @@ export function RoutinePreviewModal({
                         numberOfLines={2}>
                         {item.exerciseName}
                       </Text>
+                      <ExerciseThumbnail
+                        exerciseId={item.exerciseId}
+                        width={68}
+                        showExpandHint
+                        onPress={() =>
+                          setDemoInfo({
+                            exerciseId: item.exerciseId,
+                            name: item.exerciseName,
+                            equipment: item.equipment,
+                            formCue: item.formCue,
+                            note: item.notes || undefined,
+                          })
+                        }
+                      />
                     </View>
                     <Text style={[styles.itemRx, { color: theme.onSurface }]}>
                       {prescription}
@@ -245,6 +267,8 @@ export function RoutinePreviewModal({
           </View>
         </View>
       </View>
+
+      <ExerciseDemoModal demo={demoInfo} onClose={() => setDemoInfo(null)} />
     </Modal>
   );
 }
