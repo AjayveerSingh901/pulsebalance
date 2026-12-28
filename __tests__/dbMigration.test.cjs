@@ -118,12 +118,13 @@ describe('runDatabaseMigrations', () => {
     Module._load = origLoad;
   });
 
-  it('upgrades a fresh v0 database through v1 -> v2 -> v3 -> v4', async () => {
+  it('upgrades a fresh v0 database through v1 -> v2 -> v3 -> v4 -> v5', async () => {
     const db = createMockMigrationDb({ userVersion: 0 });
     await runDatabaseMigrations(db);
 
-    assert.equal(db.getVersion(), 4);
+    assert.equal(db.getVersion(), 5);
     assert.equal(db.getColumns('user_settings').has('last_backup_at'), true);
+    assert.equal(db.getColumns('user_settings').has('athlete_style'), true);
     assert.equal(db.getColumns('set_logs').has('is_warmup'), true);
     assert.equal(db.getColumns('set_logs').has('note'), true);
     assert.equal(
@@ -136,7 +137,7 @@ describe('runDatabaseMigrations', () => {
     );
   });
 
-  it('upgrades an existing v1 database to v4 without recreating tables', async () => {
+  it('upgrades an existing v1 database to v5 without recreating tables', async () => {
     const db = createMockMigrationDb({
       userVersion: 1,
       tableColumns: {
@@ -146,8 +147,9 @@ describe('runDatabaseMigrations', () => {
     });
     await runDatabaseMigrations(db);
 
-    assert.equal(db.getVersion(), 4);
+    assert.equal(db.getVersion(), 5);
     assert.equal(db.getColumns('user_settings').has('last_backup_at'), true);
+    assert.equal(db.getColumns('user_settings').has('athlete_style'), true);
     assert.equal(db.getColumns('set_logs').has('is_warmup'), true);
     assert.equal(db.getColumns('set_logs').has('note'), true);
     assert.equal(
@@ -156,16 +158,16 @@ describe('runDatabaseMigrations', () => {
     );
   });
 
-  it('is idempotent when v2/v3 columns already exist or when already at v4', async () => {
+  it('is idempotent when v2/v3/v5 columns already exist or when already at v5', async () => {
     const partialDb = createMockMigrationDb({
       userVersion: 1,
       tableColumns: {
-        user_settings: ['id', 'last_backup_at'],
+        user_settings: ['id', 'last_backup_at', 'athlete_style'],
         set_logs: ['id', 'is_warmup', 'note'],
       },
     });
     await runDatabaseMigrations(partialDb);
-    assert.equal(partialDb.getVersion(), 4);
+    assert.equal(partialDb.getVersion(), 5);
     assert.equal(
       partialDb.executedSql.some((s) => /ALTER\s+TABLE/i.test(s)),
       false

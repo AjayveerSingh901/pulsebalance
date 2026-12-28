@@ -3,7 +3,7 @@ import * as SQLite from 'expo-sqlite';
 import { seedStarterCatalog, syncSeedCatalogInTxn } from '@/db/seed';
 
 const DB_NAME = 'pulsebalance.db';
-const CURRENT_SCHEMA_VERSION = 4;
+const CURRENT_SCHEMA_VERSION = 5;
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -176,6 +176,21 @@ async function migrateToV3(db: SQLite.SQLiteDatabase): Promise<void> {
 async function migrateToV4(db: SQLite.SQLiteDatabase): Promise<void> {
   await db.withExclusiveTransactionAsync(async (txn) => {
     await syncSeedCatalogInTxn(txn);
+    await txn.execAsync('PRAGMA user_version = 4;');
+  });
+}
+
+async function migrateToV5(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const columns = await txn.getAllAsync<{ name: string }>(
+      'PRAGMA table_info(user_settings);'
+    );
+    const hasAthleteStyle = columns.some((c) => c.name === 'athlete_style');
+    if (!hasAthleteStyle) {
+      await txn.execAsync(
+        "ALTER TABLE user_settings ADD COLUMN athlete_style TEXT NOT NULL DEFAULT 'male';"
+      );
+    }
     await txn.execAsync(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION};`);
   });
 }
@@ -197,6 +212,9 @@ export async function runDatabaseMigrations(
   }
   if (currentVersion < 4) {
     await migrateToV4(db);
+  }
+  if (currentVersion < 5) {
+    await migrateToV5(db);
   }
 }
 

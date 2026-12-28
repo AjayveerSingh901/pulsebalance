@@ -2,6 +2,7 @@ import { ensureDefaultSettings, getDb } from '@/db/client';
 import {
   CATEGORY_TO_PILLAR,
   type AppThemeMode,
+  type AthleteStyle,
   type Category9,
   type DistanceUnit,
   type UserSettings,
@@ -18,6 +19,7 @@ interface SettingsRow {
   haptics_enabled: number;
   keep_awake_enabled: number;
   theme: AppThemeMode;
+  athlete_style?: string | null;
   onboarding_done: number;
   favorite_categories_json: string;
   last_backup_at: number | null;
@@ -49,6 +51,7 @@ function mapRow(row: SettingsRow): UserSettings {
     hapticsEnabled: row.haptics_enabled === 1,
     keepAwakeEnabled: row.keep_awake_enabled === 1,
     theme: row.theme,
+    athleteStyle: row.athlete_style === 'female' ? 'female' : 'male',
     onboardingDone: row.onboarding_done === 1,
     favoriteCategories: parseFavoriteCategories(row.favorite_categories_json),
     lastBackupAt:
@@ -112,9 +115,17 @@ export async function updateSettings(patch: SettingsPatch): Promise<UserSettings
           ? patch.lastBackupAt
           : null;
 
+    const nextAthleteStyle: AthleteStyle =
+      patch.athleteStyle !== undefined
+        ? patch.athleteStyle === 'female'
+          ? 'female'
+          : 'male'
+        : current.athleteStyle;
+
     updated = {
       ...current,
       ...patch,
+      athleteStyle: nextAthleteStyle,
       weeklyGoal: Math.min(7, Math.max(1, Math.round(rawGoal))),
       defaultRestSec: Math.min(600, Math.max(0, Math.round(rawRest))),
       lastBackupAt: nextLastBackup,
@@ -132,6 +143,7 @@ export async function updateSettings(patch: SettingsPatch): Promise<UserSettings
         haptics_enabled = ?,
         keep_awake_enabled = ?,
         theme = ?,
+        athlete_style = ?,
         onboarding_done = ?,
         favorite_categories_json = ?,
         last_backup_at = ?,
@@ -146,6 +158,7 @@ export async function updateSettings(patch: SettingsPatch): Promise<UserSettings
         updated.hapticsEnabled ? 1 : 0,
         updated.keepAwakeEnabled ? 1 : 0,
         updated.theme,
+        updated.athleteStyle,
         updated.onboardingDone ? 1 : 0,
         JSON.stringify(updated.favoriteCategories),
         updated.lastBackupAt,

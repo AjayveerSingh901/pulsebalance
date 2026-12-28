@@ -387,7 +387,8 @@ export default function GuidedTimerWorkoutScreen() {
   const ringColor = phase === 'rest' ? theme.primary : pillar.color;
   const displayExercise = phase === 'rest' ? nextExercise : currentExercise;
   const showIllustration = Boolean(
-    displayExercise && hasExerciseIllustration(displayExercise.exerciseId)
+    displayExercise &&
+      hasExerciseIllustration(displayExercise.exerciseId, settings.athleteStyle)
   );
   const ringSize = showIllustration ? RING_SIZE_COMPACT : RING_SIZE_LARGE;
   const ringRadius = (ringSize - RING_STROKE) / 2;

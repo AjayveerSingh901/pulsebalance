@@ -18,6 +18,7 @@ interface BackupSettingsRow {
   haptics_enabled: number;
   keep_awake_enabled: number;
   theme: string;
+  athlete_style?: string;
   onboarding_done: number;
   favorite_categories_json: string;
   last_backup_at?: number | null;
@@ -270,6 +271,9 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
       haptics_enabled: toIntFlag(s.haptics_enabled, 1),
       keep_awake_enabled: toIntFlag(s.keep_awake_enabled, 1),
       theme: s.theme === 'light' ? 'light' : 'dark',
+      ...(s.athlete_style === 'male' || s.athlete_style === 'female'
+        ? { athlete_style: s.athlete_style }
+        : {}),
       onboarding_done: toIntFlag(s.onboarding_done, 1),
       favorite_categories_json: sanitizeFavoriteCategoriesJson(
         s.favorite_categories_json
@@ -445,7 +449,8 @@ export async function createBackupPayload(): Promise<PulseBalanceBackupV1> {
     db.getFirstAsync<BackupSettingsRow>(
       `SELECT weekly_goal, weight_unit, distance_unit, default_rest_sec,
               sound_enabled, haptics_enabled, keep_awake_enabled, theme,
-              onboarding_done, favorite_categories_json, last_backup_at, updated_at
+              athlete_style, onboarding_done, favorite_categories_json,
+              last_backup_at, updated_at
        FROM user_settings WHERE id = 1`
     ),
     db.getAllAsync<BackupExerciseRow>(
@@ -551,15 +556,24 @@ export async function restoreBackupMerge(
     if (backup.data.userSettings) {
       const s = backup.data.userSettings;
       const existingSettings = await txn.getFirstAsync<{
+        athlete_style?: string;
         onboarding_done: number;
         last_backup_at: number | null;
         updated_at: number;
-      }>('SELECT onboarding_done, last_backup_at, updated_at FROM user_settings WHERE id = 1');
+      }>(
+        'SELECT athlete_style, onboarding_done, last_backup_at, updated_at FROM user_settings WHERE id = 1'
+      );
       const incomingBackupAt = s.last_backup_at ?? null;
       const mergedBackupAt =
         existingSettings?.last_backup_at && incomingBackupAt
           ? Math.max(existingSettings.last_backup_at, incomingBackupAt)
           : (existingSettings?.last_backup_at ?? incomingBackupAt);
+      const nextAthleteStyle =
+        s.athlete_style === 'female' || s.athlete_style === 'male'
+          ? s.athlete_style
+          : existingSettings?.athlete_style === 'female'
+            ? 'female'
+            : 'male';
 
       if (!existingSettings || s.updated_at > existingSettings.updated_at) {
         await txn.runAsync(
@@ -572,6 +586,7 @@ export async function restoreBackupMerge(
              haptics_enabled = ?,
              keep_awake_enabled = ?,
              theme = ?,
+             athlete_style = ?,
              onboarding_done = ?,
              favorite_categories_json = ?,
              last_backup_at = ?,
@@ -586,6 +601,7 @@ export async function restoreBackupMerge(
             s.haptics_enabled,
             s.keep_awake_enabled,
             s.theme,
+            nextAthleteStyle,
             existingSettings?.onboarding_done === 1 ? 1 : s.onboarding_done,
             s.favorite_categories_json,
             mergedBackupAt,

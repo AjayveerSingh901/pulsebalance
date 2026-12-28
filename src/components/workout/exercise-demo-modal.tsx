@@ -9,7 +9,9 @@ import {
   TouchTargets,
 } from '@/constants/theme';
 import { getExerciseIllustration } from '@/constants/exerciseMedia';
+import { useOptionalSettings } from '@/context/settings-context';
 import { useTheme } from '@/hooks/use-theme';
+import type { AthleteStyle } from '@/types/workout';
 
 export interface ExerciseDemoInfo {
   exerciseId: string | null;
@@ -22,8 +24,10 @@ export interface ExerciseDemoInfo {
 interface ExerciseThumbnailProps {
   exerciseId: string | null | undefined;
   width?: number;
+  fill?: boolean;
   onPress?: () => void;
   showExpandHint?: boolean;
+  styleOverride?: AthleteStyle;
 }
 
 /**
@@ -33,11 +37,15 @@ interface ExerciseThumbnailProps {
 export function ExerciseThumbnail({
   exerciseId,
   width = 88,
+  fill = false,
   onPress,
   showExpandHint = false,
+  styleOverride,
 }: ExerciseThumbnailProps) {
   const theme = useTheme();
-  const source = getExerciseIllustration(exerciseId);
+  const settingsCtx = useOptionalSettings();
+  const athleteStyle = styleOverride ?? settingsCtx?.settings.athleteStyle ?? 'male';
+  const source = getExerciseIllustration(exerciseId, athleteStyle);
   if (!source) {
     return null;
   }
@@ -47,11 +55,8 @@ export function ExerciseThumbnail({
     <View
       style={[
         styles.thumbFrame,
-        {
-          width,
-          height,
-          borderColor: theme.outlineVariant,
-        },
+        fill ? styles.thumbFill : { width, height },
+        { borderColor: theme.outlineVariant },
       ]}>
       <Image source={source} style={styles.thumbImage} resizeMode="cover" />
       {showExpandHint ? (
@@ -89,7 +94,9 @@ interface ExerciseDemoModalProps {
  */
 export function ExerciseDemoModal({ demo, onClose }: ExerciseDemoModalProps) {
   const theme = useTheme();
-  const source = demo ? getExerciseIllustration(demo.exerciseId) : null;
+  const settingsCtx = useOptionalSettings();
+  const athleteStyle = settingsCtx?.settings.athleteStyle ?? 'male';
+  const source = demo ? getExerciseIllustration(demo.exerciseId, athleteStyle) : null;
 
   return (
     <Modal
@@ -200,6 +207,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#0F1115',
     borderWidth: 1,
+  },
+  thumbFill: {
+    flex: 1,
+    aspectRatio: 16 / 9,
   },
   thumbImage: {
     width: '100%',

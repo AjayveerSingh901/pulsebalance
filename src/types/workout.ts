@@ -16,6 +16,7 @@ export type EngineType = 'set_rep' | 'guided_timer' | 'session_log';
 export type WeightUnit = 'kg' | 'lbs';
 export type DistanceUnit = 'km' | 'miles';
 export type AppThemeMode = 'dark' | 'light';
+export type AthleteStyle = 'male' | 'female';
 export type DifficultyLevel = 'beginner' | 'intermediate' | 'all';
 export type EffortLevel = 'easy' | 'moderate' | 'hard';
 
@@ -59,6 +60,7 @@ export interface UserSettings {
   hapticsEnabled: boolean;
   keepAwakeEnabled: boolean;
   theme: AppThemeMode;
+  athleteStyle: AthleteStyle;
   onboardingDone: boolean;
   favoriteCategories: Category9[];
   lastBackupAt: number | null;

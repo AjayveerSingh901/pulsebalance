@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SettingSwitchRow } from '@/components/ui/setting-switch-row';
 import { SurfaceCard } from '@/components/ui/surface-card';
+import { ExerciseThumbnail } from '@/components/workout/exercise-demo-modal';
 import {
   Fonts,
   FontSizes,
@@ -20,6 +21,7 @@ import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   CATEGORY_LABELS,
   CATEGORY_TO_PILLAR,
+  type AthleteStyle,
   type Category9,
   type DistanceUnit,
   type WeightUnit,
@@ -49,6 +51,11 @@ const DISTANCE_OPTIONS: { value: DistanceUnit; label: string }[] = [
   { value: 'miles', label: 'miles' },
 ];
 
+const ATHLETE_STYLE_OPTIONS: { value: AthleteStyle; label: string }[] = [
+  { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
+];
+
 export default function OnboardingScreen() {
   const theme = useTheme();
   const pillars = usePillarColors();
@@ -60,6 +67,7 @@ export default function OnboardingScreen() {
   const [favorites, setFavorites] = useState<Category9[]>(settings.favoriteCategories);
   const [weightUnit, setWeightUnit] = useState<WeightUnit>(settings.weightUnit);
   const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>(settings.distanceUnit);
+  const [athleteStyle, setAthleteStyle] = useState<AthleteStyle>(settings.athleteStyle);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(settings.soundEnabled);
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(settings.hapticsEnabled);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -92,6 +100,7 @@ export default function OnboardingScreen() {
           favoriteCategories: favorites,
           weightUnit,
           distanceUnit,
+          athleteStyle,
           soundEnabled,
           hapticsEnabled,
           onboardingDone: true,
@@ -253,6 +262,28 @@ export default function OnboardingScreen() {
                 value={distanceUnit}
                 onChange={setDistanceUnit}
               />
+
+              <Text style={[styles.cardLabel, { color: theme.onSurface, marginTop: 6 }]}>
+                Illustration Style
+              </Text>
+              <SegmentedControl
+                options={ATHLETE_STYLE_OPTIONS}
+                value={athleteStyle}
+                onChange={setAthleteStyle}
+                labelFont="body"
+              />
+              <View style={styles.stylePreviewRow}>
+                <ExerciseThumbnail
+                  exerciseId="seed-ex-pushup"
+                  fill
+                  styleOverride={athleteStyle}
+                />
+                <ExerciseThumbnail
+                  exerciseId="seed-ex-downward-dog"
+                  fill
+                  styleOverride={athleteStyle}
+                />
+              </View>
             </SurfaceCard>
 
             <SurfaceCard>
@@ -417,6 +448,12 @@ const styles = StyleSheet.create({
   cardLabel: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: FontSizes.titleSm,
+  },
+  stylePreviewRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 12,
+    marginTop: 4,
   },
   divider: {
     height: 1,

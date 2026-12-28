@@ -130,6 +130,7 @@ describe('backupService', () => {
 
     assert.equal(parsed.data.userSettings.weekly_goal, 7);
     assert.equal(parsed.data.userSettings.default_rest_sec, 0);
+    assert.equal(parsed.data.userSettings.athlete_style, undefined);
     assert.equal(parsed.data.userSettings.favorite_categories_json, '["yoga"]');
     assert.equal(parsed.data.customPrograms[0].pillar_4, 'mobility');
     assert.equal(parsed.data.customPrograms[0].difficulty, 'all');
@@ -165,5 +166,25 @@ describe('backupService', () => {
     });
     const sessInsert = dbOps.find((op) => op.sql.includes('workout_sessions'));
     assert.equal(sessInsert.params[1], null);
+  });
+
+  it('preserves explicit female athlete_style and rejects invalid values', () => {
+    const female = parseBackupPayload(
+      JSON.stringify({
+        app: 'pulsebalance',
+        schemaVersion: 1,
+        data: { userSettings: { athlete_style: 'female' } },
+      })
+    );
+    assert.equal(female.data.userSettings.athlete_style, 'female');
+
+    const bad = parseBackupPayload(
+      JSON.stringify({
+        app: 'pulsebalance',
+        schemaVersion: 1,
+        data: { userSettings: { athlete_style: 'robot' } },
+      })
+    );
+    assert.equal(bad.data.userSettings.athlete_style, undefined);
   });
 });

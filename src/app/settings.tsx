@@ -28,6 +28,7 @@ import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SettingSwitchRow } from '@/components/ui/setting-switch-row';
 import { SurfaceCard } from '@/components/ui/surface-card';
+import { ExerciseThumbnail } from '@/components/workout/exercise-demo-modal';
 import { Fonts, FontSizes, Radii, Spacing, TouchTargets } from '@/constants/theme';
 import { useSettings } from '@/context/settings-context';
 import { usePillarColors, useTheme } from '@/hooks/use-theme';
@@ -43,7 +44,12 @@ import {
   requestExactAlarmPermission,
   triggerHaptic,
 } from '@/services/timerService';
-import type { AppThemeMode, DistanceUnit, WeightUnit } from '@/types/workout';
+import type {
+  AppThemeMode,
+  AthleteStyle,
+  DistanceUnit,
+  WeightUnit,
+} from '@/types/workout';
 
 const FEEDBACK_EMAIL = 'pulsebalance.in@gmail.com';
 const PRIVACY_POLICY_URL =
@@ -64,6 +70,11 @@ const DISTANCE_OPTIONS: { value: DistanceUnit; label: string }[] = [
 const THEME_OPTIONS: { value: AppThemeMode; label: string }[] = [
   { value: 'dark', label: 'OLED Dark' },
   { value: 'light', label: 'Light' },
+];
+
+const ATHLETE_STYLE_OPTIONS: { value: AthleteStyle; label: string }[] = [
+  { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
 ];
 
 export default function SettingsScreen() {
@@ -509,6 +520,35 @@ export default function SettingsScreen() {
             onChange={(mode) => void applyPatch({ theme: mode })}
             labelFont="body"
           />
+
+          <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
+
+          <View style={styles.rowTextWrap}>
+            <Text style={[styles.label, { color: theme.onSurface }]}>
+              Illustration Style
+            </Text>
+            <Text style={[styles.subLabel, { color: theme.onSurfaceVariant }]}>
+              Choose the athlete shown in exercise diagrams
+            </Text>
+          </View>
+          <SegmentedControl
+            options={ATHLETE_STYLE_OPTIONS}
+            value={settings.athleteStyle}
+            onChange={(style) => void applyPatch({ athleteStyle: style })}
+            labelFont="body"
+          />
+          <View style={styles.stylePreviewRow}>
+            <ExerciseThumbnail
+              exerciseId="seed-ex-pushup"
+              fill
+              styleOverride={settings.athleteStyle}
+            />
+            <ExerciseThumbnail
+              exerciseId="seed-ex-downward-dog"
+              fill
+              styleOverride={settings.athleteStyle}
+            />
+          </View>
         </SurfaceCard>
 
         {/* Backup & Setup */}
@@ -744,6 +784,12 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
+  },
+  stylePreviewRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 12,
+    marginTop: 4,
   },
   restWrap: {
     flexDirection: 'row',

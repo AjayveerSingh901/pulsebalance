@@ -45,5 +45,9 @@ example
 /ios
 /android
 
+# raw exercise illustration backups (keep only optimized 640x360 JPGs in git)
+assets/exercises/raw/
+assets/exercises/female/raw/
+
 # IDE
 .idea/
