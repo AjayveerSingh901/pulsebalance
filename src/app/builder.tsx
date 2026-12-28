@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  BackHandler,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -21,6 +22,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -181,6 +183,22 @@ export default function CustomTemplateBuilderScreen() {
   const [sessionDurationMin, setSessionDurationMin] = useState('30');
   const [items, setItems] = useState<BuilderItem[]>([]);
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [discardConfirmVisible, setDiscardConfirmVisible] = useState(false);
+  const isDirty =
+    title.trim().length > 0 ||
+    description.trim().length > 0 ||
+    items.length > 0;
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (isDirty) {
+        setDiscardConfirmVisible(true);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [isDirty]);
   const [saving, setSaving] = useState(false);
 
   const pillar = pillars[CATEGORY_TO_PILLAR[category]];
@@ -363,7 +381,9 @@ export default function CustomTemplateBuilderScreen() {
       {/* Top Bar */}
       <View style={[styles.topBar, { borderBottomColor: theme.outlineVariant }]}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() =>
+            isDirty ? setDiscardConfirmVisible(true) : router.back()
+          }
           accessibilityLabel="Go Back"
           style={({ pressed }) => [
             styles.backBtn,
@@ -732,6 +752,20 @@ export default function CustomTemplateBuilderScreen() {
         defaultEngineType={engineType}
         onClose={() => setPickerVisible(false)}
         onSelect={handleAddExercise}
+      />
+
+      <ConfirmModal
+        visible={discardConfirmVisible}
+        title="Discard Template?"
+        message="Your unsaved custom template changes will be lost."
+        confirmLabel="Discard"
+        cancelLabel="Keep Editing"
+        destructive
+        onConfirm={() => {
+          setDiscardConfirmVisible(false);
+          router.back();
+        }}
+        onCancel={() => setDiscardConfirmVisible(false)}
       />
     </SafeAreaView>
   );

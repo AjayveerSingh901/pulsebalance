@@ -102,6 +102,7 @@ export function ExerciseDemoModal({ demo, onClose }: ExerciseDemoModalProps) {
     <Modal
       visible={demo !== null && source !== null}
       transparent
+      statusBarTranslucent
       animationType="fade"
       onRequestClose={onClose}>
       <View style={styles.backdrop}>

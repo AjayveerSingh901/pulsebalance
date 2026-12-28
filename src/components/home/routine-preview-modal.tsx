@@ -60,20 +60,27 @@ export function RoutinePreviewModal({
   const pillars = usePillarColors();
   const insets = useSafeAreaInsets();
   const [demoInfo, setDemoInfo] = useState<ExerciseDemoInfo | null>(null);
+  const activeDemo = visible ? demoInfo : null;
+  const handleClose = () => {
+    setDemoInfo(null);
+    onClose();
+  };
   const activeProgram = details ?? program;
   const pillar = activeProgram ? pillars[activeProgram.pillar4] : pillars.mobility;
   const canStart = Boolean(details && !loading && !error && !starting);
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}>
+    <>
+      <Modal
+        visible={visible}
+        transparent
+        statusBarTranslucent
+        animationType="slide"
+        onRequestClose={handleClose}>
       <View style={styles.backdrop}>
         <Pressable
           style={StyleSheet.absoluteFill}
-          onPress={onClose}
+          onPress={handleClose}
           accessibilityLabel="Dismiss Routine Preview"
         />
         <View
@@ -267,9 +274,10 @@ export function RoutinePreviewModal({
           </View>
         </View>
       </View>
+      </Modal>
 
-      <ExerciseDemoModal demo={demoInfo} onClose={() => setDemoInfo(null)} />
-    </Modal>
+      <ExerciseDemoModal demo={activeDemo} onClose={() => setDemoInfo(null)} />
+    </>
   );
 }
 

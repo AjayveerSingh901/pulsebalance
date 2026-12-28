@@ -140,10 +140,26 @@ describe('timerService', () => {
     assert.equal(state.scheduled[1].req.trigger.channelId, 'timer-alerts-sound');
     assert.equal(state.scheduled[1].req.trigger.delivery, 'alarmClock');
     assert.equal(state.scheduled[1].req.content.priority, 'max');
-    assert.equal(state.channels.length, 2);
+    assert.equal(state.channels.length, 4);
     assert.equal(state.channels[0].config.importance, 4);
     assert.equal(state.channels[0].config.sound, 'cue_chime.wav');
+    assert.equal(state.channels[0].config.enableVibrate, true);
     assert.equal(state.channels[1].config.sound, null);
+    assert.equal(state.channels[1].config.enableVibrate, true);
+    assert.equal(state.channels[2].config.sound, 'cue_chime.wav');
+    assert.equal(state.channels[2].config.enableVibrate, false);
+    assert.equal(state.channels[3].config.sound, null);
+    assert.equal(state.channels[3].config.enableVibrate, false);
+    assert.equal(state.scheduled[0].req.identifier, 'pb-timer-rest');
+    assert.equal(state.scheduled[1].req.identifier, 'pb-timer-guided');
+
+    await timer.scheduleTimerAlert('rest', now + 20_000, 'NoVib', 'Sound only', {
+      sound: true,
+      haptics: false,
+    });
+    const noVib = state.scheduled[state.scheduled.length - 1];
+    assert.equal(noVib.req.trigger.channelId, 'timer-alerts-sound-novib');
+    assert.deepEqual(noVib.req.content.vibrate, []);
 
     await timer.cancelAllTimerAlerts();
     assert.ok(state.canceled.includes('notif-1'));

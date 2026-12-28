@@ -17,7 +17,13 @@ export type HapticKind = 'tap' | 'complete' | 'warning';
 
 export const TIMER_CHANNEL_SOUND_ID = 'timer-alerts-sound';
 export const TIMER_CHANNEL_SILENT_ID = 'timer-alerts-silent';
+export const TIMER_CHANNEL_SOUND_NOVIB_ID = 'timer-alerts-sound-novib';
+export const TIMER_CHANNEL_SILENT_NOVIB_ID = 'timer-alerts-silent-novib';
 const TIMER_VIBRATION_PATTERN = [0, 250, 150, 250];
+const FIXED_ALERT_IDS: Record<TimerAlertSlot, string> = {
+  rest: 'pb-timer-rest',
+  guided: 'pb-timer-guided',
+};
 
 const CUE_CHIME_SOURCE = require('../../assets/sounds/cue_chime.wav');
 const TICK_BEEP_SOURCE = require('../../assets/sounds/tick_beep.wav');
@@ -122,6 +128,24 @@ export async function ensureNotificationChannels(): Promise<void> {
         lightColor: '#C8F550',
         lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
       });
+      await Notifications.setNotificationChannelAsync(TIMER_CHANNEL_SOUND_NOVIB_ID, {
+        name: 'Workout Timers (Sound Only)',
+        importance: AndroidImportance.HIGH,
+        sound: 'cue_chime.wav',
+        enableVibrate: false,
+        enableLights: true,
+        lightColor: '#C8F550',
+        lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+      });
+      await Notifications.setNotificationChannelAsync(TIMER_CHANNEL_SILENT_NOVIB_ID, {
+        name: 'Workout Timers (Silent)',
+        importance: AndroidImportance.HIGH,
+        sound: null,
+        enableVibrate: false,
+        enableLights: true,
+        lightColor: '#C8F550',
+        lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+      });
     })().catch(() => {
       notificationChannelsPromise = null;
     });
@@ -192,15 +216,19 @@ export async function ensureNotificationPermission(): Promise<boolean> {
 }
 
 async function cancelStoredAlert(slot: TimerAlertSlot): Promise<void> {
-  const existingId = scheduledIds[slot];
+  const existingId = scheduledIds[slot] ?? FIXED_ALERT_IDS[slot];
   delete scheduledIds[slot];
-  if (!existingId) {
-    return;
-  }
   try {
     await Notifications.cancelScheduledNotificationAsync(existingId);
   } catch {
     // Ignore already-delivered or canceled notification errors
+  }
+  if (existingId !== FIXED_ALERT_IDS[slot]) {
+    try {
+      await Notifications.cancelScheduledNotificationAsync(FIXED_ALERT_IDS[slot]);
+    } catch {
+      // Ignore missing fixed ID
+    }
   }
 }
 
@@ -218,7 +246,7 @@ export async function scheduleTimerAlert(
   targetEndMs: number | null,
   title: string,
   body: string,
-  options?: { sound?: boolean }
+  options?: { sound?: boolean; haptics?: boolean }
 ): Promise<void> {
   const gen = ++slotGenerations[slot];
   await cancelStoredAlert(slot);
@@ -238,16 +266,26 @@ export async function scheduleTimerAlert(
     return;
   }
   const wantSound = options?.sound ?? true;
+  const wantHaptics = options?.haptics ?? true;
   const isAndroid = Platform.OS === 'android';
-  const channelId = wantSound ? TIMER_CHANNEL_SOUND_ID : TIMER_CHANNEL_SILENT_ID;
+  const channelId = wantSound
+    ? wantHaptics
+      ? TIMER_CHANNEL_SOUND_ID
+      : TIMER_CHANNEL_SOUND_NOVIB_ID
+    : wantHaptics
+      ? TIMER_CHANNEL_SILENT_ID
+      : TIMER_CHANNEL_SILENT_NOVIB_ID;
   const canUseExact = isAndroid ? await isExactAlarmPermissionGranted() : false;
+  if (gen !== slotGenerations[slot]) {
+    return;
+  }
   const content: Notifications.NotificationContentInput = {
     title,
     body,
     sound: wantSound ? 'cue_chime.wav' : false,
     ...(isAndroid
       ? {
-          vibrate: TIMER_VIBRATION_PATTERN,
+          ...(wantHaptics ? { vibrate: TIMER_VIBRATION_PATTERN } : { vibrate: [] }),
           priority: Notifications.AndroidNotificationPriority.MAX,
           color: '#C8F550',
         }
@@ -260,28 +298,38 @@ export async function scheduleTimerAlert(
   };
 
   try {
+    const identifier = FIXED_ALERT_IDS[slot];
     let id: string;
     if (canUseExact) {
       try {
         id = await Notifications.scheduleNotificationAsync({
+          identifier,
           content,
           trigger: { ...baseTrigger, delivery: 'alarmClock' },
         });
       } catch {
+        if (gen !== slotGenerations[slot]) {
+          return;
+        }
         // Fallback to standard OS-scheduled alert if exact alarm is revoked/unavailable
         id = await Notifications.scheduleNotificationAsync({
+          identifier,
           content,
           trigger: baseTrigger,
         });
       }
     } else {
       id = await Notifications.scheduleNotificationAsync({
+        identifier,
         content,
         trigger: baseTrigger,
       });
     }
     if (gen !== slotGenerations[slot]) {
-      await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+      // Only cancel non-fixed IDs here so a stale call never wipes a newer fixed-ID alert.
+      if (id !== identifier) {
+        await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+      }
       return;
     }
     scheduledIds[slot] = id;
@@ -326,10 +374,18 @@ async function playCachedPlayer(kind: 'chime' | 'beep'): Promise<void> {
   } catch {
     // Drop possibly invalidated native player so next chime recreates it cleanly
     if (kind === 'chime') {
-      chimePlayer?.remove?.();
+      try {
+        chimePlayer?.remove?.();
+      } catch {
+        // Ignore invalidated native handle cleanup errors
+      }
       chimePlayer = null;
     } else {
-      beepPlayer?.remove?.();
+      try {
+        beepPlayer?.remove?.();
+      } catch {
+        // Ignore invalidated native handle cleanup errors
+      }
       beepPlayer = null;
     }
   }

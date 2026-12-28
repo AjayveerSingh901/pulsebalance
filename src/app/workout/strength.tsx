@@ -218,6 +218,7 @@ export default function StrengthWorkoutScreen() {
   const prevRestSecRef = useRef(0);
   const restTargetEndMsRef = useRef<number | null>(null);
   const silentExpiryTargetRef = useRef<number | null>(null);
+  const wasBackgroundedBeforeExpiryRef = useRef<number | null>(null);
 
   const hasDraft = draft !== null;
 
@@ -237,6 +238,7 @@ export default function StrengthWorkoutScreen() {
     restTargetEndMsRef.current = restTargetEndMs;
     if (restTargetEndMs === null) {
       silentExpiryTargetRef.current = null;
+      wasBackgroundedBeforeExpiryRef.current = null;
     }
   }, [restTargetEndMs]);
 
@@ -248,12 +250,12 @@ export default function StrengthWorkoutScreen() {
         restTargetEndMs,
         'Rest Complete',
         'Time for your next set!',
-        { sound: settings.soundEnabled }
+        { sound: settings.soundEnabled, haptics: settings.hapticsEnabled }
       );
       return;
     }
     void cancelTimerAlert('rest');
-  }, [restTargetEndMs, settings.soundEnabled]);
+  }, [restTargetEndMs, settings.soundEnabled, settings.hapticsEnabled]);
 
   // Background flush + foreground timestamp resync + 1s UI tick
   useEffect(() => {
@@ -267,8 +269,12 @@ export default function StrengthWorkoutScreen() {
         if (restTargetEndMsRef.current !== null && now >= restTargetEndMsRef.current) {
           silentExpiryTargetRef.current = restTargetEndMsRef.current;
         }
+        wasBackgroundedBeforeExpiryRef.current = null;
         setNowMs(now);
       } else {
+        if (restTargetEndMsRef.current !== null) {
+          wasBackgroundedBeforeExpiryRef.current = restTargetEndMsRef.current;
+        }
         void flushDraftPersistence();
       }
     });
@@ -290,9 +296,12 @@ export default function StrengthWorkoutScreen() {
     const prev = prevRestSecRef.current;
     prevRestSecRef.current = remainingRestSec;
     if (remainingRestSec === 0 && restTargetEndMs !== null) {
-      const alreadyHandledInBg = silentExpiryTargetRef.current === restTargetEndMs;
+      const alreadyHandledInBg =
+        silentExpiryTargetRef.current === restTargetEndMs ||
+        wasBackgroundedBeforeExpiryRef.current === restTargetEndMs;
       if (alreadyHandledInBg) {
         silentExpiryTargetRef.current = null;
+        wasBackgroundedBeforeExpiryRef.current = null;
       }
       if (prev > 0) {
         const shouldAlert =
@@ -725,7 +734,7 @@ export default function StrengthWorkoutScreen() {
                           <View style={[styles.prChip, { backgroundColor: theme.primary }]}>
                             <Trophy color={theme.onPrimary} size={10} />
                             <Text style={[styles.prChipText, { color: theme.onPrimary }]}>
-                              PR
+                              UP
                             </Text>
                           </View>
                         ) : null}
@@ -793,6 +802,7 @@ export default function StrengthWorkoutScreen() {
               {/* Card Set Actions */}
               <View style={styles.cardActions}>
                 <Pressable
+                  disabled={saving}
                   onPress={() => addSet(exIdx)}
                   style={({ pressed }) => [
                     styles.cardActionBtn,
@@ -843,6 +853,7 @@ export default function StrengthWorkoutScreen() {
 
                 {ex.sets.length > 1 ? (
                   <Pressable
+                    disabled={saving}
                     onPress={() => removeSet(exIdx, ex.sets.length - 1)}
                     accessibilityLabel={`Remove last set from ${ex.name}`}
                     style={({ pressed }) => [
@@ -908,6 +919,7 @@ export default function StrengthWorkoutScreen() {
 
               <View style={styles.restControls}>
                 <Pressable
+                  disabled={saving}
                   onPress={() => adjustRestTimer(-15)}
                   style={({ pressed }) => [
                     styles.restChipBtn,
@@ -922,6 +934,7 @@ export default function StrengthWorkoutScreen() {
                 </Pressable>
 
                 <Pressable
+                  disabled={saving}
                   onPress={() => adjustRestTimer(15)}
                   style={({ pressed }) => [
                     styles.restChipBtn,
@@ -936,6 +949,7 @@ export default function StrengthWorkoutScreen() {
                 </Pressable>
 
                 <Pressable
+                  disabled={saving}
                   onPress={skipRestTimer}
                   style={({ pressed }) => [
                     styles.restChipBtn,
@@ -968,6 +982,7 @@ export default function StrengthWorkoutScreen() {
                 </Text>
               </View>
               <Pressable
+                disabled={saving}
                 onPress={() => startRestTimer(draft.defaultRestSec)}
                 style={({ pressed }) => [
                   styles.restStartChip,

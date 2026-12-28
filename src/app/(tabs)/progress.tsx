@@ -466,7 +466,11 @@ export default function ProgressScreen() {
             <View style={styles.statsRow}>
               <SurfaceCard style={styles.statCard}>
                 <Activity color={pillars.strength.color} size={18} />
-                <Text style={[styles.statValue, { color: theme.onSurface }]}>
+                <Text
+                  style={[styles.statValue, { color: theme.onSurface }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}>
                   {stats.totalWorkouts}
                 </Text>
                 <Text
@@ -477,7 +481,11 @@ export default function ProgressScreen() {
 
               <SurfaceCard style={styles.statCard}>
                 <Clock color={theme.primary} size={18} />
-                <Text style={[styles.statValue, { color: theme.onSurface }]}>
+                <Text
+                  style={[styles.statValue, { color: theme.onSurface }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}>
                   {formatDurationLabel(stats.totalDurationSec)}
                 </Text>
                 <Text
@@ -490,7 +498,11 @@ export default function ProgressScreen() {
             <View style={styles.statsRow}>
               <SurfaceCard style={styles.statCard}>
                 <Route color={pillars.cardio.color} size={18} />
-                <Text style={[styles.statValue, { color: theme.onSurface }]}>
+                <Text
+                  style={[styles.statValue, { color: theme.onSurface }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}>
                   {formatDistance(
                     stats.totalDistanceMeters,
                     settings.distanceUnit
@@ -504,7 +516,11 @@ export default function ProgressScreen() {
 
               <SurfaceCard style={styles.statCard}>
                 <Trophy color={pillars.sports.color} size={18} />
-                <Text style={[styles.statValue, { color: theme.onSurface }]}>
+                <Text
+                  style={[styles.statValue, { color: theme.onSurface }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}>
                   {stats.totalPrs}
                 </Text>
                 <Text

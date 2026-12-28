@@ -133,6 +133,7 @@ export default function GuidedTimerWorkoutScreen() {
 
   const targetEndMsRef = useRef<number | null>(null);
   const silentExpiryTargetRef = useRef<number | null>(null);
+  const wasBackgroundedBeforeExpiryRef = useRef<number | null>(null);
 
   // 250ms smooth foreground tick + AppState background flush / foreground resync
   useEffect(() => {
@@ -146,8 +147,12 @@ export default function GuidedTimerWorkoutScreen() {
         if (targetEndMsRef.current !== null && now >= targetEndMsRef.current) {
           silentExpiryTargetRef.current = targetEndMsRef.current;
         }
+        wasBackgroundedBeforeExpiryRef.current = null;
         setNowMs(now);
       } else {
+        if (targetEndMsRef.current !== null) {
+          wasBackgroundedBeforeExpiryRef.current = targetEndMsRef.current;
+        }
         void flushDraftPersistence();
       }
     });
@@ -167,6 +172,7 @@ export default function GuidedTimerWorkoutScreen() {
     targetEndMsRef.current = targetEndMs;
     if (targetEndMs === null) {
       silentExpiryTargetRef.current = null;
+      wasBackgroundedBeforeExpiryRef.current = null;
     }
   }, [targetEndMs]);
 
@@ -192,6 +198,7 @@ export default function GuidedTimerWorkoutScreen() {
 
       void scheduleTimerAlert('guided', targetEndMs, notifTitle, notifBody, {
         sound: settings.soundEnabled,
+        haptics: settings.hapticsEnabled,
       });
       return;
     }
@@ -203,6 +210,7 @@ export default function GuidedTimerWorkoutScreen() {
     currentExerciseRestSec,
     nextExerciseName,
     settings.soundEnabled,
+    settings.hapticsEnabled,
   ]);
 
   const executeSaveWorkout = useCallback(async () => {
@@ -248,9 +256,12 @@ export default function GuidedTimerWorkoutScreen() {
 
     if (prev > 0 && remainingSec === 0) {
       const alreadyHandledInBg =
-        targetEndMs !== null && silentExpiryTargetRef.current === targetEndMs;
+        targetEndMs !== null &&
+        (silentExpiryTargetRef.current === targetEndMs ||
+          wasBackgroundedBeforeExpiryRef.current === targetEndMs);
       if (alreadyHandledInBg) {
         silentExpiryTargetRef.current = null;
+        wasBackgroundedBeforeExpiryRef.current = null;
       }
       const shouldAlert =
         !alreadyHandledInBg &&

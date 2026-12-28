@@ -131,6 +131,16 @@ export default function ActivitiesScreen() {
   const [selectedCategory, setSelectedCategory] = useState<'all' | Category9>('all');
   const [selectedPillar, setSelectedPillar] = useState<Pillar4 | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [lastEngineParam, setLastEngineParam] = useState<string | undefined>(rawEngineParam);
+
+  if (lastEngineParam !== rawEngineParam) {
+    setLastEngineParam(rawEngineParam);
+    if (rawEngineParam) {
+      setSelectedCategory('all');
+      setSelectedPillar(null);
+      setSearchQuery('');
+    }
+  }
 
   const selectedEngine: EngineType | null =
     rawEngineParam === 'guided_timer' ||

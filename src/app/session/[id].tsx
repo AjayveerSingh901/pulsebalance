@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -204,7 +205,13 @@ export default function SessionDetailScreen() {
   const [mutating, setMutating] = useState(false);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [repeatConfirmVisible, setRepeatConfirmVisible] = useState(false);
+  const [discardEditConfirmVisible, setDiscardEditConfirmVisible] = useState(false);
   const [savedTemplateTitle, setSavedTemplateTitle] = useState<string | null>(null);
+  const [noticeModal, setNoticeModal] = useState<{
+    title: string;
+    message: string;
+    onDone?: () => void;
+  } | null>(null);
 
   const [titleDraft, setTitleDraft] = useState('');
   const [durationMinDraft, setDurationMinDraft] = useState('');
@@ -316,35 +323,53 @@ export default function SessionDetailScreen() {
     setEditing(true);
   }, [session, distanceUnit, weightUnit]);
 
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (editing) {
+        setDiscardEditConfirmVisible(true);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [editing]);
+
   const handleSaveEdits = useCallback(async () => {
     if (!session || mutating) {
       return;
     }
     const trimmedTitle = titleDraft.trim();
     if (!trimmedTitle) {
-      Alert.alert('Title Required', 'Enter a name for this workout session.');
+      setNoticeModal({ title: 'Title Required', message: 'Enter a name for this workout session.' });
       return;
     }
 
     let nextDurationSec = session.durationSec;
-    if (
-      durationMinDraft.trim() !== initialDurationMinStr &&
-      durationMinDraft.trim()
-    ) {
-      const parsedMin = Number(durationMinDraft.trim());
+    const trimmedDur = durationMinDraft.trim();
+    if (trimmedDur !== initialDurationMinStr) {
+      if (!trimmedDur || trimmedDur === '.') {
+        setNoticeModal({ title: 'Invalid Duration', message: 'Enter at least 1 minute.' });
+        return;
+      }
+      const parsedMin = Number(trimmedDur);
       if (!Number.isFinite(parsedMin) || parsedMin <= 0) {
-        Alert.alert('Invalid Duration', 'Enter at least 1 minute.');
+        setNoticeModal({ title: 'Invalid Duration', message: 'Enter at least 1 minute.' });
         return;
       }
       nextDurationSec = Math.round(parsedMin * 60);
     }
 
     let nextDistanceMeters: number | null = session.distanceMeters;
-    if (distanceDraft.trim() !== initialDistanceStr) {
-      if (distanceDraft.trim() && distanceDraft.trim() !== '.') {
-        const parsedDist = Number(distanceDraft.trim());
+    const trimmedDist = distanceDraft.trim();
+    if (trimmedDist !== initialDistanceStr) {
+      if (trimmedDist === '.') {
+        setNoticeModal({ title: 'Invalid Distance', message: 'Enter a valid non-negative distance.' });
+        return;
+      }
+      if (trimmedDist) {
+        const parsedDist = Number(trimmedDist);
         if (!Number.isFinite(parsedDist) || parsedDist < 0) {
-          Alert.alert('Invalid Distance', 'Enter a valid non-negative distance.');
+          setNoticeModal({ title: 'Invalid Distance', message: 'Enter a valid non-negative distance.' });
           return;
         }
         nextDistanceMeters =
@@ -364,13 +389,20 @@ export default function SessionDetailScreen() {
         const trimmedW = d.weightStr.trim();
         let nextWeightKg: number | null = d.originalWeightKg;
         if (trimmedW !== d.initialWeightStr) {
-          if (trimmedW && trimmedW !== '.') {
+          if (trimmedW === '.') {
+            setNoticeModal({
+              title: 'Invalid Weight',
+              message: `Enter a valid non-negative weight for ${s.exerciseNameSnap} set ${s.setNumber}.`,
+            });
+            return;
+          }
+          if (trimmedW) {
             const parsedW = Number(trimmedW);
             if (!Number.isFinite(parsedW) || parsedW < 0) {
-              Alert.alert(
-                'Invalid Weight',
-                `Enter a valid non-negative weight for ${s.exerciseNameSnap} set ${s.setNumber}.`
-              );
+              setNoticeModal({
+                title: 'Invalid Weight',
+                message: `Enter a valid non-negative weight for ${s.exerciseNameSnap} set ${s.setNumber}.`,
+              });
               return;
             }
             nextWeightKg = parsedW > 0 ? toCanonicalKg(parsedW, weightUnit) : null;
@@ -386,18 +418,28 @@ export default function SessionDetailScreen() {
         let nextReps: number | null = d.originalReps;
         if (!isTimedHoldOnly) {
           const trimmedR = d.repsStr.trim();
-          if (trimmedR) {
+          if (!trimmedR) {
+            if (d.isCompleted) {
+              setNoticeModal({
+                title: 'Invalid Reps',
+                message: `Enter at least 1 rep for completed set ${s.setNumber} of ${s.exerciseNameSnap}.`,
+              });
+              return;
+            }
+            nextReps = null;
+          } else {
             const parsedR = Number(trimmedR);
-            if (!Number.isFinite(parsedR) || parsedR < 0) {
-              Alert.alert(
-                'Invalid Reps',
-                `Enter a valid rep count for ${s.exerciseNameSnap} set ${s.setNumber}.`
-              );
+            const minReps = d.isCompleted ? 1 : 0;
+            if (!Number.isFinite(parsedR) || parsedR < minReps) {
+              setNoticeModal({
+                title: 'Invalid Reps',
+                message: d.isCompleted
+                  ? `Enter at least 1 rep for completed set ${s.setNumber} of ${s.exerciseNameSnap}.`
+                  : `Enter a valid rep count for ${s.exerciseNameSnap} set ${s.setNumber}.`,
+              });
               return;
             }
             nextReps = Math.round(parsedR);
-          } else {
-            nextReps = null;
           }
         }
 
@@ -500,11 +542,12 @@ export default function SessionDetailScreen() {
           : '/workout/strength';
 
     if (skippedCount > 0) {
-      Alert.alert(
-        'Some Exercises Skipped',
-        `${skippedCount} removed ${skippedCount === 1 ? 'exercise was' : 'exercises were'} skipped because ${skippedCount === 1 ? 'it is' : 'they are'} no longer in your library.`,
-        [{ text: 'OK' }]
-      );
+      setNoticeModal({
+        title: 'Some Exercises Skipped',
+        message: `${skippedCount} removed ${skippedCount === 1 ? 'exercise was' : 'exercises were'} skipped because ${skippedCount === 1 ? 'it is' : 'they are'} no longer in your library.`,
+        onDone: () => router.push(targetRoute),
+      });
+      return;
     }
 
     router.push(targetRoute);
@@ -685,7 +728,9 @@ export default function SessionDetailScreen() {
       {/* Top Bar */}
       <View style={[styles.topBar, { borderBottomColor: theme.outlineVariant }]}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() =>
+            editing ? setDiscardEditConfirmVisible(true) : router.back()
+          }
           accessibilityLabel="Go Back"
           style={({ pressed }) => [
             styles.iconBtn,
@@ -705,7 +750,9 @@ export default function SessionDetailScreen() {
         {session ? (
           <Pressable
             disabled={mutating}
-            onPress={() => (editing ? setEditing(false) : enterEditMode())}
+            onPress={() =>
+              editing ? setDiscardEditConfirmVisible(true) : enterEditMode()
+            }
             accessibilityLabel={editing ? 'Cancel Editing' : 'Edit Session'}
             style={({ pressed }) => [
               styles.iconBtn,
@@ -1617,6 +1664,38 @@ export default function SessionDetailScreen() {
           router.push('/(tabs)/activities');
         }}
         onCancel={() => setSavedTemplateTitle(null)}
+      />
+
+      <ConfirmModal
+        visible={discardEditConfirmVisible}
+        title="Discard Unsaved Edits?"
+        message="Your changes to this session haven't been saved yet."
+        confirmLabel="Discard"
+        cancelLabel="Keep Editing"
+        destructive
+        onConfirm={() => {
+          setDiscardEditConfirmVisible(false);
+          setEditing(false);
+        }}
+        onCancel={() => setDiscardEditConfirmVisible(false)}
+      />
+
+      <ConfirmModal
+        visible={noticeModal !== null}
+        title={noticeModal?.title ?? ''}
+        message={noticeModal?.message ?? ''}
+        confirmLabel="OK"
+        cancelLabel={null}
+        onConfirm={() => {
+          const done = noticeModal?.onDone;
+          setNoticeModal(null);
+          done?.();
+        }}
+        onCancel={() => {
+          const done = noticeModal?.onDone;
+          setNoticeModal(null);
+          done?.();
+        }}
       />
     </SafeAreaView>
   );

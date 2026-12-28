@@ -239,6 +239,7 @@ export default function HomeScreen() {
         useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
       if (existing) {
         const captured = previewDetails;
+        closeRoutinePreview();
         setConfirmState({
           title: 'Replace Unfinished Workout?',
           message:
@@ -257,7 +258,7 @@ export default function HomeScreen() {
     } finally {
       previewLaunchLockRef.current = false;
     }
-  }, [previewDetails, launchPreviewWorkout]);
+  }, [previewDetails, launchPreviewWorkout, closeRoutinePreview]);
 
   const draftSummary = useMemo(
     () => (activeDraft ? formatActiveDraftSummary(activeDraft) : null),
@@ -340,7 +341,13 @@ export default function HomeScreen() {
       {/* Header & Weekly Goal Pill */}
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={[styles.greeting, { color: theme.onSurface }]}>Ready to move</Text>
+          <Text
+            style={[styles.greeting, { color: theme.onSurface }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.82}>
+            Ready to move
+          </Text>
           <Text style={[styles.subGreeting, { color: theme.onSurfaceVariant }]}>
             {todayLabel} • Offline
           </Text>
@@ -453,7 +460,9 @@ export default function HomeScreen() {
       {/* Card 1: Weekly Activity Balance */}
       <SurfaceCard>
         <View style={styles.cardHeaderRow}>
-          <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
+          <Text
+            style={[styles.cardTitle, { color: theme.onSurface, flexShrink: 1 }]}
+            numberOfLines={1}>
             This Week (Mon–Sun)
           </Text>
           <View
@@ -687,6 +696,7 @@ const styles = StyleSheet.create({
   },
   headerText: {
     flex: 1,
+    minWidth: 0,
   },
   headerRight: {
     flexDirection: 'row',
@@ -723,6 +733,7 @@ const styles = StyleSheet.create({
   },
   cardHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,

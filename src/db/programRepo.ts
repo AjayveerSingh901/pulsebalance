@@ -192,9 +192,9 @@ export async function listPrograms(filter: ProgramFilter = {}): Promise<Program[
     clauses.push('pillar_4 = ?');
     params.push(filter.pillar4);
   }
-  if (typeof filter.maxDurationMin === 'number') {
+  if (typeof filter.maxDurationMin === 'number' && Number.isFinite(filter.maxDurationMin)) {
     clauses.push('duration_min <= ?');
-    params.push(filter.maxDurationMin);
+    params.push(Math.max(0, filter.maxDurationMin));
   }
   if (filter.customOnly) {
     clauses.push('is_custom = 1');
@@ -275,6 +275,11 @@ export async function createCustomProgram(
   const programId = createId();
   const now = Date.now();
 
+  const safeDurationMin =
+    typeof input.durationMin === 'number' && Number.isFinite(input.durationMin)
+      ? Math.max(1, Math.min(1440, Math.round(input.durationMin)))
+      : 20;
+
   await db.withExclusiveTransactionAsync(async (txn) => {
     await txn.runAsync(
       `INSERT INTO programs (
@@ -288,7 +293,7 @@ export async function createCustomProgram(
         input.category9,
         input.pillar4,
         input.engineType,
-        Math.max(1, Math.round(input.durationMin)),
+        safeDurationMin,
         input.difficulty ?? 'all',
         input.equipment ?? 'Custom',
         now,
@@ -298,6 +303,22 @@ export async function createCustomProgram(
 
     for (let idx = 0; idx < input.items.length; idx += 1) {
       const item = input.items[idx];
+      const safeSets =
+        typeof item.targetSets === 'number' && Number.isFinite(item.targetSets)
+          ? Math.max(1, Math.min(99, Math.round(item.targetSets)))
+          : 3;
+      const safeReps =
+        typeof item.targetReps === 'number' && Number.isFinite(item.targetReps)
+          ? Math.max(1, Math.min(999, Math.round(item.targetReps)))
+          : 10;
+      const safeWorkSec =
+        typeof item.workSec === 'number' && Number.isFinite(item.workSec)
+          ? Math.max(0, Math.min(7200, Math.round(item.workSec)))
+          : 45;
+      const safeRestSec =
+        typeof item.restSec === 'number' && Number.isFinite(item.restSec)
+          ? Math.max(0, Math.min(600, Math.round(item.restSec)))
+          : 60;
       await txn.runAsync(
         `INSERT INTO program_items (
           id, program_id, exercise_id, order_index, target_sets, target_reps, work_sec, rest_sec, notes
@@ -307,10 +328,10 @@ export async function createCustomProgram(
           programId,
           item.exerciseId,
           idx,
-          item.targetSets ?? 3,
-          item.targetReps ?? 10,
-          item.workSec ?? 45,
-          item.restSec ?? 60,
+          safeSets,
+          safeReps,
+          safeWorkSec,
+          safeRestSec,
           item.notes ?? '',
         ]
       );

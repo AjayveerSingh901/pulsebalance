@@ -82,9 +82,11 @@ export default function SettingsScreen() {
   const pillars = usePillarColors();
   const router = useRouter();
   const { settings, saving, saveSettings, refreshSettings } = useSettings();
+  const committedGoalRef = useRef<number>(settings.weeklyGoal);
   const pendingGoalRef = useRef<number>(settings.weeklyGoal);
   const goalInFlightRef = useRef<number>(0);
   useEffect(() => {
+    committedGoalRef.current = settings.weeklyGoal;
     if (goalInFlightRef.current === 0) {
       pendingGoalRef.current = settings.weeklyGoal;
     }
@@ -182,22 +184,20 @@ export default function SettingsScreen() {
     }
   }, []);
 
-  const applyPatch = async (patch: Parameters<typeof saveSettings>[0]) => {
+  const applyPatch = async (patch: Parameters<typeof saveSettings>[0]): Promise<boolean> => {
     setErrorMsg(null);
     try {
       await saveSettings(patch);
+      return true;
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to save setting.');
+      return false;
     }
   };
 
-  const handleRerunOnboarding = async () => {
+  const handleRerunOnboarding = () => {
     setErrorMsg(null);
-    try {
-      await saveSettings({ onboardingDone: false });
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to open onboarding.');
-    }
+    router.push('/onboarding?mode=rerun');
   };
 
   const handleExportBackup = async () => {
@@ -208,9 +208,22 @@ export default function SettingsScreen() {
     setBackupBusy('export');
     try {
       await exportBackupToShareSheet();
-      const now = Date.now();
-      await applyPatch({ lastBackupAt: now });
-      setNowMs(now);
+      const exportedAt = Date.now();
+      setConfirmState({
+        title: 'Backup File Ready',
+        message:
+          'Did you finish saving or sharing your JSON backup? (Android does not tell apps if the share sheet was cancelled.)',
+        confirmLabel: 'Yes, Mark Saved',
+        cancelLabel: 'Not Saved',
+        onConfirm: () => {
+          setConfirmState(null);
+          void applyPatch({ lastBackupAt: exportedAt }).then((ok) => {
+            if (ok) {
+              setNowMs(exportedAt);
+            }
+          });
+        },
+      });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not export backup.');
     } finally {
@@ -244,7 +257,11 @@ export default function SettingsScreen() {
               await refreshSettings();
               setConfirmState({
                 title: 'Backup Restored',
-                message: `Added ${result.workoutsAdded} workouts, ${result.setsAdded} sets, ${result.programsAdded} templates, and ${result.exercisesAdded} exercises. Settings refreshed.`,
+                message: `Added ${result.workoutsAdded} workouts, ${result.setsAdded} sets, ${result.programsAdded} templates, and ${result.exercisesAdded} exercises. ${
+                  result.settingsRestored
+                    ? 'Settings restored.'
+                    : 'Kept your current local settings.'
+                }`,
                 confirmLabel: 'Done',
                 cancelLabel: null,
                 onConfirm: () => setConfirmState(null),
@@ -306,12 +323,14 @@ export default function SettingsScreen() {
                 disabled={settings.weeklyGoal <= 2}
                 accessibilityLabel="Decrease weekly active goal"
                 onPress={() => {
-                  const base = pendingGoalRef.current;
-                  const next = Math.max(2, base - 1);
+                  const next = Math.max(2, pendingGoalRef.current - 1);
                   pendingGoalRef.current = next;
                   goalInFlightRef.current += 1;
-                  void applyPatch({ weeklyGoal: next }).finally(() => {
+                  void applyPatch({ weeklyGoal: next }).then((ok) => {
                     goalInFlightRef.current = Math.max(0, goalInFlightRef.current - 1);
+                    if (!ok && goalInFlightRef.current === 0) {
+                      pendingGoalRef.current = committedGoalRef.current;
+                    }
                   });
                 }}
                 style={[
@@ -331,12 +350,14 @@ export default function SettingsScreen() {
                 disabled={settings.weeklyGoal >= 7}
                 accessibilityLabel="Increase weekly active goal"
                 onPress={() => {
-                  const base = pendingGoalRef.current;
-                  const next = Math.min(7, base + 1);
+                  const next = Math.min(7, pendingGoalRef.current + 1);
                   pendingGoalRef.current = next;
                   goalInFlightRef.current += 1;
-                  void applyPatch({ weeklyGoal: next }).finally(() => {
+                  void applyPatch({ weeklyGoal: next }).then((ok) => {
                     goalInFlightRef.current = Math.max(0, goalInFlightRef.current - 1);
+                    if (!ok && goalInFlightRef.current === 0) {
+                      pendingGoalRef.current = committedGoalRef.current;
+                    }
                   });
                 }}
                 style={[
@@ -389,7 +410,10 @@ export default function SettingsScreen() {
                     style={[
                       styles.restText,
                       { color: active ? theme.onPrimary : theme.onSurface },
-                    ]}>
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}>
                     {sec}s
                   </Text>
                 </Pressable>
@@ -614,7 +638,7 @@ export default function SettingsScreen() {
 
           <Pressable
             disabled={saving}
-            onPress={() => void handleRerunOnboarding()}
+            onPress={() => handleRerunOnboarding()}
             style={({ pressed }) => [
               styles.outlineBtn,
               {

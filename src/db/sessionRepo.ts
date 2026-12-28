@@ -444,18 +444,23 @@ export async function listSessions(filter: SessionFilter = {}): Promise<WorkoutS
   const clauses: string[] = ['is_completed = 1'];
   const params: number[] = [];
 
-  if (typeof filter.startMs === 'number') {
+  if (typeof filter.startMs === 'number' && Number.isFinite(filter.startMs)) {
     clauses.push('started_at >= ?');
     params.push(filter.startMs);
   }
-  if (typeof filter.endMs === 'number') {
+  if (typeof filter.endMs === 'number' && Number.isFinite(filter.endMs)) {
     clauses.push('started_at <= ?');
     params.push(filter.endMs);
   }
 
-  const limitClause = typeof filter.limit === 'number' ? 'LIMIT ?' : '';
-  if (typeof filter.limit === 'number') {
-    params.push(filter.limit);
+  if (typeof filter.limit === 'number' && Number.isFinite(filter.limit) && filter.limit <= 0) {
+    return [];
+  }
+  const hasLimit =
+    typeof filter.limit === 'number' && Number.isFinite(filter.limit) && filter.limit > 0;
+  const limitClause = hasLimit ? 'LIMIT ?' : '';
+  if (hasLimit && filter.limit !== undefined) {
+    params.push(Math.max(1, Math.floor(filter.limit)));
   }
 
   const rows = await db.getAllAsync<SessionRow>(
@@ -775,6 +780,9 @@ export async function deleteSession(sessionId: string): Promise<void> {
       'SELECT DISTINCT exercise_id FROM set_logs WHERE session_id = ? AND exercise_id IS NOT NULL',
       [sessionId]
     );
+    // Delete child set_logs explicitly because expo-sqlite's exclusive transaction
+    // uses a separate connection where PRAGMA foreign_keys may be OFF.
+    await txn.runAsync('DELETE FROM set_logs WHERE session_id = ?', [sessionId]);
     await txn.runAsync('DELETE FROM workout_sessions WHERE id = ?', [sessionId]);
     const exerciseIds = affected
       .map((r) => r.exercise_id)

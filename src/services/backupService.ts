@@ -8,6 +8,8 @@ import { CATEGORY_TO_PILLAR } from '@/types/workout';
 
 const BACKUP_APP_ID = 'pulsebalance';
 const BACKUP_SCHEMA_VERSION = 1;
+const MAX_BACKUP_FILE_BYTES = 10 * 1024 * 1024; // 10 MB safety cap against OOM
+const MAX_REASONABLE_FUTURE_MS = 365 * 24 * 60 * 60 * 1000; // +1 year clock drift bound
 
 interface BackupSettingsRow {
   weekly_goal: number;
@@ -124,6 +126,7 @@ export interface RestoreResult {
   setsAdded: number;
   programsAdded: number;
   exercisesAdded: number;
+  settingsRestored: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -132,6 +135,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function toFiniteNumber(val: unknown, fallback: number): number {
   return typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+}
+
+function toSafeTimestamp(val: unknown, fallback: number, maxFutureMs?: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val) || val < 0) {
+    return fallback;
+  }
+  const ceiling = maxFutureMs ?? 8.64e15;
+  return val > ceiling ? fallback : Math.round(val);
 }
 
 function toNullableNonNegativeNumber(val: unknown): number | null {
@@ -278,8 +289,14 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
       favorite_categories_json: sanitizeFavoriteCategoriesJson(
         s.favorite_categories_json
       ),
-      last_backup_at: toNullableNonNegativeNumber(s.last_backup_at),
-      updated_at: toFiniteNumber(s.updated_at, now),
+      last_backup_at:
+        typeof s.last_backup_at === 'number' &&
+        Number.isFinite(s.last_backup_at) &&
+        s.last_backup_at >= 0 &&
+        s.last_backup_at <= now + MAX_REASONABLE_FUTURE_MS
+          ? Math.round(s.last_backup_at)
+          : null,
+      updated_at: toSafeTimestamp(s.updated_at, 0, now + MAX_REASONABLE_FUTURE_MS),
     };
   }
 
@@ -303,7 +320,7 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
         equipment: typeof r.equipment === 'string' ? r.equipment : 'None',
         form_cue: typeof r.form_cue === 'string' ? r.form_cue : '',
         is_custom: 1,
-        updated_at: toFiniteNumber(r.updated_at, now),
+        updated_at: toSafeTimestamp(r.updated_at, now, now + MAX_REASONABLE_FUTURE_MS),
       };
     });
 
@@ -330,8 +347,8 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
         equipment: typeof r.equipment === 'string' ? r.equipment : 'None',
         is_custom: 1,
         is_seed: 0,
-        created_at: toFiniteNumber(r.created_at, now),
-        updated_at: toFiniteNumber(r.updated_at, now),
+        created_at: toSafeTimestamp(r.created_at, now, now + MAX_REASONABLE_FUTURE_MS),
+        updated_at: toSafeTimestamp(r.updated_at, now, now + MAX_REASONABLE_FUTURE_MS),
       };
     });
 
@@ -340,8 +357,11 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
       (r): r is Record<string, unknown> =>
         isRecord(r) &&
         typeof r.id === 'string' &&
+        r.id.length > 0 &&
         typeof r.program_id === 'string' &&
-        typeof r.exercise_id === 'string'
+        r.program_id.length > 0 &&
+        typeof r.exercise_id === 'string' &&
+        r.exercise_id.length > 0
     )
     .map((r) => ({
       id: String(r.id),
@@ -366,6 +386,8 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
     )
     .map((r) => {
       const cat = normalizeCategory9(r.category_9);
+      const startedAt = toSafeTimestamp(r.started_at, now, now + MAX_REASONABLE_FUTURE_MS);
+      const rawEndedAt = toSafeTimestamp(r.ended_at, startedAt, now + MAX_REASONABLE_FUTURE_MS);
       return {
         id: String(r.id),
         program_id: typeof r.program_id === 'string' ? r.program_id : null,
@@ -373,8 +395,8 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
         category_9: cat,
         pillar_4: normalizePillar4(r.pillar_4, cat),
         engine_type: normalizeEngineType(r.engine_type),
-        started_at: toFiniteNumber(r.started_at, now),
-        ended_at: toFiniteNumber(r.ended_at, now),
+        started_at: startedAt,
+        ended_at: Math.max(startedAt, rawEndedAt),
         duration_sec: Math.max(0, Math.round(toFiniteNumber(r.duration_sec, 0))),
         distance_meters: toNullableNonNegativeNumber(r.distance_meters),
         effort:
@@ -383,7 +405,7 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
             : null,
         notes: typeof r.notes === 'string' ? r.notes : '',
         is_completed: toIntFlag(r.is_completed, 1),
-        updated_at: toFiniteNumber(r.updated_at, now),
+        updated_at: toSafeTimestamp(r.updated_at, now, now + MAX_REASONABLE_FUTURE_MS),
       };
     });
 
@@ -392,7 +414,9 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
       (r): r is Record<string, unknown> =>
         isRecord(r) &&
         typeof r.id === 'string' &&
+        r.id.length > 0 &&
         typeof r.session_id === 'string' &&
+        r.session_id.length > 0 &&
         typeof r.exercise_name_snap === 'string'
     )
     .map((r) => {
@@ -476,9 +500,11 @@ export async function createBackupPayload(): Promise<PulseBalanceBackupV1> {
        FROM workout_sessions ORDER BY started_at ASC`
     ),
     db.getAllAsync<BackupSetLogRow>(
-      `SELECT id, session_id, exercise_id, exercise_name_snap, set_number,
-              weight_kg, reps, duration_sec, is_completed, is_pr, is_warmup, note
-       FROM set_logs ORDER BY rowid ASC`
+      `SELECT sl.id, sl.session_id, sl.exercise_id, sl.exercise_name_snap, sl.set_number,
+              sl.weight_kg, sl.reps, sl.duration_sec, sl.is_completed, sl.is_pr, sl.is_warmup, sl.note
+       FROM set_logs sl
+       INNER JOIN workout_sessions ws ON ws.id = sl.session_id
+       ORDER BY sl.rowid ASC`
     ),
   ]);
 
@@ -532,8 +558,17 @@ export async function pickBackupFile(): Promise<PulseBalanceBackupV1 | null> {
   }
 
   const asset = res.assets[0];
+  if (typeof asset.size === 'number' && asset.size > MAX_BACKUP_FILE_BYTES) {
+    throw new Error('Backup file is too large (max 10 MB).');
+  }
   const file = new File(asset.uri);
+  if (typeof file.size === 'number' && file.size > MAX_BACKUP_FILE_BYTES) {
+    throw new Error('Backup file is too large (max 10 MB).');
+  }
   const raw = await file.text();
+  if (raw.length > MAX_BACKUP_FILE_BYTES) {
+    throw new Error('Backup file is too large (max 10 MB).');
+  }
   return parseBackupPayload(raw);
 }
 
@@ -549,6 +584,7 @@ export async function restoreBackupMerge(
   let setsAdded = 0;
   let programsAdded = 0;
   let exercisesAdded = 0;
+  let settingsRestored = false;
 
   await db.withExclusiveTransactionAsync(async (txn) => {
     await ensureDefaultSettings(txn);
@@ -575,7 +611,16 @@ export async function restoreBackupMerge(
             ? 'female'
             : 'male';
 
-      if (!existingSettings || s.updated_at > existingSettings.updated_at) {
+      const isFreshDefaultInstall =
+        existingSettings !== null &&
+        existingSettings.onboarding_done === 0 &&
+        existingSettings.last_backup_at === null;
+      const shouldRestoreSettings =
+        !existingSettings ||
+        isFreshDefaultInstall ||
+        s.updated_at > existingSettings.updated_at;
+
+      if (shouldRestoreSettings) {
         await txn.runAsync(
           `UPDATE user_settings SET
              weekly_goal = ?,
@@ -608,6 +653,7 @@ export async function restoreBackupMerge(
             s.updated_at,
           ]
         );
+        settingsRestored = true;
       } else if (mergedBackupAt !== existingSettings.last_backup_at) {
         await txn.runAsync('UPDATE user_settings SET last_backup_at = ? WHERE id = 1', [
           mergedBackupAt,
@@ -769,5 +815,6 @@ export async function restoreBackupMerge(
     setsAdded,
     programsAdded,
     exercisesAdded,
+    settingsRestored,
   };
 }

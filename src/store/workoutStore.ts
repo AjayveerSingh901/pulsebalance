@@ -933,6 +933,9 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     },
 
     addSet: (exerciseIndex) => {
+      if (get().saving) {
+        return;
+      }
       const current = get().draft;
       const target = current?.exercises[exerciseIndex];
       if (!current || !target) {
@@ -960,6 +963,9 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     },
 
     removeSet: (exerciseIndex, setIndex) => {
+      if (get().saving) {
+        return;
+      }
       const current = get().draft;
       const target = current?.exercises[exerciseIndex];
       if (!current || !target || !target.sets[setIndex]) {
@@ -1112,6 +1118,9 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     },
 
     startRestTimer: (durationSec) => {
+      if (get().saving) {
+        return;
+      }
       const current = get().draft;
       if (!current) {
         return;
@@ -1135,6 +1144,9 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     },
 
     adjustRestTimer: (deltaSec) => {
+      if (get().saving) {
+        return;
+      }
       const current = get().draft;
       if (!current) {
         return;
@@ -1180,6 +1192,9 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     },
 
     skipRestTimer: () => {
+      if (get().saving) {
+        return;
+      }
       const current = get().draft;
       if (!current) {
         return;
@@ -1440,6 +1455,9 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     },
 
     updateSessionMeta: (patch, immediate = false) => {
+      if (get().saving) {
+        return;
+      }
       const current = get().draft;
       if (!current) {
         return;

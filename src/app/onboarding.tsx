@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -60,6 +60,8 @@ export default function OnboardingScreen() {
   const theme = useTheme();
   const pillars = usePillarColors();
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const isRerun = params.mode === 'rerun';
   const { settings, saving, saveSettings } = useSettings();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -93,6 +95,10 @@ export default function OnboardingScreen() {
     setErrorMsg(null);
     try {
       if (skipDefaults) {
+        if (isRerun) {
+          router.back();
+          return;
+        }
         await saveSettings({ onboardingDone: true });
       } else {
         await saveSettings({
@@ -106,7 +112,11 @@ export default function OnboardingScreen() {
           onboardingDone: true,
         });
       }
-      router.replace('/(tabs)');
+      if (isRerun) {
+        router.back();
+      } else {
+        router.replace('/(tabs)');
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not save preferences.');
     }

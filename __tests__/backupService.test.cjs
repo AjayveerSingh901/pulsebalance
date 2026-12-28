@@ -163,6 +163,7 @@ describe('backupService', () => {
       setsAdded: 1,
       programsAdded: 1,
       exercisesAdded: 1,
+      settingsRestored: false,
     });
     const sessInsert = dbOps.find((op) => op.sql.includes('workout_sessions'));
     assert.equal(sessInsert.params[1], null);
