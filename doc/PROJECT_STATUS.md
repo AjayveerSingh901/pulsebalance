@@ -11,10 +11,10 @@
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
 | **Current Phase** | Phase 8 — Play Store Build & Launch |
-| **Next Active Step** | Final APK rebuild (`v1.0.0`, `versionCode: 1`) when ready & Step `8.4` (Play Console) |
-| **Progress** | **33 / 34 core steps complete** (+ `8.5` optional future — **`84 Male + 84 Female` = `168` diagrams (`2.57 MB`), Male/Female selector & DB `v5` live**, APK rebuild held!) |
+| **Next Active Step** | Rebuild `PulseBalance-v1.0.0.apk` on EAS (`versionCode: 1`) & update GitHub Release `v1.0.0` |
+| **Progress** | **33 / 34 core steps complete** (+ `8.5` optional future — **168 diagrams + Male/Female selector + full re-audit fixes pushed**, ready to rebuild APK!) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
-| **Last Committed Hash** | `e55d387` (`feat(media): 84/84 Male + 84/84 Female illustrations, selector & DB v5`) |
+| **Last Committed Hash** | `d59a510` (`fix(v1.0): full-app audit & re-audit hardening`) |
 | **Environment Health** | Expo SDK `~58.1.5` • `expo-doctor` `20/20` • EAS `@ajayveersingh/pulsebalance` • Real Android phone verified |
 
 ---
