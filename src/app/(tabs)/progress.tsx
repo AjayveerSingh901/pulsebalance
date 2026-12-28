@@ -768,7 +768,9 @@ export default function ProgressScreen() {
                     styles.sectionCount,
                     { color: theme.onSurfaceVariant },
                   ]}>
-                  {visibleSessions.length}
+                  {!selectedDateKey && sessions.length > visibleSessions.length
+                    ? `${visibleSessions.length} of ${sessions.length}`
+                    : visibleSessions.length}
                 </Text>
               )}
             </View>

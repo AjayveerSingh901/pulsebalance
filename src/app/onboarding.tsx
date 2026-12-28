@@ -10,14 +10,13 @@ import { SurfaceCard } from '@/components/ui/surface-card';
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   Spacing,
   TouchTargets,
   type PillarKey,
 } from '@/constants/theme';
 import { useSettings } from '@/context/settings-context';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   CATEGORY_LABELS,
   CATEGORY_TO_PILLAR,
@@ -52,6 +51,7 @@ const DISTANCE_OPTIONS: { value: DistanceUnit; label: string }[] = [
 
 export default function OnboardingScreen() {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const router = useRouter();
   const { settings, saving, saveSettings } = useSettings();
 
@@ -70,7 +70,7 @@ export default function OnboardingScreen() {
         setStep((s) => (s === 3 ? 2 : 1));
         return true;
       }
-      return true;
+      return false;
     });
     return () => sub.remove();
   }, [step]);
@@ -197,7 +197,7 @@ export default function OnboardingScreen() {
               {ALL_CATEGORIES.map((cat) => {
                 const selected = favorites.includes(cat);
                 const pillarKey: PillarKey = CATEGORY_TO_PILLAR[cat];
-                const pillar = Pillars[pillarKey];
+                const pillar = pillars[pillarKey];
                 return (
                   <Pressable
                     key={cat}
@@ -276,7 +276,7 @@ export default function OnboardingScreen() {
         )}
 
         {errorMsg && (
-          <Text style={[styles.errorText, { color: Pillars.strength.color }]}>{errorMsg}</Text>
+          <Text style={[styles.errorText, { color: pillars.strength.color }]}>{errorMsg}</Text>
         )}
       </ScrollView>
 

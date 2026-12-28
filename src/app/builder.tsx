@@ -192,9 +192,10 @@ export default function CustomTemplateBuilderScreen() {
     if (items.length === 0) {
       return 15;
     }
-    const totalSec = items.reduce((sum, item) => {
+    const totalSec = items.reduce((sum, item, idx) => {
       if (engineType === 'guided_timer') {
-        return sum + item.workSec + item.restSec;
+        const isLast = idx === items.length - 1;
+        return sum + item.workSec + (isLast ? 0 : item.restSec);
       }
       const perSetSec = 35 + item.restSec;
       return sum + item.targetSets * perSetSec;
@@ -518,7 +519,7 @@ export default function CustomTemplateBuilderScreen() {
                 ]}
               />
               <Text style={[styles.helper, { color: theme.onSurfaceVariant }]}>
-                Opens directly in Engine C with Live Stopwatch, Laps, Distance, Effort, and Notes.
+                Opens directly in the Session Logger with Live Stopwatch, Laps, Distance, Effort, and Notes.
               </Text>
             </SurfaceCard>
           ) : (
@@ -728,6 +729,7 @@ export default function CustomTemplateBuilderScreen() {
       <ExercisePickerModal
         visible={pickerVisible}
         mode="add"
+        defaultEngineType={engineType}
         onClose={() => setPickerVisible(false)}
         onSelect={handleAddExercise}
       />

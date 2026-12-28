@@ -107,14 +107,16 @@ export default function HomeScreen() {
   const [previewDetails, setPreviewDetails] = useState<ProgramWithItems | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewStarting, setPreviewStarting] = useState(false);
   const previewReqRef = useRef(0);
+  const previewLaunchLockRef = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
       void reloadTick;
 
-      Promise.all([listSessions({ limit: 200 }), listPrograms(), getActiveDraft()])
+      Promise.all([listSessions(), listPrograms(), getActiveDraft()])
         .then(([loadedSessions, loadedPrograms, draft]) => {
           if (!active) {
             return;
@@ -198,7 +200,64 @@ export default function HomeScreen() {
     setPreviewDetails(null);
     setPreviewError(null);
     setPreviewLoading(false);
+    setPreviewStarting(false);
   }, []);
+
+  const launchPreviewWorkout = useCallback(
+    async (fullProgram: ProgramWithItems) => {
+      const targetRoute: '/workout/strength' | '/workout/timer' | '/workout/session' =
+        fullProgram.engineType === 'set_rep'
+          ? '/workout/strength'
+          : fullProgram.engineType === 'guided_timer'
+            ? '/workout/timer'
+            : '/workout/session';
+      setPreviewStarting(true);
+      try {
+        await useWorkoutStore
+          .getState()
+          .startFromProgram(fullProgram, settings.defaultRestSec);
+        closeRoutinePreview();
+        router.push(targetRoute);
+      } catch (err) {
+        setPreviewStarting(false);
+        Alert.alert(
+          'Could Not Start Workout',
+          err instanceof Error ? err.message : 'Unable to start workout.'
+        );
+      }
+    },
+    [settings.defaultRestSec, closeRoutinePreview, router]
+  );
+
+  const handleStartPreviewWorkout = useCallback(async () => {
+    if (!previewDetails || previewLaunchLockRef.current) {
+      return;
+    }
+    previewLaunchLockRef.current = true;
+    try {
+      const existing =
+        useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
+      if (existing) {
+        const captured = previewDetails;
+        setConfirmState({
+          title: 'Replace Unfinished Workout?',
+          message:
+            'You already have an unfinished workout draft saved. Starting this routine will replace it.',
+          confirmLabel: 'Start New',
+          cancelLabel: 'Cancel',
+          destructive: true,
+          onConfirm: () => {
+            setConfirmState(null);
+            void launchPreviewWorkout(captured);
+          },
+        });
+        return;
+      }
+      await launchPreviewWorkout(previewDetails);
+    } finally {
+      previewLaunchLockRef.current = false;
+    }
+  }, [previewDetails, launchPreviewWorkout]);
 
   const draftSummary = useMemo(
     () => (activeDraft ? formatActiveDraftSummary(activeDraft) : null),
@@ -403,7 +462,8 @@ export default function HomeScreen() {
               { backgroundColor: theme.surfaceContainerHigh },
             ]}>
             <Text style={[styles.countChipText, { color: theme.onSurfaceVariant }]}>
-              {balance.totalSessionsThisWeek} •{' '}
+              {balance.totalSessionsThisWeek}{' '}
+              {balance.totalSessionsThisWeek === 1 ? 'session' : 'sessions'} •{' '}
               {formatDurationLabel(balance.totalMinutesThisWeek * 60)}
             </Text>
           </View>
@@ -592,11 +652,16 @@ export default function HomeScreen() {
         details={previewDetails}
         loading={previewLoading}
         error={previewError}
+        starting={previewStarting}
         onClose={closeRoutinePreview}
-        onBrowseAll={() => {
+        onViewDetails={() => {
+          const targetId = previewProgram?.id;
           closeRoutinePreview();
-          router.push('/(tabs)/activities');
+          if (targetId) {
+            router.push({ pathname: '/program/[id]', params: { id: targetId } });
+          }
         }}
+        onStartWorkout={() => void handleStartPreviewWorkout()}
       />
 
       <ConfirmModal

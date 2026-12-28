@@ -23,9 +23,11 @@ import { Colors, Fonts, FontSizes, Radii, TouchTargets } from '@/constants/theme
 import { SettingsProvider, useSettings } from '@/context/settings-context';
 import { initDatabase } from '@/db/client';
 import { getSettings } from '@/db/settingsRepo';
+import { configureTimerNotifications } from '@/services/timerService';
 import type { UserSettings } from '@/types/workout';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+configureTimerNotifications();
 
 const PulseBalanceDarkTheme = {
   ...DarkTheme,

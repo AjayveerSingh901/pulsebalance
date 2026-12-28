@@ -11,6 +11,9 @@ import type {
 } from '@/types/workout';
 import { createId } from '@/utils/id';
 
+// Safely above max kg<->lbs rounding drift (±0.125 kg) and below real 0.25 kg / 0.5 lb increments
+export const WEIGHT_PR_EPS_KG = 0.14;
+
 interface SessionRow {
   id: string;
   program_id: string | null;
@@ -178,11 +181,11 @@ export function selectBestPrSetForExercise(
         : 0;
 
     let candidateKind: 'weight' | 'reps' | null = null;
-    if (w > 0 && (r > 0 || dur > 0) && w > prior.bestWeightKg) {
+    if (w > 0 && (r > 0 || dur > 0) && w > prior.bestWeightKg + WEIGHT_PR_EPS_KG) {
       candidateKind = 'weight';
     } else if (
       prior.bestWeightKg > 0 &&
-      w === prior.bestWeightKg &&
+      Math.abs(w - prior.bestWeightKg) <= WEIGHT_PR_EPS_KG &&
       r > prior.bestRepsAtTopWeight
     ) {
       candidateKind = 'reps';
@@ -203,7 +206,8 @@ export function selectBestPrSetForExercise(
       !best ||
       (candidateKind === 'weight' && best.kind !== 'weight') ||
       (candidateKind === best.kind &&
-        (w > best.weight || (w === best.weight && r > best.reps)))
+        (w > best.weight + WEIGHT_PR_EPS_KG ||
+          (Math.abs(w - best.weight) <= WEIGHT_PR_EPS_KG && r > best.reps)))
     ) {
       best = { index: s.index, kind: candidateKind, weight: w, reps: r };
     }
@@ -345,10 +349,13 @@ export async function saveCompletedSession(
             ? Math.round(r.duration_sec)
             : 0;
         if (w > 0 && (reps > 0 || dur > 0)) {
-          if (w > bestWeightKg) {
+          if (w > bestWeightKg + WEIGHT_PR_EPS_KG) {
             bestWeightKg = w;
             bestRepsAtTopWeight = reps;
-          } else if (w === bestWeightKg && reps > bestRepsAtTopWeight) {
+          } else if (
+            Math.abs(w - bestWeightKg) <= WEIGHT_PR_EPS_KG &&
+            reps > bestRepsAtTopWeight
+          ) {
             bestRepsAtTopWeight = reps;
           }
         } else if (w === 0 && reps > bestBodyweightReps) {
@@ -548,10 +555,13 @@ export function computePrFlagsForExerciseTimeline(
           : 0;
 
       if (w > 0 && (r > 0 || dur > 0)) {
-        if (w > bestWeightKg) {
+        if (w > bestWeightKg + WEIGHT_PR_EPS_KG) {
           bestWeightKg = w;
           bestRepsAtTopWeight = r;
-        } else if (w === bestWeightKg && r > bestRepsAtTopWeight) {
+        } else if (
+          Math.abs(w - bestWeightKg) <= WEIGHT_PR_EPS_KG &&
+          r > bestRepsAtTopWeight
+        ) {
           bestRepsAtTopWeight = r;
         }
       } else if (w === 0 && r > bestBodyweightReps) {
@@ -563,7 +573,7 @@ export function computePrFlagsForExerciseTimeline(
   return winningIds;
 }
 
-async function recomputePrsForExercisesInTxn(
+export async function recomputePrsForExercisesInTxn(
   txn: {
     getAllAsync: <T>(sql: string, params: (string | number | null)[]) => Promise<T[]>;
     runAsync: (sql: string, params: (string | number | null)[]) => Promise<unknown>;
@@ -658,6 +668,22 @@ export async function updateSessionAndSets(
       return;
     }
 
+    const nextTitle =
+      patch.title !== undefined ? patch.title.trim() : existing.title;
+    if (!nextTitle) {
+      throw new Error('Workout title cannot be empty.');
+    }
+    const nextDurationSec =
+      patch.durationSec !== undefined
+        ? Number.isFinite(patch.durationSec) && patch.durationSec > 0
+          ? Math.round(patch.durationSec)
+          : 0
+        : existing.duration_sec;
+    const nextDistanceMeters =
+      patch.distanceMeters !== undefined
+        ? safeNonNegative(patch.distanceMeters)
+        : existing.distance_meters;
+
     await txn.runAsync(
       `UPDATE workout_sessions SET
         title = ?,
@@ -668,11 +694,11 @@ export async function updateSessionAndSets(
         updated_at = ?
       WHERE id = ?`,
       [
-        patch.title !== undefined ? patch.title.trim() : existing.title,
+        nextTitle,
         patch.notes !== undefined ? patch.notes.trim() : existing.notes,
         patch.effort !== undefined ? patch.effort : existing.effort,
-        patch.durationSec !== undefined ? patch.durationSec : existing.duration_sec,
-        patch.distanceMeters !== undefined ? patch.distanceMeters : existing.distance_meters,
+        nextDurationSec,
+        nextDistanceMeters,
         Date.now(),
         sessionId,
       ]
@@ -707,7 +733,7 @@ export async function updateSessionAndSets(
         continue;
       }
 
-      const clearOrphanPr = current.exercise_id === null && !edit.isCompleted;
+      const clearOrphanPr = current.exercise_id === null;
       await txn.runAsync(
         clearOrphanPr
           ? `UPDATE set_logs
@@ -792,7 +818,7 @@ export async function listPersonalRecords(limit = 12): Promise<PersonalRecordIte
        ws.started_at
      FROM set_logs sl
      INNER JOIN workout_sessions ws ON ws.id = sl.session_id
-     WHERE sl.is_pr = 1 AND ws.is_completed = 1
+     WHERE sl.is_pr = 1 AND sl.is_warmup = 0 AND sl.is_completed = 1 AND ws.is_completed = 1
      ORDER BY ws.started_at DESC, sl.rowid DESC
      LIMIT ?`,
     [safeLimit]
@@ -814,7 +840,7 @@ export async function getPersonalRecordCount(): Promise<number> {
     `SELECT COUNT(*) AS cnt
      FROM set_logs sl
      INNER JOIN workout_sessions ws ON ws.id = sl.session_id
-     WHERE sl.is_pr = 1 AND ws.is_completed = 1`
+     WHERE sl.is_pr = 1 AND sl.is_warmup = 0 AND sl.is_completed = 1 AND ws.is_completed = 1`
   );
   return row?.cnt ?? 0;
 }
@@ -916,8 +942,8 @@ export async function getPreviousExerciseSets(
     `SELECT sl.session_id
      FROM set_logs sl
      INNER JOIN workout_sessions ws ON ws.id = sl.session_id
-     WHERE sl.exercise_id = ? AND sl.is_completed = 1 AND sl.is_warmup = 0 AND ws.is_completed = 1
-     ORDER BY ws.started_at DESC
+     WHERE sl.exercise_id = ? AND sl.is_completed = 1 AND sl.is_warmup = 0 AND ws.is_completed = 1 AND ws.engine_type = 'set_rep'
+     ORDER BY ws.started_at DESC, ws.id DESC
      LIMIT 1`,
     [exerciseId]
   );

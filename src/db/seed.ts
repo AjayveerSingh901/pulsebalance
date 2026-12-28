@@ -43,7 +43,7 @@ export const SEED_EXERCISES: SeedExercise[] = [
     category9: 'gym',
     pillar4: 'strength',
     engineType: 'set_rep',
-    equipment: 'Full Gym',
+    equipment: 'Dumbbells',
     formCue: 'Keep elbows at 45°, lower for 2 seconds with shoulder blades tucked.',
   },
   {
@@ -637,7 +637,7 @@ export const SEED_EXERCISES: SeedExercise[] = [
     category9: 'bodyweight',
     pillar4: 'strength',
     engineType: 'set_rep',
-    equipment: 'None',
+    equipment: 'Bench / Chair',
     formCue: 'Keep back close to the edge and elbows pointing straight behind.',
   },
   {
@@ -673,7 +673,7 @@ export const SEED_EXERCISES: SeedExercise[] = [
     category9: 'bodyweight',
     pillar4: 'strength',
     engineType: 'set_rep',
-    equipment: 'None',
+    equipment: 'Bench / Step',
     formCue: 'Drive through the top heel without pushing off the trailing foot.',
   },
 
@@ -933,24 +933,29 @@ export const SEED_PROGRAMS: SeedProgram[] = [
   {
     id: 'seed-prog-home-morning',
     title: '10-Min Living Room Wake-Up',
-    description: 'Quick guided interval burst to wake up joints and heart rate.',
+    description: 'Two lively guided rounds plus a spine cool-down to wake up joints and heart rate.',
     category9: 'home',
     pillar4: 'mobility',
     engineType: 'guided_timer',
     durationMin: 10,
     difficulty: 'beginner',
-    equipment: 'None',
+    equipment: 'Mat',
     items: [
-      { id: 'seed-pi-hm-1', exerciseId: 'seed-ex-jumping-jacks', targetSets: 1, targetReps: 1, workSec: 40, restSec: 20 },
-      { id: 'seed-pi-hm-2', exerciseId: 'seed-ex-bw-squat', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15 },
-      { id: 'seed-pi-hm-3', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
-      { id: 'seed-pi-hm-4', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 40, restSec: 20 },
+      { id: 'seed-pi-hm-1', exerciseId: 'seed-ex-jumping-jacks', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 1 of 2' },
+      { id: 'seed-pi-hm-2', exerciseId: 'seed-ex-bw-squat', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 1 of 2' },
+      { id: 'seed-pi-hm-3', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 1 of 2 • Left then right' },
+      { id: 'seed-pi-hm-4', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 20, notes: 'Round 1 of 2' },
+      { id: 'seed-pi-hm-5', exerciseId: 'seed-ex-jumping-jacks', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 2 of 2' },
+      { id: 'seed-pi-hm-6', exerciseId: 'seed-ex-bw-squat', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 2 of 2' },
+      { id: 'seed-pi-hm-7', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 2 of 2 • Left then right' },
+      { id: 'seed-pi-hm-8', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 2 of 2' },
+      { id: 'seed-pi-hm-9', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 60, restSec: 0, notes: 'Cool-down' },
     ],
   },
   {
     id: 'seed-prog-home-flow',
     title: '25-Min Home Sweat & Mobility',
-    description: 'Alternates dynamic bodyweight intervals with active spine mobility.',
+    description: 'Four guided rounds alternating bodyweight intervals with active spine mobility.',
     category9: 'home',
     pillar4: 'mobility',
     engineType: 'guided_timer',
@@ -958,11 +963,29 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     difficulty: 'intermediate',
     equipment: 'Mat',
     items: [
-      { id: 'seed-pi-hf-1', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15 },
-      { id: 'seed-pi-hf-2', exerciseId: 'seed-ex-mountain-climbers', targetSets: 1, targetReps: 1, workSec: 40, restSec: 20 },
-      { id: 'seed-pi-hf-3', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15 },
-      { id: 'seed-pi-hf-4', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15 },
-      { id: 'seed-pi-hf-5', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
+      { id: 'seed-pi-hf-w1', exerciseId: 'seed-ex-jumping-jacks', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Warm-up' },
+      { id: 'seed-pi-hf-w2', exerciseId: 'seed-ex-dead-bug', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Warm-up' },
+      { id: 'seed-pi-hf-r1-1', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 1 of 4' },
+      { id: 'seed-pi-hf-r1-2', exerciseId: 'seed-ex-mountain-climbers', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 1 of 4' },
+      { id: 'seed-pi-hf-r1-3', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 1 of 4' },
+      { id: 'seed-pi-hf-r1-4', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 1 of 4' },
+      { id: 'seed-pi-hf-r1-5', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 1 of 4 • Left then right' },
+      { id: 'seed-pi-hf-r2-1', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 2 of 4' },
+      { id: 'seed-pi-hf-r2-2', exerciseId: 'seed-ex-mountain-climbers', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 2 of 4' },
+      { id: 'seed-pi-hf-r2-3', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 2 of 4' },
+      { id: 'seed-pi-hf-r2-4', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 2 of 4' },
+      { id: 'seed-pi-hf-r2-5', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 2 of 4 • Left then right' },
+      { id: 'seed-pi-hf-r3-1', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 3 of 4' },
+      { id: 'seed-pi-hf-r3-2', exerciseId: 'seed-ex-mountain-climbers', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 3 of 4' },
+      { id: 'seed-pi-hf-r3-3', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 3 of 4' },
+      { id: 'seed-pi-hf-r3-4', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 3 of 4' },
+      { id: 'seed-pi-hf-r3-5', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 3 of 4 • Left then right' },
+      { id: 'seed-pi-hf-r4-1', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 4 of 4' },
+      { id: 'seed-pi-hf-r4-2', exerciseId: 'seed-ex-mountain-climbers', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 4 of 4' },
+      { id: 'seed-pi-hf-r4-3', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 4 of 4' },
+      { id: 'seed-pi-hf-r4-4', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 4 of 4' },
+      { id: 'seed-pi-hf-r4-5', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 4 of 4 • Left then right' },
+      { id: 'seed-pi-hf-cd', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 90, restSec: 0, notes: 'Cool-down' },
     ],
   },
 
@@ -970,7 +993,7 @@ export const SEED_PROGRAMS: SeedProgram[] = [
   {
     id: 'seed-prog-cardio-hiit',
     title: '15-Min Low-Impact Cardio',
-    description: 'Apartment-friendly standing cardio intervals with zero jumping required.',
+    description: 'Apartment-friendly standing cardio rounds with smooth, low-impact footwork.',
     category9: 'cardio',
     pillar4: 'cardio',
     engineType: 'guided_timer',
@@ -978,10 +1001,21 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     difficulty: 'beginner',
     equipment: 'None',
     items: [
-      { id: 'seed-pi-ch-1', exerciseId: 'seed-ex-marching-knees', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15 },
-      { id: 'seed-pi-ch-2', exerciseId: 'seed-ex-shadow-boxing', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15 },
-      { id: 'seed-pi-ch-3', exerciseId: 'seed-ex-skater-steps', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15 },
-      { id: 'seed-pi-ch-4', exerciseId: 'seed-ex-marching-knees', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15 },
+      { id: 'seed-pi-ch-w1', exerciseId: 'seed-ex-marching-knees', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Warm-up' },
+      { id: 'seed-pi-ch-r1-1', exerciseId: 'seed-ex-shadow-boxing', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 1 of 3' },
+      { id: 'seed-pi-ch-r1-2', exerciseId: 'seed-ex-marching-knees', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 1 of 3' },
+      { id: 'seed-pi-ch-r1-3', exerciseId: 'seed-ex-skater-steps', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 1 of 3' },
+      { id: 'seed-pi-ch-r1-4', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 1 of 3' },
+      { id: 'seed-pi-ch-r2-1', exerciseId: 'seed-ex-shadow-boxing', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 2 of 3' },
+      { id: 'seed-pi-ch-r2-2', exerciseId: 'seed-ex-marching-knees', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 2 of 3' },
+      { id: 'seed-pi-ch-r2-3', exerciseId: 'seed-ex-skater-steps', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 2 of 3' },
+      { id: 'seed-pi-ch-r2-4', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 2 of 3' },
+      { id: 'seed-pi-ch-r3-1', exerciseId: 'seed-ex-shadow-boxing', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 3 of 3' },
+      { id: 'seed-pi-ch-r3-2', exerciseId: 'seed-ex-marching-knees', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 3 of 3' },
+      { id: 'seed-pi-ch-r3-3', exerciseId: 'seed-ex-skater-steps', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 3 of 3' },
+      { id: 'seed-pi-ch-r3-4', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15, notes: 'Round 3 of 3' },
+      { id: 'seed-pi-ch-cd1', exerciseId: 'seed-ex-quad-stretch', targetSets: 1, targetReps: 1, workSec: 60, restSec: 0, notes: 'Cool-down • 30s each leg' },
+      { id: 'seed-pi-ch-cd2', exerciseId: 'seed-ex-neck-release', targetSets: 1, targetReps: 1, workSec: 45, restSec: 0, notes: 'Cool-down • Left then right' },
     ],
   },
   {
@@ -1003,7 +1037,7 @@ export const SEED_PROGRAMS: SeedProgram[] = [
   {
     id: 'seed-prog-run-5k-int',
     title: 'Beginner 5K Walk-Run Interval',
-    description: 'Guided walk/jog intervals to build running stamina safely.',
+    description: 'Guided 25-minute walk/jog intervals to build running stamina safely.',
     category9: 'running',
     pillar4: 'cardio',
     engineType: 'guided_timer',
@@ -1011,11 +1045,13 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     difficulty: 'beginner',
     equipment: 'None',
     items: [
-      { id: 'seed-pi-ri-1', exerciseId: 'seed-ex-walk-interval', targetSets: 1, targetReps: 1, workSec: 180, restSec: 0, notes: 'Warm-up walk' },
-      { id: 'seed-pi-ri-2', exerciseId: 'seed-ex-easy-jog', targetSets: 1, targetReps: 1, workSec: 120, restSec: 60 },
-      { id: 'seed-pi-ri-3', exerciseId: 'seed-ex-easy-jog', targetSets: 1, targetReps: 1, workSec: 150, restSec: 60 },
-      { id: 'seed-pi-ri-4', exerciseId: 'seed-ex-easy-jog', targetSets: 1, targetReps: 1, workSec: 150, restSec: 60 },
-      { id: 'seed-pi-ri-5', exerciseId: 'seed-ex-walk-interval', targetSets: 1, targetReps: 1, workSec: 180, restSec: 0, notes: 'Cool-down walk' },
+      { id: 'seed-pi-ri-1', exerciseId: 'seed-ex-walk-interval', targetSets: 1, targetReps: 1, workSec: 240, restSec: 0, notes: 'Warm-up walk (4 min)' },
+      { id: 'seed-pi-ri-2', exerciseId: 'seed-ex-easy-jog', targetSets: 1, targetReps: 1, workSec: 120, restSec: 60, notes: 'Interval 1 of 5' },
+      { id: 'seed-pi-ri-3', exerciseId: 'seed-ex-easy-jog', targetSets: 1, targetReps: 1, workSec: 150, restSec: 60, notes: 'Interval 2 of 5' },
+      { id: 'seed-pi-ri-4', exerciseId: 'seed-ex-easy-jog', targetSets: 1, targetReps: 1, workSec: 180, restSec: 60, notes: 'Interval 3 of 5' },
+      { id: 'seed-pi-ri-5', exerciseId: 'seed-ex-easy-jog', targetSets: 1, targetReps: 1, workSec: 180, restSec: 60, notes: 'Interval 4 of 5' },
+      { id: 'seed-pi-ri-6', exerciseId: 'seed-ex-easy-jog', targetSets: 1, targetReps: 1, workSec: 120, restSec: 60, notes: 'Interval 5 of 5' },
+      { id: 'seed-pi-ri-7', exerciseId: 'seed-ex-walk-interval', targetSets: 1, targetReps: 1, workSec: 240, restSec: 0, notes: 'Cool-down walk (4 min)' },
     ],
   },
   {
@@ -1037,7 +1073,7 @@ export const SEED_PROGRAMS: SeedProgram[] = [
   {
     id: 'seed-prog-hip-recovery',
     title: '15-Min Hip & Back Recovery Flow',
-    description: 'Great after yesterday’s leg session — eases tight hips, hamstrings, and lower back.',
+    description: 'Two gentle rounds to ease tight hips, hamstrings, and lower back after leg day.',
     category9: 'yoga',
     pillar4: 'mobility',
     engineType: 'guided_timer',
@@ -1045,18 +1081,24 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     difficulty: 'beginner',
     equipment: 'Mat',
     items: [
-      { id: 'seed-pi-hr-1', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-hr-2', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-hr-3', exerciseId: 'seed-ex-downward-dog', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10 },
-      { id: 'seed-pi-hr-4', exerciseId: 'seed-ex-low-lunge', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Left side then right' },
-      { id: 'seed-pi-hr-5', exerciseId: 'seed-ex-cobra-stretch', targetSets: 1, targetReps: 1, workSec: 40, restSec: 10 },
-      { id: 'seed-pi-hr-6', exerciseId: 'seed-ex-supine-twist', targetSets: 1, targetReps: 1, workSec: 60, restSec: 0 },
+      { id: 'seed-pi-hr-r1-1', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 1 of 2' },
+      { id: 'seed-pi-hr-r1-2', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 1 of 2' },
+      { id: 'seed-pi-hr-r1-3', exerciseId: 'seed-ex-downward-dog', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 1 of 2' },
+      { id: 'seed-pi-hr-r1-4', exerciseId: 'seed-ex-low-lunge', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 1 of 2 • 45s left, 45s right' },
+      { id: 'seed-pi-hr-r1-5', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 1 of 2 • 30s each side' },
+      { id: 'seed-pi-hr-r1-6', exerciseId: 'seed-ex-supine-twist', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 1 of 2 • 45s each side' },
+      { id: 'seed-pi-hr-r2-1', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 2 of 2' },
+      { id: 'seed-pi-hr-r2-2', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 2 of 2' },
+      { id: 'seed-pi-hr-r2-3', exerciseId: 'seed-ex-cobra-stretch', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10, notes: 'Round 2 of 2' },
+      { id: 'seed-pi-hr-r2-4', exerciseId: 'seed-ex-low-lunge', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 2 of 2 • 45s left, 45s right' },
+      { id: 'seed-pi-hr-r2-5', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 2 of 2 • 30s each side' },
+      { id: 'seed-pi-hr-r2-6', exerciseId: 'seed-ex-supine-twist', targetSets: 1, targetReps: 1, workSec: 90, restSec: 0, notes: 'Round 2 of 2 • 45s each side' },
     ],
   },
   {
     id: 'seed-prog-yoga-spine',
     title: '25-Min Morning Spine Mobility',
-    description: 'Full-body gentle yoga flow to unlock shoulders, spine, and hips.',
+    description: 'Three slow yoga rounds to unlock shoulders, spine, and hips.',
     category9: 'yoga',
     pillar4: 'mobility',
     engineType: 'guided_timer',
@@ -1064,11 +1106,22 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     difficulty: 'all',
     equipment: 'Mat',
     items: [
-      { id: 'seed-pi-ys-1', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-ys-2', exerciseId: 'seed-ex-thread-needle', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-ys-3', exerciseId: 'seed-ex-downward-dog', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
-      { id: 'seed-pi-ys-4', exerciseId: 'seed-ex-low-lunge', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
-      { id: 'seed-pi-ys-5', exerciseId: 'seed-ex-supine-twist', targetSets: 1, targetReps: 1, workSec: 60, restSec: 0 },
+      { id: 'seed-pi-ys-r1-1', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 1 of 3' },
+      { id: 'seed-pi-ys-r1-2', exerciseId: 'seed-ex-thread-needle', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 1 of 3 • 45s each side' },
+      { id: 'seed-pi-ys-r1-3', exerciseId: 'seed-ex-downward-dog', targetSets: 1, targetReps: 1, workSec: 75, restSec: 15, notes: 'Round 1 of 3' },
+      { id: 'seed-pi-ys-r1-4', exerciseId: 'seed-ex-low-lunge', targetSets: 1, targetReps: 1, workSec: 90, restSec: 15, notes: 'Round 1 of 3 • 45s each side' },
+      { id: 'seed-pi-ys-r1-5', exerciseId: 'seed-ex-supine-twist', targetSets: 1, targetReps: 1, workSec: 90, restSec: 15, notes: 'Round 1 of 3 • 45s each side' },
+      { id: 'seed-pi-ys-r2-1', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 2 of 3' },
+      { id: 'seed-pi-ys-r2-2', exerciseId: 'seed-ex-thread-needle', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 2 of 3 • 45s each side' },
+      { id: 'seed-pi-ys-r2-3', exerciseId: 'seed-ex-downward-dog', targetSets: 1, targetReps: 1, workSec: 75, restSec: 15, notes: 'Round 2 of 3' },
+      { id: 'seed-pi-ys-r2-4', exerciseId: 'seed-ex-low-lunge', targetSets: 1, targetReps: 1, workSec: 90, restSec: 15, notes: 'Round 2 of 3 • 45s each side' },
+      { id: 'seed-pi-ys-r2-5', exerciseId: 'seed-ex-supine-twist', targetSets: 1, targetReps: 1, workSec: 90, restSec: 15, notes: 'Round 2 of 3 • 45s each side' },
+      { id: 'seed-pi-ys-r3-1', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 3 of 3' },
+      { id: 'seed-pi-ys-r3-2', exerciseId: 'seed-ex-thread-needle', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 3 of 3 • 45s each side' },
+      { id: 'seed-pi-ys-r3-3', exerciseId: 'seed-ex-downward-dog', targetSets: 1, targetReps: 1, workSec: 75, restSec: 15, notes: 'Round 3 of 3' },
+      { id: 'seed-pi-ys-r3-4', exerciseId: 'seed-ex-low-lunge', targetSets: 1, targetReps: 1, workSec: 90, restSec: 15, notes: 'Round 3 of 3 • 45s each side' },
+      { id: 'seed-pi-ys-r3-5', exerciseId: 'seed-ex-supine-twist', targetSets: 1, targetReps: 1, workSec: 90, restSec: 15, notes: 'Round 3 of 3 • 45s each side' },
+      { id: 'seed-pi-ys-cd', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 60, restSec: 0, notes: 'Cool-down' },
     ],
   },
 
@@ -1076,7 +1129,7 @@ export const SEED_PROGRAMS: SeedProgram[] = [
   {
     id: 'seed-prog-stretch-desk',
     title: '10-Min Desk & Neck Reset',
-    description: 'Relieves stiff neck, shoulders, and tight hamstrings after long sitting.',
+    description: 'Two gentle rounds relieving stiff neck, shoulders, and tight hamstrings after sitting.',
     category9: 'stretching',
     pillar4: 'mobility',
     engineType: 'guided_timer',
@@ -1084,15 +1137,20 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     difficulty: 'beginner',
     equipment: 'None',
     items: [
-      { id: 'seed-pi-sdsk-1', exerciseId: 'seed-ex-neck-release', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10 },
-      { id: 'seed-pi-sdsk-2', exerciseId: 'seed-ex-thoracic-open', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-sdsk-3', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10 },
+      { id: 'seed-pi-sdsk-r1-1', exerciseId: 'seed-ex-neck-release', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 1 of 2 • 30s each side' },
+      { id: 'seed-pi-sdsk-r1-2', exerciseId: 'seed-ex-thoracic-open', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 1 of 2 • 45s each side' },
+      { id: 'seed-pi-sdsk-r1-3', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 1 of 2 • 30s each side' },
+      { id: 'seed-pi-sdsk-r1-4', exerciseId: 'seed-ex-shoulder-cross', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 1 of 2 • 30s each side' },
+      { id: 'seed-pi-sdsk-r2-1', exerciseId: 'seed-ex-neck-release', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 2 of 2 • 30s each side' },
+      { id: 'seed-pi-sdsk-r2-2', exerciseId: 'seed-ex-thoracic-open', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 2 of 2 • 45s each side' },
+      { id: 'seed-pi-sdsk-r2-3', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 2 of 2 • 30s each side' },
+      { id: 'seed-pi-sdsk-r2-4', exerciseId: 'seed-ex-shoulder-cross', targetSets: 1, targetReps: 1, workSec: 60, restSec: 0, notes: 'Round 2 of 2 • 30s each side' },
     ],
   },
   {
     id: 'seed-prog-stretch-post',
     title: '20-Min Post-Workout Deep Stretch',
-    description: 'Slow cool-down holds for glutes, hips, hamstrings, and back.',
+    description: 'Three calm rounds of deep holds for glutes, hips, hamstrings, and back.',
     category9: 'stretching',
     pillar4: 'mobility',
     engineType: 'guided_timer',
@@ -1100,10 +1158,18 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     difficulty: 'all',
     equipment: 'Mat',
     items: [
-      { id: 'seed-pi-sp-1', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-sp-2', exerciseId: 'seed-ex-figure-four', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-sp-3', exerciseId: 'seed-ex-low-lunge', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-sp-4', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 60, restSec: 0 },
+      { id: 'seed-pi-sp-r1-1', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 1 of 3 • 45s each side' },
+      { id: 'seed-pi-sp-r1-2', exerciseId: 'seed-ex-figure-four', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 1 of 3 • 45s each side' },
+      { id: 'seed-pi-sp-r1-3', exerciseId: 'seed-ex-low-lunge', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 1 of 3 • 45s each side' },
+      { id: 'seed-pi-sp-r1-4', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 1 of 3' },
+      { id: 'seed-pi-sp-r2-1', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 2 of 3 • 45s each side' },
+      { id: 'seed-pi-sp-r2-2', exerciseId: 'seed-ex-figure-four', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 2 of 3 • 45s each side' },
+      { id: 'seed-pi-sp-r2-3', exerciseId: 'seed-ex-low-lunge', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 2 of 3 • 45s each side' },
+      { id: 'seed-pi-sp-r2-4', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 2 of 3' },
+      { id: 'seed-pi-sp-r3-1', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 3 of 3 • 45s each side' },
+      { id: 'seed-pi-sp-r3-2', exerciseId: 'seed-ex-figure-four', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 3 of 3 • 45s each side' },
+      { id: 'seed-pi-sp-r3-3', exerciseId: 'seed-ex-low-lunge', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 3 of 3 • 45s each side' },
+      { id: 'seed-pi-sp-r3-4', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 90, restSec: 0, notes: 'Round 3 of 3' },
     ],
   },
 
@@ -1199,17 +1265,17 @@ export const SEED_PROGRAMS: SeedProgram[] = [
   {
     id: 'seed-prog-bw-lower',
     title: 'Lower Body Bodyweight Burn',
-    description: 'Quads, glutes, and balance circuit requiring zero equipment.',
+    description: 'Quads, glutes, and balance circuit using bodyweight and a sturdy step or bench.',
     category9: 'bodyweight',
     pillar4: 'strength',
     engineType: 'set_rep',
     durationMin: 25,
     difficulty: 'intermediate',
-    equipment: 'None',
+    equipment: 'Bench / Step',
     items: [
       { id: 'seed-pi-bwl-1', exerciseId: 'seed-ex-bw-squat', targetSets: 3, targetReps: 20, workSec: 0, restSec: 60 },
       { id: 'seed-pi-bwl-2', exerciseId: 'seed-ex-walking-lunge', targetSets: 3, targetReps: 16, workSec: 0, restSec: 60 },
-      { id: 'seed-pi-bwl-3', exerciseId: 'seed-ex-step-up', targetSets: 3, targetReps: 12, workSec: 0, restSec: 60 },
+      { id: 'seed-pi-bwl-3', exerciseId: 'seed-ex-step-up', targetSets: 3, targetReps: 12, workSec: 0, restSec: 60, notes: '12 reps per leg' },
       { id: 'seed-pi-bwl-4', exerciseId: 'seed-ex-wall-sit', targetSets: 3, targetReps: 1, workSec: 45, restSec: 60 },
     ],
   },
@@ -1218,7 +1284,7 @@ export const SEED_PROGRAMS: SeedProgram[] = [
   {
     id: 'seed-prog-home-core-flow',
     title: '45-Min Home Core & Mobility Flow',
-    description: 'Extended guided session blending core stability and full-body flow.',
+    description: 'Full 45-minute session: warm-up, five core & mobility rounds, and deep cool-down.',
     category9: 'home',
     pillar4: 'mobility',
     engineType: 'guided_timer',
@@ -1226,12 +1292,43 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     difficulty: 'intermediate',
     equipment: 'Mat',
     items: [
-      { id: 'seed-pi-hcf-1', exerciseId: 'seed-ex-wall-angels', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
-      { id: 'seed-pi-hcf-2', exerciseId: 'seed-ex-dead-bug', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
-      { id: 'seed-pi-hcf-3', exerciseId: 'seed-ex-bird-dog', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
-      { id: 'seed-pi-hcf-4', exerciseId: 'seed-ex-bear-crawl-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 20 },
-      { id: 'seed-pi-hcf-5', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
-      { id: 'seed-pi-hcf-6', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15 },
+      { id: 'seed-pi-hcf-w1', exerciseId: 'seed-ex-jumping-jacks', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10, notes: 'Warm-up' },
+      { id: 'seed-pi-hcf-w2', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Warm-up' },
+      { id: 'seed-pi-hcf-w3', exerciseId: 'seed-ex-cat-cow', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Warm-up' },
+      { id: 'seed-pi-hcf-w4', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 75, restSec: 15, notes: 'Warm-up • Left then right' },
+      { id: 'seed-pi-hcf-r1-1', exerciseId: 'seed-ex-wall-angels', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 1 of 5' },
+      { id: 'seed-pi-hcf-r1-2', exerciseId: 'seed-ex-dead-bug', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 1 of 5' },
+      { id: 'seed-pi-hcf-r1-3', exerciseId: 'seed-ex-bird-dog', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 1 of 5' },
+      { id: 'seed-pi-hcf-r1-4', exerciseId: 'seed-ex-bear-crawl-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10, notes: 'Round 1 of 5' },
+      { id: 'seed-pi-hcf-r1-5', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 1 of 5' },
+      { id: 'seed-pi-hcf-r1-6', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 1 of 5' },
+      { id: 'seed-pi-hcf-r2-1', exerciseId: 'seed-ex-wall-angels', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 2 of 5' },
+      { id: 'seed-pi-hcf-r2-2', exerciseId: 'seed-ex-dead-bug', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 2 of 5' },
+      { id: 'seed-pi-hcf-r2-3', exerciseId: 'seed-ex-bird-dog', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 2 of 5' },
+      { id: 'seed-pi-hcf-r2-4', exerciseId: 'seed-ex-bear-crawl-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10, notes: 'Round 2 of 5' },
+      { id: 'seed-pi-hcf-r2-5', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 2 of 5' },
+      { id: 'seed-pi-hcf-r2-6', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 2 of 5' },
+      { id: 'seed-pi-hcf-r3-1', exerciseId: 'seed-ex-wall-angels', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 3 of 5' },
+      { id: 'seed-pi-hcf-r3-2', exerciseId: 'seed-ex-dead-bug', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 3 of 5' },
+      { id: 'seed-pi-hcf-r3-3', exerciseId: 'seed-ex-bird-dog', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 3 of 5' },
+      { id: 'seed-pi-hcf-r3-4', exerciseId: 'seed-ex-bear-crawl-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10, notes: 'Round 3 of 5' },
+      { id: 'seed-pi-hcf-r3-5', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 3 of 5' },
+      { id: 'seed-pi-hcf-r3-6', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 3 of 5' },
+      { id: 'seed-pi-hcf-r4-1', exerciseId: 'seed-ex-wall-angels', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 4 of 5' },
+      { id: 'seed-pi-hcf-r4-2', exerciseId: 'seed-ex-dead-bug', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 4 of 5' },
+      { id: 'seed-pi-hcf-r4-3', exerciseId: 'seed-ex-bird-dog', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 4 of 5' },
+      { id: 'seed-pi-hcf-r4-4', exerciseId: 'seed-ex-bear-crawl-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10, notes: 'Round 4 of 5' },
+      { id: 'seed-pi-hcf-r4-5', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 4 of 5' },
+      { id: 'seed-pi-hcf-r4-6', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 4 of 5' },
+      { id: 'seed-pi-hcf-r5-1', exerciseId: 'seed-ex-wall-angels', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 5 of 5' },
+      { id: 'seed-pi-hcf-r5-2', exerciseId: 'seed-ex-dead-bug', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 5 of 5' },
+      { id: 'seed-pi-hcf-r5-3', exerciseId: 'seed-ex-bird-dog', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 5 of 5' },
+      { id: 'seed-pi-hcf-r5-4', exerciseId: 'seed-ex-bear-crawl-hold', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10, notes: 'Round 5 of 5' },
+      { id: 'seed-pi-hcf-r5-5', exerciseId: 'seed-ex-plank-hold', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 5 of 5' },
+      { id: 'seed-pi-hcf-r5-6', exerciseId: 'seed-ex-inchworm', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Round 5 of 5' },
+      { id: 'seed-pi-hcf-cd1', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 75, restSec: 15, notes: 'Cool-down' },
+      { id: 'seed-pi-hcf-cd2', exerciseId: 'seed-ex-supine-twist', targetSets: 1, targetReps: 1, workSec: 90, restSec: 15, notes: 'Cool-down • 45s each side' },
+      { id: 'seed-pi-hcf-cd3', exerciseId: 'seed-ex-legs-up-wall', targetSets: 1, targetReps: 1, workSec: 60, restSec: 0, notes: 'Cool-down' },
     ],
   },
 
@@ -1239,7 +1336,7 @@ export const SEED_PROGRAMS: SeedProgram[] = [
   {
     id: 'seed-prog-cardio-conditioning',
     title: '25-Min Boxing & Step-Back Cardio',
-    description: 'High-energy guided intervals with zero box jumps or loud landings.',
+    description: 'Three high-energy shadowboxing and conditioning rounds with warm-up and cool-down.',
     category9: 'cardio',
     pillar4: 'cardio',
     engineType: 'guided_timer',
@@ -1247,11 +1344,25 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     difficulty: 'intermediate',
     equipment: 'None',
     items: [
-      { id: 'seed-pi-cc-1', exerciseId: 'seed-ex-jump-rope', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20 },
-      { id: 'seed-pi-cc-2', exerciseId: 'seed-ex-boxing-combos', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20 },
-      { id: 'seed-pi-cc-3', exerciseId: 'seed-ex-burpee-stepback', targetSets: 1, targetReps: 1, workSec: 45, restSec: 20 },
-      { id: 'seed-pi-cc-4', exerciseId: 'seed-ex-skater-steps', targetSets: 1, targetReps: 1, workSec: 45, restSec: 20 },
-      { id: 'seed-pi-cc-5', exerciseId: 'seed-ex-boxing-combos', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20 },
+      { id: 'seed-pi-cc-w1', exerciseId: 'seed-ex-marching-knees', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Warm-up' },
+      { id: 'seed-pi-cc-w2', exerciseId: 'seed-ex-shadow-boxing', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Warm-up' },
+      { id: 'seed-pi-cc-r1-1', exerciseId: 'seed-ex-jump-rope', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20, notes: 'Round 1 of 3' },
+      { id: 'seed-pi-cc-r1-2', exerciseId: 'seed-ex-boxing-combos', targetSets: 1, targetReps: 1, workSec: 75, restSec: 20, notes: 'Round 1 of 3' },
+      { id: 'seed-pi-cc-r1-3', exerciseId: 'seed-ex-burpee-stepback', targetSets: 1, targetReps: 1, workSec: 50, restSec: 20, notes: 'Round 1 of 3' },
+      { id: 'seed-pi-cc-r1-4', exerciseId: 'seed-ex-skater-steps', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20, notes: 'Round 1 of 3' },
+      { id: 'seed-pi-cc-r1-5', exerciseId: 'seed-ex-boxing-combos', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20, notes: 'Round 1 of 3' },
+      { id: 'seed-pi-cc-r2-1', exerciseId: 'seed-ex-jump-rope', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20, notes: 'Round 2 of 3' },
+      { id: 'seed-pi-cc-r2-2', exerciseId: 'seed-ex-boxing-combos', targetSets: 1, targetReps: 1, workSec: 75, restSec: 20, notes: 'Round 2 of 3' },
+      { id: 'seed-pi-cc-r2-3', exerciseId: 'seed-ex-burpee-stepback', targetSets: 1, targetReps: 1, workSec: 50, restSec: 20, notes: 'Round 2 of 3' },
+      { id: 'seed-pi-cc-r2-4', exerciseId: 'seed-ex-skater-steps', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20, notes: 'Round 2 of 3' },
+      { id: 'seed-pi-cc-r2-5', exerciseId: 'seed-ex-boxing-combos', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20, notes: 'Round 2 of 3' },
+      { id: 'seed-pi-cc-r3-1', exerciseId: 'seed-ex-jump-rope', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20, notes: 'Round 3 of 3' },
+      { id: 'seed-pi-cc-r3-2', exerciseId: 'seed-ex-boxing-combos', targetSets: 1, targetReps: 1, workSec: 75, restSec: 20, notes: 'Round 3 of 3' },
+      { id: 'seed-pi-cc-r3-3', exerciseId: 'seed-ex-burpee-stepback', targetSets: 1, targetReps: 1, workSec: 50, restSec: 20, notes: 'Round 3 of 3' },
+      { id: 'seed-pi-cc-r3-4', exerciseId: 'seed-ex-skater-steps', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20, notes: 'Round 3 of 3' },
+      { id: 'seed-pi-cc-r3-5', exerciseId: 'seed-ex-boxing-combos', targetSets: 1, targetReps: 1, workSec: 60, restSec: 20, notes: 'Round 3 of 3' },
+      { id: 'seed-pi-cc-cd1', exerciseId: 'seed-ex-quad-stretch', targetSets: 1, targetReps: 1, workSec: 60, restSec: 15, notes: 'Cool-down • 30s each leg' },
+      { id: 'seed-pi-cc-cd2', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 60, restSec: 0, notes: 'Cool-down • 30s each side' },
     ],
   },
 
@@ -1283,10 +1394,11 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     difficulty: 'beginner',
     equipment: 'Mat',
     items: [
-      { id: 'seed-pi-yb-1', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-yb-2', exerciseId: 'seed-ex-pigeon-pose', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Left then right' },
-      { id: 'seed-pi-yb-3', exerciseId: 'seed-ex-supine-twist', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-yb-4', exerciseId: 'seed-ex-legs-up-wall', targetSets: 1, targetReps: 1, workSec: 120, restSec: 0 },
+      { id: 'seed-pi-yb-1', exerciseId: 'seed-ex-childs-pose', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10 },
+      { id: 'seed-pi-yb-2', exerciseId: 'seed-ex-pigeon-pose', targetSets: 1, targetReps: 1, workSec: 120, restSec: 10, notes: '60s left, 60s right' },
+      { id: 'seed-pi-yb-3', exerciseId: 'seed-ex-supine-twist', targetSets: 1, targetReps: 1, workSec: 120, restSec: 10, notes: '60s left, 60s right' },
+      { id: 'seed-pi-yb-4', exerciseId: 'seed-ex-figure-four', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: '45s left, 45s right' },
+      { id: 'seed-pi-yb-5', exerciseId: 'seed-ex-legs-up-wall', targetSets: 1, targetReps: 1, workSec: 140, restSec: 0 },
     ],
   },
 
@@ -1294,7 +1406,7 @@ export const SEED_PROGRAMS: SeedProgram[] = [
   {
     id: 'seed-prog-stretch-full',
     title: '25-Min Full-Body Mobility Reset',
-    description: 'Head-to-toe decompression for shoulders, hips, quads, and spine.',
+    description: 'Three head-to-toe decompression rounds for shoulders, hips, quads, and spine.',
     category9: 'stretching',
     pillar4: 'mobility',
     engineType: 'guided_timer',
@@ -1302,12 +1414,24 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     difficulty: 'all',
     equipment: 'Mat',
     items: [
-      { id: 'seed-pi-sf-1', exerciseId: 'seed-ex-neck-release', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10 },
-      { id: 'seed-pi-sf-2', exerciseId: 'seed-ex-shoulder-cross', targetSets: 1, targetReps: 1, workSec: 45, restSec: 10 },
-      { id: 'seed-pi-sf-3', exerciseId: 'seed-ex-thoracic-open', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-sf-4', exerciseId: 'seed-ex-quad-stretch', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-sf-5', exerciseId: 'seed-ex-figure-four', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-sf-6', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 60, restSec: 0 },
+      { id: 'seed-pi-sf-r1-1', exerciseId: 'seed-ex-neck-release', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 1 of 3 • 30s each side' },
+      { id: 'seed-pi-sf-r1-2', exerciseId: 'seed-ex-shoulder-cross', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 1 of 3 • 30s each side' },
+      { id: 'seed-pi-sf-r1-3', exerciseId: 'seed-ex-thoracic-open', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 1 of 3 • Left then right' },
+      { id: 'seed-pi-sf-r1-4', exerciseId: 'seed-ex-quad-stretch', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 1 of 3 • Left then right' },
+      { id: 'seed-pi-sf-r1-5', exerciseId: 'seed-ex-figure-four', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 1 of 3 • 45s each side' },
+      { id: 'seed-pi-sf-r1-6', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 80, restSec: 10, notes: 'Round 1 of 3 • 40s each side' },
+      { id: 'seed-pi-sf-r2-1', exerciseId: 'seed-ex-neck-release', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 2 of 3 • 30s each side' },
+      { id: 'seed-pi-sf-r2-2', exerciseId: 'seed-ex-shoulder-cross', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 2 of 3 • 30s each side' },
+      { id: 'seed-pi-sf-r2-3', exerciseId: 'seed-ex-thoracic-open', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 2 of 3 • Left then right' },
+      { id: 'seed-pi-sf-r2-4', exerciseId: 'seed-ex-quad-stretch', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 2 of 3 • Left then right' },
+      { id: 'seed-pi-sf-r2-5', exerciseId: 'seed-ex-figure-four', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 2 of 3 • 45s each side' },
+      { id: 'seed-pi-sf-r2-6', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 80, restSec: 10, notes: 'Round 2 of 3 • 40s each side' },
+      { id: 'seed-pi-sf-r3-1', exerciseId: 'seed-ex-neck-release', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 3 of 3 • 30s each side' },
+      { id: 'seed-pi-sf-r3-2', exerciseId: 'seed-ex-shoulder-cross', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10, notes: 'Round 3 of 3 • 30s each side' },
+      { id: 'seed-pi-sf-r3-3', exerciseId: 'seed-ex-thoracic-open', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 3 of 3 • Left then right' },
+      { id: 'seed-pi-sf-r3-4', exerciseId: 'seed-ex-quad-stretch', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 3 of 3 • Left then right' },
+      { id: 'seed-pi-sf-r3-5', exerciseId: 'seed-ex-figure-four', targetSets: 1, targetReps: 1, workSec: 90, restSec: 10, notes: 'Round 3 of 3 • 45s each side' },
+      { id: 'seed-pi-sf-r3-6', exerciseId: 'seed-ex-hamstring-stretch', targetSets: 1, targetReps: 1, workSec: 80, restSec: 0, notes: 'Round 3 of 3 • 40s each side' },
     ],
   },
 
@@ -1315,7 +1439,7 @@ export const SEED_PROGRAMS: SeedProgram[] = [
   {
     id: 'seed-prog-sports-warmup',
     title: '10-Min Dynamic Sports Warm-Up',
-    description: 'Prime hips, ankles, and lateral footwork before match play.',
+    description: 'Two dynamic rounds priming hips, ankles, and lateral footwork before match play.',
     category9: 'sports',
     pillar4: 'sports',
     engineType: 'guided_timer',
@@ -1323,13 +1447,107 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     difficulty: 'beginner',
     equipment: 'None',
     items: [
-      { id: 'seed-pi-sw-1', exerciseId: 'seed-ex-leg-swings', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-sw-2', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 60, restSec: 10 },
-      { id: 'seed-pi-sw-3', exerciseId: 'seed-ex-lateral-shuffle', targetSets: 1, targetReps: 1, workSec: 45, restSec: 15 },
-      { id: 'seed-pi-sw-4', exerciseId: 'seed-ex-marching-knees', targetSets: 1, targetReps: 1, workSec: 45, restSec: 0 },
+      { id: 'seed-pi-sw-r1-1', exerciseId: 'seed-ex-leg-swings', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 1 of 2 • Each leg' },
+      { id: 'seed-pi-sw-r1-2', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 1 of 2 • Left then right' },
+      { id: 'seed-pi-sw-r1-3', exerciseId: 'seed-ex-lateral-shuffle', targetSets: 1, targetReps: 1, workSec: 50, restSec: 15, notes: 'Round 1 of 2' },
+      { id: 'seed-pi-sw-r1-4', exerciseId: 'seed-ex-marching-knees', targetSets: 1, targetReps: 1, workSec: 50, restSec: 15, notes: 'Round 1 of 2' },
+      { id: 'seed-pi-sw-r2-1', exerciseId: 'seed-ex-leg-swings', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 2 of 2 • Each leg' },
+      { id: 'seed-pi-sw-r2-2', exerciseId: 'seed-ex-worlds-greatest', targetSets: 1, targetReps: 1, workSec: 75, restSec: 10, notes: 'Round 2 of 2 • Left then right' },
+      { id: 'seed-pi-sw-r2-3', exerciseId: 'seed-ex-lateral-shuffle', targetSets: 1, targetReps: 1, workSec: 50, restSec: 15, notes: 'Round 2 of 2' },
+      { id: 'seed-pi-sw-r2-4', exerciseId: 'seed-ex-marching-knees', targetSets: 1, targetReps: 1, workSec: 50, restSec: 0, notes: 'Round 2 of 2' },
     ],
   },
 ];
+
+/**
+ * Upserts seed exercises, programs, and program_items inside an existing transaction.
+ * Never touches user-created custom exercises, custom templates, or workout history.
+ */
+export async function syncSeedCatalogInTxn(txn: {
+  runAsync: (sql: string, params: (string | number | null)[]) => Promise<unknown>;
+}): Promise<void> {
+  const now = Date.now();
+
+  for (const ex of SEED_EXERCISES) {
+    await txn.runAsync(
+      `INSERT INTO exercises (
+        id, name, category_9, pillar_4, engine_type, equipment, form_cue, is_custom, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name,
+        category_9 = excluded.category_9,
+        pillar_4 = excluded.pillar_4,
+        engine_type = excluded.engine_type,
+        equipment = excluded.equipment,
+        form_cue = excluded.form_cue,
+        updated_at = excluded.updated_at
+      WHERE exercises.is_custom = 0`,
+      [ex.id, ex.name, ex.category9, ex.pillar4, ex.engineType, ex.equipment, ex.formCue, now]
+    );
+  }
+
+  for (const prog of SEED_PROGRAMS) {
+    await txn.runAsync(
+      `INSERT INTO programs (
+        id, title, description, category_9, pillar_4, engine_type,
+        duration_min, difficulty, equipment, is_custom, is_seed, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title,
+        description = excluded.description,
+        category_9 = excluded.category_9,
+        pillar_4 = excluded.pillar_4,
+        engine_type = excluded.engine_type,
+        duration_min = excluded.duration_min,
+        difficulty = excluded.difficulty,
+        equipment = excluded.equipment,
+        updated_at = excluded.updated_at
+      WHERE programs.is_seed = 1 AND programs.is_custom = 0`,
+      [
+        prog.id,
+        prog.title,
+        prog.description,
+        prog.category9,
+        prog.pillar4,
+        prog.engineType,
+        prog.durationMin,
+        prog.difficulty,
+        prog.equipment,
+        now,
+        now,
+      ]
+    );
+
+    // Replace seed program items cleanly without touching the parent program row
+    // so workout_sessions.program_id foreign keys remain intact.
+    await txn.runAsync(
+      `DELETE FROM program_items
+       WHERE program_id = ?
+         AND program_id IN (SELECT id FROM programs WHERE is_seed = 1 AND is_custom = 0)`,
+      [prog.id]
+    );
+
+    for (let idx = 0; idx < prog.items.length; idx += 1) {
+      const item = prog.items[idx];
+      await txn.runAsync(
+        `INSERT OR REPLACE INTO program_items (
+          id, program_id, exercise_id, order_index, target_sets, target_reps, work_sec, rest_sec, notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          item.id,
+          prog.id,
+          item.exerciseId,
+          idx,
+          item.targetSets,
+          item.targetReps,
+          item.workSec,
+          item.restSec,
+          item.notes ?? '',
+        ]
+      );
+    }
+  }
+}
 
 /**
  * Idempotently seeds starter exercises and 28 guided programs across all 9 categories.
@@ -1348,58 +1566,7 @@ export async function seedStarterCatalog(db: SQLite.SQLiteDatabase): Promise<voi
     return;
   }
 
-  const now = Date.now();
-
   await db.withExclusiveTransactionAsync(async (txn) => {
-    for (const ex of SEED_EXERCISES) {
-      await txn.runAsync(
-        `INSERT OR IGNORE INTO exercises (
-          id, name, category_9, pillar_4, engine_type, equipment, form_cue, is_custom, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
-        [ex.id, ex.name, ex.category9, ex.pillar4, ex.engineType, ex.equipment, ex.formCue, now]
-      );
-    }
-
-    for (const prog of SEED_PROGRAMS) {
-      await txn.runAsync(
-        `INSERT OR IGNORE INTO programs (
-          id, title, description, category_9, pillar_4, engine_type,
-          duration_min, difficulty, equipment, is_custom, is_seed, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)`,
-        [
-          prog.id,
-          prog.title,
-          prog.description,
-          prog.category9,
-          prog.pillar4,
-          prog.engineType,
-          prog.durationMin,
-          prog.difficulty,
-          prog.equipment,
-          now,
-          now,
-        ]
-      );
-
-      for (let idx = 0; idx < prog.items.length; idx += 1) {
-        const item = prog.items[idx];
-        await txn.runAsync(
-          `INSERT OR IGNORE INTO program_items (
-            id, program_id, exercise_id, order_index, target_sets, target_reps, work_sec, rest_sec, notes
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            item.id,
-            prog.id,
-            item.exerciseId,
-            idx,
-            item.targetSets,
-            item.targetReps,
-            item.workSec,
-            item.restSec,
-            item.notes ?? '',
-          ]
-        );
-      }
-    }
+    await syncSeedCatalogInTxn(txn);
   });
 }

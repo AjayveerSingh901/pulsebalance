@@ -1,10 +1,11 @@
 import { ensureDefaultSettings, getDb } from '@/db/client';
-import type {
-  AppThemeMode,
-  Category9,
-  DistanceUnit,
-  UserSettings,
-  WeightUnit,
+import {
+  CATEGORY_TO_PILLAR,
+  type AppThemeMode,
+  type Category9,
+  type DistanceUnit,
+  type UserSettings,
+  type WeightUnit,
 } from '@/types/workout';
 
 interface SettingsRow {
@@ -26,7 +27,12 @@ interface SettingsRow {
 function parseFavoriteCategories(raw: string): Category9[] {
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as Category9[]) : [];
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter(
+      (item): item is Category9 => typeof item === 'string' && item in CATEGORY_TO_PILLAR
+    );
   } catch {
     return [];
   }
@@ -79,49 +85,74 @@ export type SettingsPatch = Partial<Omit<UserSettings, 'id' | 'updatedAt'>>;
  */
 export async function updateSettings(patch: SettingsPatch): Promise<UserSettings> {
   const db = await getDb();
-  const current = await getSettings();
-  const next: UserSettings = {
-    ...current,
-    ...patch,
-    weeklyGoal: Math.min(7, Math.max(1, Math.round(patch.weeklyGoal ?? current.weeklyGoal))),
-    defaultRestSec: Math.min(
-      600,
-      Math.max(0, Math.round(patch.defaultRestSec ?? current.defaultRestSec))
-    ),
-    id: 1,
-    updatedAt: Date.now(),
-  };
+  let updated!: UserSettings;
 
-  await db.runAsync(
-    `UPDATE user_settings SET
-      weekly_goal = ?,
-      weight_unit = ?,
-      distance_unit = ?,
-      default_rest_sec = ?,
-      sound_enabled = ?,
-      haptics_enabled = ?,
-      keep_awake_enabled = ?,
-      theme = ?,
-      onboarding_done = ?,
-      favorite_categories_json = ?,
-      last_backup_at = ?,
-      updated_at = ?
-    WHERE id = 1`,
-    [
-      next.weeklyGoal,
-      next.weightUnit,
-      next.distanceUnit,
-      next.defaultRestSec,
-      next.soundEnabled ? 1 : 0,
-      next.hapticsEnabled ? 1 : 0,
-      next.keepAwakeEnabled ? 1 : 0,
-      next.theme,
-      next.onboardingDone ? 1 : 0,
-      JSON.stringify(next.favoriteCategories),
-      next.lastBackupAt,
-      next.updatedAt,
-    ]
-  );
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    let row = await txn.getFirstAsync<SettingsRow>('SELECT * FROM user_settings WHERE id = 1');
+    if (!row) {
+      await ensureDefaultSettings(txn);
+      row = await txn.getFirstAsync<SettingsRow>('SELECT * FROM user_settings WHERE id = 1');
+    }
+    if (!row) {
+      throw new Error('Failed to load user_settings from SQLite.');
+    }
+    const current = mapRow(row);
+    const rawGoal =
+      typeof patch.weeklyGoal === 'number' && Number.isFinite(patch.weeklyGoal)
+        ? patch.weeklyGoal
+        : current.weeklyGoal;
+    const rawRest =
+      typeof patch.defaultRestSec === 'number' && Number.isFinite(patch.defaultRestSec)
+        ? patch.defaultRestSec
+        : current.defaultRestSec;
+    const nextLastBackup =
+      patch.lastBackupAt === undefined
+        ? current.lastBackupAt
+        : typeof patch.lastBackupAt === 'number' && Number.isFinite(patch.lastBackupAt)
+          ? patch.lastBackupAt
+          : null;
 
-  return next;
+    updated = {
+      ...current,
+      ...patch,
+      weeklyGoal: Math.min(7, Math.max(1, Math.round(rawGoal))),
+      defaultRestSec: Math.min(600, Math.max(0, Math.round(rawRest))),
+      lastBackupAt: nextLastBackup,
+      id: 1,
+      updatedAt: Date.now(),
+    };
+
+    await txn.runAsync(
+      `UPDATE user_settings SET
+        weekly_goal = ?,
+        weight_unit = ?,
+        distance_unit = ?,
+        default_rest_sec = ?,
+        sound_enabled = ?,
+        haptics_enabled = ?,
+        keep_awake_enabled = ?,
+        theme = ?,
+        onboarding_done = ?,
+        favorite_categories_json = ?,
+        last_backup_at = ?,
+        updated_at = ?
+      WHERE id = 1`,
+      [
+        updated.weeklyGoal,
+        updated.weightUnit,
+        updated.distanceUnit,
+        updated.defaultRestSec,
+        updated.soundEnabled ? 1 : 0,
+        updated.hapticsEnabled ? 1 : 0,
+        updated.keepAwakeEnabled ? 1 : 0,
+        updated.theme,
+        updated.onboardingDone ? 1 : 0,
+        JSON.stringify(updated.favoriteCategories),
+        updated.lastBackupAt,
+        updated.updatedAt,
+      ]
+    );
+  });
+
+  return updated;
 }

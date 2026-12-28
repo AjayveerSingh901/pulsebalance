@@ -6,11 +6,12 @@ const dist = process.env.TEST_DIST_DIR;
 const u = require(path.join(dist, 'src', 'services', 'unitConverter.js'));
 
 describe('unitConverter', () => {
-  it('converts weights between canonical kg and lbs rounded to 0.5', () => {
+  it('converts weights between canonical kg (0.25 step) and lbs (0.5 step)', () => {
     assert.equal(u.toDisplayWeight(100, 'kg'), 100);
     assert.equal(u.toDisplayWeight(100, 'lbs'), 220.5);
-    assert.equal(u.toDisplayWeight(10.24, 'kg'), 10);
-    assert.equal(u.toDisplayWeight(10.26, 'kg'), 10.5);
+    assert.equal(u.toDisplayWeight(10.24, 'kg'), 10.25);
+    assert.equal(u.toDisplayWeight(10.26, 'kg'), 10.25);
+    assert.equal(u.toDisplayWeight(1.25, 'kg'), 1.25);
     assert.equal(u.toCanonicalKg(100, 'kg'), 100);
     const backToKg = u.toCanonicalKg(220.5, 'lbs');
     assert.ok(Math.abs(backToKg - 100) < 0.05);
@@ -51,6 +52,6 @@ describe('unitConverter', () => {
     assert.equal(u.toCanonicalMeters(Number.POSITIVE_INFINITY, 'km'), 0);
     assert.equal(u.formatClockSec(-30), '00:00');
     assert.equal(u.formatDurationLabel(Number.NaN), '0m');
-    assert.equal(u.formatWorkDuration(-10), '0m');
+    assert.equal(u.formatWorkDuration(-10), '0s');
   });
 });

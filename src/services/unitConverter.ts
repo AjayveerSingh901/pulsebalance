@@ -14,7 +14,10 @@ export function roundToHalf(value: number): number {
 
 export function toDisplayWeight(weightKg: number, unit: WeightUnit): number {
   const safeKg = sanitizeNonNegative(weightKg);
-  return unit === 'lbs' ? roundToHalf(safeKg * KG_TO_LBS) : roundToHalf(safeKg);
+  if (unit === 'lbs') {
+    return roundToHalf(safeKg * KG_TO_LBS);
+  }
+  return Math.round(safeKg * 4) / 4;
 }
 
 export function toCanonicalKg(displayWeight: number, unit: WeightUnit): number {
@@ -83,6 +86,9 @@ export function formatDurationLabel(totalSec: number): string {
  */
 export function formatWorkDuration(workSec: number): string {
   const safe = Number.isFinite(workSec) && workSec > 0 ? Math.floor(workSec) : 0;
+  if (safe === 0) {
+    return '0s';
+  }
   if (safe > 60 && safe % 60 !== 0) {
     return formatClockSec(safe);
   }

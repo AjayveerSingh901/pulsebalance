@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { ensureDefaultSettings, getDb } from '@/db/client';
+import { recomputePrsForExercisesInTxn } from '@/db/sessionRepo';
 import { CATEGORY_TO_PILLAR } from '@/types/workout';
 
 const BACKUP_APP_ID = 'pulsebalance';
@@ -19,6 +20,7 @@ interface BackupSettingsRow {
   theme: string;
   onboarding_done: number;
   favorite_categories_json: string;
+  last_backup_at?: number | null;
   updated_at: number;
 }
 
@@ -137,7 +139,7 @@ function toNullableNonNegativeNumber(val: unknown): number | null {
 
 const VALID_PILLARS = new Set(['strength', 'cardio', 'mobility', 'sports']);
 const VALID_ENGINES = new Set(['set_rep', 'guided_timer', 'session_log']);
-const VALID_DIFFICULTIES = new Set(['beginner', 'intermediate', 'advanced', 'all']);
+const VALID_DIFFICULTIES = new Set(['beginner', 'intermediate', 'all']);
 
 function normalizeCategory9(raw: unknown): string {
   return typeof raw === 'string' && raw in CATEGORY_TO_PILLAR ? raw : 'strength';
@@ -155,6 +157,9 @@ function normalizeEngineType(raw: unknown): string {
 }
 
 function normalizeDifficulty(raw: unknown): string {
+  if (raw === 'advanced') {
+    return 'intermediate';
+  }
   return typeof raw === 'string' && VALID_DIFFICULTIES.has(raw) ? raw : 'all';
 }
 
@@ -269,6 +274,7 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
       favorite_categories_json: sanitizeFavoriteCategoriesJson(
         s.favorite_categories_json
       ),
+      last_backup_at: toNullableNonNegativeNumber(s.last_backup_at),
       updated_at: toFiniteNumber(s.updated_at, now),
     };
   }
@@ -388,6 +394,8 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
     .map((r) => {
       const safeReps = toNullableNonNegativeNumber(r.reps);
       const safeDur = toNullableNonNegativeNumber(r.duration_sec);
+      const isCompleted = toIntFlag(r.is_completed, 1);
+      const isWarmup = toIntFlag(r.is_warmup, 0);
       return {
         id: String(r.id),
         session_id: String(r.session_id),
@@ -397,9 +405,9 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
         weight_kg: toNullableNonNegativeNumber(r.weight_kg),
         reps: safeReps !== null ? Math.round(safeReps) : null,
         duration_sec: safeDur !== null ? Math.round(safeDur) : null,
-        is_completed: toIntFlag(r.is_completed, 1),
-        is_pr: toIntFlag(r.is_pr, 0),
-        is_warmup: toIntFlag(r.is_warmup, 0),
+        is_completed: isCompleted,
+        is_pr: isCompleted === 1 && isWarmup === 0 ? toIntFlag(r.is_pr, 0) : 0,
+        is_warmup: isWarmup,
         note: typeof r.note === 'string' ? r.note.trim().slice(0, 240) : '',
       };
     });
@@ -437,7 +445,7 @@ export async function createBackupPayload(): Promise<PulseBalanceBackupV1> {
     db.getFirstAsync<BackupSettingsRow>(
       `SELECT weekly_goal, weight_unit, distance_unit, default_rest_sec,
               sound_enabled, haptics_enabled, keep_awake_enabled, theme,
-              onboarding_done, favorite_categories_json, updated_at
+              onboarding_done, favorite_categories_json, last_backup_at, updated_at
        FROM user_settings WHERE id = 1`
     ),
     db.getAllAsync<BackupExerciseRow>(
@@ -542,34 +550,53 @@ export async function restoreBackupMerge(
 
     if (backup.data.userSettings) {
       const s = backup.data.userSettings;
-      await txn.runAsync(
-        `UPDATE user_settings SET
-           weekly_goal = ?,
-           weight_unit = ?,
-           distance_unit = ?,
-           default_rest_sec = ?,
-           sound_enabled = ?,
-           haptics_enabled = ?,
-           keep_awake_enabled = ?,
-           theme = ?,
-           onboarding_done = ?,
-           favorite_categories_json = ?,
-           updated_at = ?
-         WHERE id = 1`,
-        [
-          s.weekly_goal,
-          s.weight_unit,
-          s.distance_unit,
-          s.default_rest_sec,
-          s.sound_enabled,
-          s.haptics_enabled,
-          s.keep_awake_enabled,
-          s.theme,
-          s.onboarding_done,
-          s.favorite_categories_json,
-          s.updated_at,
-        ]
-      );
+      const existingSettings = await txn.getFirstAsync<{
+        onboarding_done: number;
+        last_backup_at: number | null;
+        updated_at: number;
+      }>('SELECT onboarding_done, last_backup_at, updated_at FROM user_settings WHERE id = 1');
+      const incomingBackupAt = s.last_backup_at ?? null;
+      const mergedBackupAt =
+        existingSettings?.last_backup_at && incomingBackupAt
+          ? Math.max(existingSettings.last_backup_at, incomingBackupAt)
+          : (existingSettings?.last_backup_at ?? incomingBackupAt);
+
+      if (!existingSettings || s.updated_at > existingSettings.updated_at) {
+        await txn.runAsync(
+          `UPDATE user_settings SET
+             weekly_goal = ?,
+             weight_unit = ?,
+             distance_unit = ?,
+             default_rest_sec = ?,
+             sound_enabled = ?,
+             haptics_enabled = ?,
+             keep_awake_enabled = ?,
+             theme = ?,
+             onboarding_done = ?,
+             favorite_categories_json = ?,
+             last_backup_at = ?,
+             updated_at = ?
+           WHERE id = 1`,
+          [
+            s.weekly_goal,
+            s.weight_unit,
+            s.distance_unit,
+            s.default_rest_sec,
+            s.sound_enabled,
+            s.haptics_enabled,
+            s.keep_awake_enabled,
+            s.theme,
+            existingSettings?.onboarding_done === 1 ? 1 : s.onboarding_done,
+            s.favorite_categories_json,
+            mergedBackupAt,
+            s.updated_at,
+          ]
+        );
+      } else if (mergedBackupAt !== existingSettings.last_backup_at) {
+        await txn.runAsync('UPDATE user_settings SET last_backup_at = ? WHERE id = 1', [
+          mergedBackupAt,
+        ]);
+      }
     }
 
     for (const ex of backup.data.customExercises) {
@@ -681,6 +708,7 @@ export async function restoreBackupMerge(
     );
     const validSessionIds = new Set(validSessRows.map((r) => r.id));
 
+    const affectedExerciseIds: string[] = [];
     for (const set of backup.data.setLogs) {
       if (!validSessionIds.has(set.session_id)) {
         continue;
@@ -704,12 +732,19 @@ export async function restoreBackupMerge(
           set.reps,
           set.duration_sec,
           set.is_completed,
-          set.is_pr,
+          safeExerciseId ? set.is_pr : 0,
           set.is_warmup ?? 0,
           set.note ?? '',
         ]
       );
       setsAdded += r.changes;
+      if (r.changes > 0 && safeExerciseId) {
+        affectedExerciseIds.push(safeExerciseId);
+      }
+    }
+
+    if (affectedExerciseIds.length > 0) {
+      await recomputePrsForExercisesInTxn(txn, affectedExerciseIds);
     }
   });
 

@@ -17,38 +17,40 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   Spacing,
   TouchTargets,
   type PillarKey,
 } from '@/constants/theme';
 import { createCustomExercise, listExercises } from '@/db/programRepo';
-import { useTheme } from '@/hooks/use-theme';
-import { type Exercise, type Pillar4 } from '@/types/workout';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
+import { type EngineType, type Exercise, type Pillar4 } from '@/types/workout';
 
 interface ExercisePickerModalProps {
   visible: boolean;
   mode: 'add' | 'swap';
+  defaultEngineType?: EngineType;
   onClose: () => void;
   onSelect: (exercise: Exercise) => void;
 }
 
-const PILLAR_CHIPS: { key: 'all' | Pillar4; label: string; color?: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'strength', label: 'Strength', color: Pillars.strength.color },
-  { key: 'cardio', label: 'Cardio', color: Pillars.cardio.color },
-  { key: 'mobility', label: 'Mobility', color: Pillars.mobility.color },
-  { key: 'sports', label: 'Sports', color: Pillars.sports.color },
-];
-
 export function ExercisePickerModal({
   visible,
   mode,
+  defaultEngineType = 'set_rep',
   onClose,
   onSelect,
 }: ExercisePickerModalProps) {
   const theme = useTheme();
+  const pillars = usePillarColors();
+
+  const pillarChips: { key: 'all' | Pillar4; label: string; color?: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'strength', label: 'Strength', color: pillars.strength.color },
+    { key: 'cardio', label: 'Cardio', color: pillars.cardio.color },
+    { key: 'mobility', label: 'Mobility', color: pillars.mobility.color },
+    { key: 'sports', label: 'Sports', color: pillars.sports.color },
+  ];
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -111,6 +113,7 @@ export function ExercisePickerModal({
 
   const handleClose = useCallback(() => {
     setSearch('');
+    setPillarFilter('all');
     onClose();
   }, [onClose]);
 
@@ -135,12 +138,13 @@ export function ExercisePickerModal({
         name: trimmedSearch,
         category9: targetCategory,
         pillar4: targetPillar,
-        engineType: 'set_rep',
+        engineType: defaultEngineType,
         equipment: 'Custom',
         formCue: '',
       });
       setExercises((prev) => [created, ...prev]);
       setSearch('');
+      setPillarFilter('all');
       onSelect(created);
       onClose();
     } catch (err) {
@@ -205,7 +209,7 @@ export function ExercisePickerModal({
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.chipRow}>
-            {PILLAR_CHIPS.map((chip) => {
+            {pillarChips.map((chip) => {
               const active = pillarFilter === chip.key;
               return (
                 <Pressable
@@ -272,7 +276,7 @@ export function ExercisePickerModal({
                     <ActivityIndicator color={theme.primary} />
                   </View>
                 ) : error ? (
-                  <Text style={[styles.errorText, { color: Pillars.strength.color }]}>
+                  <Text style={[styles.errorText, { color: pillars.strength.color }]}>
                     {error}
                   </Text>
                 ) : null}
@@ -286,11 +290,12 @@ export function ExercisePickerModal({
               ) : undefined
             }
             renderItem={({ item: ex }) => {
-              const p = Pillars[ex.pillar4] ?? Pillars.strength;
+              const p = pillars[ex.pillar4] ?? pillars.strength;
               return (
                 <Pressable
                   onPress={() => {
                     setSearch('');
+                    setPillarFilter('all');
                     onSelect(ex);
                     onClose();
                   }}

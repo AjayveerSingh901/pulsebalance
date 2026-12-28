@@ -1,9 +1,9 @@
 import * as SQLite from 'expo-sqlite';
 
-import { seedStarterCatalog } from '@/db/seed';
+import { seedStarterCatalog, syncSeedCatalogInTxn } from '@/db/seed';
 
 const DB_NAME = 'pulsebalance.db';
-const CURRENT_SCHEMA_VERSION = 3;
+const CURRENT_SCHEMA_VERSION = 4;
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -169,6 +169,13 @@ async function migrateToV3(db: SQLite.SQLiteDatabase): Promise<void> {
         "ALTER TABLE set_logs ADD COLUMN note TEXT NOT NULL DEFAULT '';"
       );
     }
+    await txn.execAsync('PRAGMA user_version = 3;');
+  });
+}
+
+async function migrateToV4(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await syncSeedCatalogInTxn(txn);
     await txn.execAsync(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION};`);
   });
 }
@@ -187,6 +194,9 @@ export async function runDatabaseMigrations(
   }
   if (currentVersion < 3) {
     await migrateToV3(db);
+  }
+  if (currentVersion < 4) {
+    await migrateToV4(db);
   }
 }
 

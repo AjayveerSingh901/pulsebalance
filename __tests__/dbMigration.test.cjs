@@ -118,11 +118,11 @@ describe('runDatabaseMigrations', () => {
     Module._load = origLoad;
   });
 
-  it('upgrades a fresh v0 database through v1 -> v2 -> v3', async () => {
+  it('upgrades a fresh v0 database through v1 -> v2 -> v3 -> v4', async () => {
     const db = createMockMigrationDb({ userVersion: 0 });
     await runDatabaseMigrations(db);
 
-    assert.equal(db.getVersion(), 3);
+    assert.equal(db.getVersion(), 4);
     assert.equal(db.getColumns('user_settings').has('last_backup_at'), true);
     assert.equal(db.getColumns('set_logs').has('is_warmup'), true);
     assert.equal(db.getColumns('set_logs').has('note'), true);
@@ -130,9 +130,13 @@ describe('runDatabaseMigrations', () => {
       db.runCalls.some((c) => /INSERT\s+OR\s+IGNORE\s+INTO\s+user_settings/i.test(c.sql)),
       true
     );
+    assert.equal(
+      db.runCalls.some((c) => /DELETE\s+FROM\s+program_items/i.test(c.sql)),
+      true
+    );
   });
 
-  it('upgrades an existing v1 database to v3 without recreating tables', async () => {
+  it('upgrades an existing v1 database to v4 without recreating tables', async () => {
     const db = createMockMigrationDb({
       userVersion: 1,
       tableColumns: {
@@ -142,7 +146,7 @@ describe('runDatabaseMigrations', () => {
     });
     await runDatabaseMigrations(db);
 
-    assert.equal(db.getVersion(), 3);
+    assert.equal(db.getVersion(), 4);
     assert.equal(db.getColumns('user_settings').has('last_backup_at'), true);
     assert.equal(db.getColumns('set_logs').has('is_warmup'), true);
     assert.equal(db.getColumns('set_logs').has('note'), true);
@@ -152,7 +156,7 @@ describe('runDatabaseMigrations', () => {
     );
   });
 
-  it('is idempotent when v2/v3 columns already exist or when already at v3', async () => {
+  it('is idempotent when v2/v3 columns already exist or when already at v4', async () => {
     const partialDb = createMockMigrationDb({
       userVersion: 1,
       tableColumns: {
@@ -161,15 +165,17 @@ describe('runDatabaseMigrations', () => {
       },
     });
     await runDatabaseMigrations(partialDb);
-    assert.equal(partialDb.getVersion(), 3);
+    assert.equal(partialDb.getVersion(), 4);
     assert.equal(
       partialDb.executedSql.some((s) => /ALTER\s+TABLE/i.test(s)),
       false
     );
 
     const beforeCount = partialDb.executedSql.length;
+    const beforeRuns = partialDb.runCalls.length;
     await runDatabaseMigrations(partialDb);
     assert.equal(partialDb.executedSql.length, beforeCount);
+    assert.equal(partialDb.runCalls.length, beforeRuns);
   });
 });
 
@@ -229,6 +235,31 @@ describe('SEED_EXERCISES and SEED_PROGRAMS integrity', () => {
         (categoryCounts[cat] || 0) >= 3,
         true,
         `Category ${cat} should have at least 3 seeded programs`
+      );
+    }
+  });
+
+  it('ensures every guided_timer routine matches its promised durationMin within +-10% and ends with 0s rest', () => {
+    for (const prog of SEED_PROGRAMS) {
+      if (prog.engineType !== 'guided_timer') {
+        continue;
+      }
+      const totalSec = prog.items.reduce(
+        (sum, item, idx) =>
+          sum + item.workSec + (idx === prog.items.length - 1 ? 0 : item.restSec),
+        0
+      );
+      const actualMin = totalSec / 60;
+      const ratio = actualMin / prog.durationMin;
+      assert.equal(
+        ratio >= 0.9 && ratio <= 1.1,
+        true,
+        `Program ${prog.id} (${prog.title}) promises ${prog.durationMin}m but runs ${actualMin.toFixed(1)}m`
+      );
+      assert.equal(
+        prog.items[prog.items.length - 1].restSec,
+        0,
+        `Program ${prog.id} final step should have restSec === 0`
       );
     }
   });

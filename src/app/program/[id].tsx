@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Copy, Play, Trash2 } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -39,9 +39,9 @@ import {
 } from '@/types/workout';
 
 const ENGINE_LABELS: Record<EngineType, string> = {
-  set_rep: 'Engine A • Set & Rep Tracker',
-  guided_timer: 'Engine B • Guided Timer',
-  session_log: 'Engine C • Session Logger',
+  set_rep: 'Set & Rep Tracker',
+  guided_timer: 'Guided Timer',
+  session_log: 'Session Logger',
 };
 
 export default function ProgramPreviewScreen() {
@@ -58,6 +58,7 @@ export default function ProgramPreviewScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [mutating, setMutating] = useState(false);
+  const startLockRef = useRef(false);
   const [confirmState, setConfirmState] = useState<{
     title: string;
     message: string;
@@ -215,33 +216,38 @@ export default function ProgramPreviewScreen() {
   );
 
   const handleStartWorkout = useCallback(async () => {
-    if (!program || mutating) {
+    if (!program || mutating || startLockRef.current) {
       return;
     }
-    const targetRoute: '/workout/strength' | '/workout/timer' | '/workout/session' =
-      program.engineType === 'set_rep'
-        ? '/workout/strength'
-        : program.engineType === 'guided_timer'
-          ? '/workout/timer'
-          : '/workout/session';
-    const existing =
-      useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
-    if (existing) {
-      setConfirmState({
-        title: 'Replace Unfinished Workout?',
-        message:
-          'You already have an unfinished workout draft saved. Starting this routine will replace it.',
-        confirmLabel: 'Start New',
-        cancelLabel: 'Cancel',
-        destructive: true,
-        onConfirm: () => {
-          setConfirmState(null);
-          void launchProgramWorkout(targetRoute);
-        },
-      });
-      return;
+    startLockRef.current = true;
+    try {
+      const targetRoute: '/workout/strength' | '/workout/timer' | '/workout/session' =
+        program.engineType === 'set_rep'
+          ? '/workout/strength'
+          : program.engineType === 'guided_timer'
+            ? '/workout/timer'
+            : '/workout/session';
+      const existing =
+        useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
+      if (existing) {
+        setConfirmState({
+          title: 'Replace Unfinished Workout?',
+          message:
+            'You already have an unfinished workout draft saved. Starting this routine will replace it.',
+          confirmLabel: 'Start New',
+          cancelLabel: 'Cancel',
+          destructive: true,
+          onConfirm: () => {
+            setConfirmState(null);
+            void launchProgramWorkout(targetRoute);
+          },
+        });
+        return;
+      }
+      await launchProgramWorkout(targetRoute);
+    } finally {
+      startLockRef.current = false;
     }
-    await launchProgramWorkout(targetRoute);
   }, [program, mutating, launchProgramWorkout]);
 
   const pillar = program ? pillars[program.pillar4] : pillars.mobility;
@@ -383,7 +389,7 @@ export default function ProgramPreviewScreen() {
                     ? `${item.targetSets} × ${item.targetReps} reps`
                     : item.workSec > 0
                       ? formatWorkDuration(item.workSec)
-                      : `${item.targetSets} round`;
+                      : `${item.targetSets} ${item.targetSets === 1 ? 'round' : 'rounds'}`;
                   const restSuffix = item.restSec > 0 ? ` • ${item.restSec}s rest` : '';
 
                   return (

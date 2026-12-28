@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronRight, Dumbbell, Flame, Footprints, Search, Trophy, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -18,6 +18,7 @@ import {
   CATEGORY_LABELS,
   DIFFICULTY_LABELS,
   type Category9,
+  type EngineType,
   type Pillar4,
   type Program,
 } from '@/types/workout';
@@ -124,10 +125,19 @@ export default function ActivitiesScreen() {
   const theme = useTheme();
   const pillars = usePillarColors();
   const router = useRouter();
+  const params = useLocalSearchParams<{ engine?: string | string[] }>();
+  const rawEngineParam = Array.isArray(params.engine) ? params.engine[0] : params.engine;
 
   const [selectedCategory, setSelectedCategory] = useState<'all' | Category9>('all');
   const [selectedPillar, setSelectedPillar] = useState<Pillar4 | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const selectedEngine: EngineType | null =
+    rawEngineParam === 'guided_timer' ||
+    rawEngineParam === 'set_rep' ||
+    rawEngineParam === 'session_log'
+      ? rawEngineParam
+      : null;
   const [allPrograms, setAllPrograms] = useState<Program[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -164,6 +174,9 @@ export default function ActivitiesScreen() {
   const filteredPrograms = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return allPrograms.filter((prog) => {
+      if (selectedEngine && prog.engineType !== selectedEngine) {
+        return false;
+      }
       if (selectedPillar && prog.pillar4 !== selectedPillar) {
         return false;
       }
@@ -181,7 +194,7 @@ export default function ActivitiesScreen() {
         catLabel.includes(query)
       );
     });
-  }, [allPrograms, selectedCategory, selectedPillar, searchQuery]);
+  }, [allPrograms, selectedEngine, selectedCategory, selectedPillar, searchQuery]);
 
   const customTemplates = useMemo(
     () => filteredPrograms.filter((p) => p.isCustom),
@@ -194,7 +207,10 @@ export default function ActivitiesScreen() {
   );
 
   const isDefaultBrowse =
-    selectedCategory === 'all' && selectedPillar === null && searchQuery.trim().length === 0;
+    selectedCategory === 'all' &&
+    selectedPillar === null &&
+    selectedEngine === null &&
+    searchQuery.trim().length === 0;
 
   return (
     <ScreenContainer>
@@ -265,6 +281,9 @@ export default function ActivitiesScreen() {
               onPress={() => {
                 setSelectedPillar(null);
                 setSelectedCategory(chip.key);
+                if (selectedEngine) {
+                  router.setParams({ engine: undefined });
+                }
               }}
               style={[
                 styles.chip,
@@ -306,6 +325,9 @@ export default function ActivitiesScreen() {
                   onPress={() => {
                     setSelectedCategory('all');
                     setSelectedPillar(tile.key);
+                    if (selectedEngine) {
+                      router.setParams({ engine: undefined });
+                    }
                   }}
                   style={({ pressed }) => [
                     styles.quickTile,
@@ -347,7 +369,7 @@ export default function ActivitiesScreen() {
                 styles.pillarBannerText,
                 { color: pillars[selectedPillar].onContainer },
               ]}>
-              {pillars[selectedPillar].label} Pillar
+              {pillars[selectedPillar].label} Focus
             </Text>
           </View>
           <Pressable
@@ -359,6 +381,42 @@ export default function ActivitiesScreen() {
               style={[
                 styles.pillarBannerText,
                 { color: pillars[selectedPillar].onContainer },
+              ]}>
+              Clear
+            </Text>
+          </Pressable>
+        </View>
+      ) : selectedEngine ? (
+        <View
+          style={[
+            styles.pillarBanner,
+            {
+              backgroundColor: theme.primaryContainer,
+              borderColor: theme.primary,
+            },
+          ]}>
+          <View style={styles.pillarBannerLeft}>
+            <Text
+              style={[
+                styles.pillarBannerText,
+                { color: theme.onPrimaryContainer },
+              ]}>
+              {selectedEngine === 'guided_timer'
+                ? 'Guided Timer Flows'
+                : selectedEngine === 'set_rep'
+                  ? 'Set & Rep Routines'
+                  : 'Session Logger Activities'}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => router.setParams({ engine: undefined })}
+            hitSlop={8}
+            style={styles.pillarClearBtn}>
+            <X color={theme.onPrimaryContainer} size={14} />
+            <Text
+              style={[
+                styles.pillarBannerText,
+                { color: theme.onPrimaryContainer },
               ]}>
               Clear
             </Text>
@@ -396,6 +454,9 @@ export default function ActivitiesScreen() {
               setSelectedCategory('all');
               setSelectedPillar(null);
               setSearchQuery('');
+              if (selectedEngine) {
+                router.setParams({ engine: undefined });
+              }
             }}
             style={({ pressed }) => [
               styles.resetBtn,

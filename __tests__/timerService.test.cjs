@@ -13,6 +13,7 @@ const state = {
   players: [],
   haptics: [],
   keepAwake: [],
+  exactGranted: true,
   audioModeCalls: 0,
   notifId: 1,
 };
@@ -46,6 +47,12 @@ Module._load = function (request, parent, isMain) {
       },
       async requestPermissionsAsync() {
         return { granted: true };
+      },
+      async getExactAlarmPermissionsAsync() {
+        return { granted: state.exactGranted };
+      },
+      async requestExactAlarmPermissionsAsync() {
+        return { granted: state.exactGranted };
       },
       async scheduleNotificationAsync(req) {
         const id = `notif-${state.notifId++}`;
@@ -154,6 +161,14 @@ describe('timerService', () => {
     resolveDeferred();
     await pending;
     assert.ok(state.canceled.includes('notif-3'));
+
+    // When exact alarm permission is denied, falls back to standard DATE alert (no alarmClock)
+    state.exactGranted = false;
+    await timer.scheduleTimerAlert('rest', now + 20_000, 'Fallback', 'No exact');
+    const fallbackAlert = state.scheduled[state.scheduled.length - 1];
+    assert.equal(fallbackAlert.req.trigger.delivery, undefined);
+    assert.equal(fallbackAlert.req.trigger.channelId, 'timer-alerts-sound');
+    state.exactGranted = true;
   });
 
   it('lazy-caches audio players and skips disabled audio/haptics', async () => {

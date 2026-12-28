@@ -84,6 +84,33 @@ describe('selectBestPrSetForExercise', () => {
     );
     assert.deepEqual(res, { index: 1, kind: 'weight' });
   });
+
+  it('ignores kg<->lbs rounding drift (up to 0.125 kg) while detecting real 0.25 kg / 0.5 lb PRs', () => {
+    // Worst-case round-trip drift: 60 kg -> 132.5 lbs -> 60.1011 kg, 55 kg -> 121.5 lbs -> 55.1115 kg
+    const noFake60 = selectBestPrSetForExercise(
+      [{ index: 0, weightKg: 60.1011, reps: 5, isCompleted: true }],
+      { bestWeightKg: 60, bestRepsAtTopWeight: 5, bestBodyweightReps: 0 }
+    );
+    assert.equal(noFake60, null);
+
+    const noFake55 = selectBestPrSetForExercise(
+      [{ index: 0, weightKg: 55.1115, reps: 5, isCompleted: true }],
+      { bestWeightKg: 55, bestRepsAtTopWeight: 5, bestBodyweightReps: 0 }
+    );
+    assert.equal(noFake55, null);
+
+    const repPr = selectBestPrSetForExercise(
+      [{ index: 0, weightKg: 60.1011, reps: 6, isCompleted: true }],
+      { bestWeightKg: 60, bestRepsAtTopWeight: 5, bestBodyweightReps: 0 }
+    );
+    assert.deepEqual(repPr, { index: 0, kind: 'reps' });
+
+    const realMicroPr = selectBestPrSetForExercise(
+      [{ index: 0, weightKg: 60.25, reps: 5, isCompleted: true }],
+      { bestWeightKg: 60, bestRepsAtTopWeight: 5, bestBodyweightReps: 0 }
+    );
+    assert.deepEqual(realMicroPr, { index: 0, kind: 'weight' });
+  });
 });
 
 describe('computePrFlagsForExerciseTimeline', () => {

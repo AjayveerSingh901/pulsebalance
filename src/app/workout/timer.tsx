@@ -217,12 +217,15 @@ export default function GuidedTimerWorkoutScreen() {
     if (!draft || saving) {
       return;
     }
+    if (isRunning) {
+      pauseGuidedTimer();
+    }
     setFinishConfirmVisible(true);
-  }, [draft, saving]);
+  }, [draft, saving, isRunning, pauseGuidedTimer]);
 
   // 3-2-1 audio ticks + automatic phase transition on 00:00
   useEffect(() => {
-    if (!isGuidedDraft || !isRunning || saving) {
+    if (!isGuidedDraft || !isRunning || saving || finishConfirmVisible) {
       return;
     }
 
@@ -247,12 +250,12 @@ export default function GuidedTimerWorkoutScreen() {
         !alreadyHandledInBg &&
         AppState.currentState === 'active' &&
         targetEndMs !== null &&
-        Date.now() - targetEndMs < 2000;
+        Date.now() - targetEndMs < 5000;
       if (shouldAlert) {
         playCueChime(settings.soundEnabled);
         triggerHaptic('complete', settings.hapticsEnabled);
       }
-      const finishedAll = advanceGuidedStep();
+      const finishedAll = advanceGuidedStep({ markDone: true });
       setNowMs(Date.now());
       if (finishedAll && !completionPromptedRef.current) {
         completionPromptedRef.current = true;
@@ -261,21 +264,26 @@ export default function GuidedTimerWorkoutScreen() {
       return;
     }
 
-    // If the phase already expired while backgrounded/closed, pause cleanly at 00:00
-    if (prev === 0 && remainingSec === 0 && getRemainingMs(targetEndMs, Date.now()) === 0) {
-      pauseGuidedTimer();
+    // If the phase already expired while backgrounded/closed, advance silently instead of pausing at 0
+    if (prev === 0 && remainingSec === 0 && targetEndMs !== null && getRemainingMs(targetEndMs, Date.now()) === 0) {
+      const finishedAll = advanceGuidedStep({ markDone: true });
+      setNowMs(Date.now());
+      if (finishedAll && !completionPromptedRef.current) {
+        completionPromptedRef.current = true;
+        void executeSaveWorkout();
+      }
     }
   }, [
     isGuidedDraft,
     isRunning,
     saving,
+    finishConfirmVisible,
     remainingSec,
     targetEndMs,
     stepKey,
     settings.soundEnabled,
     settings.hapticsEnabled,
     advanceGuidedStep,
-    pauseGuidedTimer,
     executeSaveWorkout,
   ]);
 
@@ -313,13 +321,15 @@ export default function GuidedTimerWorkoutScreen() {
       return;
     }
     triggerHaptic('tap', settings.hapticsEnabled);
-    const finishedAll = advanceGuidedStep();
+    const finishedAll = advanceGuidedStep(
+      phase === 'work' ? { markDone: false, skipRest: true } : { markDone: true }
+    );
     setNowMs(Date.now());
     if (finishedAll && !completionPromptedRef.current) {
       completionPromptedRef.current = true;
       void executeSaveWorkout();
     }
-  }, [isGuidedDraft, saving, settings.hapticsEnabled, advanceGuidedStep, executeSaveWorkout]);
+  }, [isGuidedDraft, saving, phase, settings.hapticsEnabled, advanceGuidedStep, executeSaveWorkout]);
 
   if (!isGuidedDraft || !currentExercise) {
     return (
@@ -519,6 +529,16 @@ export default function GuidedTimerWorkoutScreen() {
               : 'Catch Your Breath'
             : currentExercise.name}
         </Text>
+        {(phase === 'rest' ? nextExercise?.note : currentExercise.note) ? (
+          <Text
+            style={[
+              styles.movementCue,
+              { color: theme.primary, fontFamily: Fonts.bodyMedium },
+            ]}
+            numberOfLines={1}>
+            {phase === 'rest' ? nextExercise?.note : currentExercise.note}
+          </Text>
+        ) : null}
         <Text
           style={[styles.movementCue, { color: theme.onSurfaceVariant }]}
           numberOfLines={3}>

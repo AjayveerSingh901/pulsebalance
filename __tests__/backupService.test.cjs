@@ -38,6 +38,9 @@ Module._load = function (request, parent, isMain) {
                 }
                 return { changes: 1 };
               },
+              async getFirstAsync() {
+                return null;
+              },
               async getAllAsync(sql) {
                 if (sql.includes('FROM programs')) return [...dbState.programs].map((id) => ({ id }));
                 if (sql.includes('FROM exercises')) return [...dbState.exercises].map((id) => ({ id }));
@@ -49,6 +52,9 @@ Module._load = function (request, parent, isMain) {
         };
       },
     };
+  }
+  if (request === '@/db/sessionRepo') {
+    return { async recomputePrsForExercisesInTxn() {} };
   }
   if (request === '@/types/workout') {
     return origLoad.call(this, path.join(dist, 'src', 'types', 'workout.js'), parent, isMain);

@@ -247,8 +247,10 @@ export default function SessionLoggerScreen() {
           stopwatch.accumulatedMs,
           Date.now()
         );
+        const meaningfulElapsedSec =
+          runningMs >= 60_000 ? Math.floor(runningMs / 1000) : 0;
         const suggestedSec =
-          manualTotalSec > 0 ? manualTotalSec : Math.floor(runningMs / 1000);
+          manualTotalSec > 0 ? manualTotalSec : meaningfulElapsedSec;
         if (manualTotalSec === 0 && suggestedSec > 0) {
           setManualMinText(String(Math.floor(suggestedSec / 60)));
           const rem = suggestedSec % 60;
@@ -320,7 +322,12 @@ export default function SessionLoggerScreen() {
   }, [stopwatch, saving, settings.hapticsEnabled, updateSessionMeta]);
 
   const handleAddLap = useCallback(() => {
-    if (!stopwatch || saving || liveElapsedMs <= 0) {
+    if (
+      !stopwatch ||
+      saving ||
+      stopwatch.startedAtMs === null ||
+      liveElapsedMs <= 0
+    ) {
       return;
     }
     triggerHaptic('tap', settings.hapticsEnabled);
@@ -584,7 +591,7 @@ export default function SessionLoggerScreen() {
               style={[styles.pillarDot, { backgroundColor: pillar.color }]}
             />
             <Text style={[styles.topMetaText, { color: theme.onSurfaceVariant }]}>
-              {CATEGORY_LABELS[draft.category9]} • Engine C
+              {CATEGORY_LABELS[draft.category9]} • Session Logger
             </Text>
           </View>
         </View>
@@ -726,7 +733,7 @@ export default function SessionLoggerScreen() {
                 </Pressable>
 
                 <Pressable
-                  disabled={saving || liveElapsedMs <= 0}
+                  disabled={saving || !isStopwatchRunning || liveElapsedMs <= 0}
                   onPress={handleAddLap}
                   accessibilityLabel="Record Lap"
                   style={({ pressed }) => [
@@ -734,7 +741,10 @@ export default function SessionLoggerScreen() {
                     {
                       backgroundColor: theme.surfaceContainerHigh,
                       borderColor: theme.outlineVariant,
-                      opacity: pressed || saving || liveElapsedMs <= 0 ? 0.45 : 1,
+                      opacity:
+                        pressed || saving || !isStopwatchRunning || liveElapsedMs <= 0
+                          ? 0.45
+                          : 1,
                     },
                   ]}>
                   <Flag color={theme.onSurface} size={20} />

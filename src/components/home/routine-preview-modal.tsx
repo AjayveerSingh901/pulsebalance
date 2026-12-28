@@ -1,4 +1,4 @@
-import { X } from 'lucide-react-native';
+import { Play, X } from 'lucide-react-native';
 import {
   ActivityIndicator,
   Modal,
@@ -13,12 +13,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Fonts,
   FontSizes,
-  Pillars,
   Radii,
   Spacing,
   TouchTargets,
 } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import { formatWorkDuration } from '@/services/unitConverter';
 import {
   CATEGORY_LABELS,
@@ -33,8 +32,10 @@ interface RoutinePreviewModalProps {
   details: ProgramWithItems | null;
   loading: boolean;
   error: string | null;
+  starting?: boolean;
   onClose: () => void;
-  onBrowseAll: () => void;
+  onViewDetails: () => void;
+  onStartWorkout: () => void;
 }
 
 export function RoutinePreviewModal({
@@ -43,13 +44,17 @@ export function RoutinePreviewModal({
   details,
   loading,
   error,
+  starting = false,
   onClose,
-  onBrowseAll,
+  onViewDetails,
+  onStartWorkout,
 }: RoutinePreviewModalProps) {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const insets = useSafeAreaInsets();
   const activeProgram = details ?? program;
-  const pillar = activeProgram ? Pillars[activeProgram.pillar4] : Pillars.mobility;
+  const pillar = activeProgram ? pillars[activeProgram.pillar4] : pillars.mobility;
+  const canStart = Boolean(details && !loading && !error && !starting);
 
   return (
     <Modal
@@ -57,9 +62,13 @@ export function RoutinePreviewModal({
       transparent
       animationType="slide"
       onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <View style={styles.backdrop}>
         <Pressable
-          onPress={() => undefined}
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityLabel="Dismiss Routine Preview"
+        />
+        <View
           style={[
             styles.sheet,
             {
@@ -115,6 +124,9 @@ export function RoutinePreviewModal({
               </Text>
               <Text style={[styles.metaLine, { color: theme.onSurfaceVariant }]}>
                 {DIFFICULTY_LABELS[activeProgram.difficulty]} • {activeProgram.equipment}
+                {details && details.items.length > 0
+                  ? ` • ${details.items.length} ${details.items.length === 1 ? 'step' : 'steps'}`
+                  : ''}
               </Text>
             </>
           ) : null}
@@ -142,7 +154,7 @@ export function RoutinePreviewModal({
                 </Text>
               </View>
             ) : error ? (
-              <Text style={[styles.errorText, { color: Pillars.strength.color }]}>
+              <Text style={[styles.errorText, { color: pillars.strength.color }]}>
                 {error}
               </Text>
             ) : details && details.items.length > 0 ? (
@@ -152,7 +164,7 @@ export function RoutinePreviewModal({
                   ? `${item.targetSets} × ${item.targetReps} reps`
                   : item.workSec > 0
                     ? formatWorkDuration(item.workSec)
-                    : `${item.targetSets} round`;
+                    : `${item.targetSets} ${item.targetSets === 1 ? 'round' : 'rounds'}`;
                 const restSuffix =
                   item.restSec > 0 ? ` • ${item.restSec}s rest` : '';
 
@@ -180,6 +192,11 @@ export function RoutinePreviewModal({
                       {prescription}
                       {restSuffix}
                     </Text>
+                    {item.notes ? (
+                      <Text style={[styles.itemNote, { color: theme.primary }]}>
+                        {item.notes}
+                      </Text>
+                    ) : null}
                     {item.formCue ? (
                       <Text style={[styles.itemCue, { color: theme.onSurfaceVariant }]}>
                         {item.formCue}
@@ -195,22 +212,9 @@ export function RoutinePreviewModal({
             )}
           </ScrollView>
 
-          <View
-            style={[
-              styles.phaseNote,
-              {
-                backgroundColor: theme.surfaceContainerHigh,
-                borderColor: theme.outlineVariant,
-              },
-            ]}>
-            <Text style={[styles.hintText, { color: theme.onSurfaceVariant }]}>
-              Guided &amp; Set-Rep Workout Players launch in Phases 3–4.
-            </Text>
-          </View>
-
           <View style={styles.footerRow}>
             <Pressable
-              onPress={onBrowseAll}
+              onPress={onViewDetails}
               style={({ pressed }) => [
                 styles.secondaryBtn,
                 {
@@ -220,22 +224,27 @@ export function RoutinePreviewModal({
                 },
               ]}>
               <Text style={[styles.secondaryBtnText, { color: theme.onSurface }]}>
-                Browse Activities
+                View Details
               </Text>
             </Pressable>
             <Pressable
-              onPress={onClose}
+              disabled={!canStart}
+              onPress={onStartWorkout}
               style={({ pressed }) => [
                 styles.primaryBtn,
-                { backgroundColor: theme.primary, opacity: pressed ? 0.88 : 1 },
+                {
+                  backgroundColor: theme.primary,
+                  opacity: !canStart ? 0.5 : pressed ? 0.88 : 1,
+                },
               ]}>
+              <Play color={theme.onPrimary} size={16} fill={theme.onPrimary} />
               <Text style={[styles.primaryBtnText, { color: theme.onPrimary }]}>
-                Got It
+                {starting ? 'Starting...' : 'Start Workout'}
               </Text>
             </Pressable>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -322,7 +331,7 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.titleSm,
   },
   listScroll: {
-    maxHeight: 250,
+    maxHeight: 280,
   },
   listContent: {
     gap: 8,
@@ -357,16 +366,14 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.mono,
     fontSize: FontSizes.labelSm,
   },
+  itemNote: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelSm,
+  },
   itemCue: {
     fontFamily: Fonts.body,
     fontSize: FontSizes.bodySm,
     lineHeight: 17,
-  },
-  phaseNote: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: Radii.default,
-    borderWidth: 1,
   },
   hintText: {
     fontFamily: Fonts.body,
@@ -397,11 +404,13 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.labelMd,
   },
   primaryBtn: {
-    flex: 1,
+    flex: 1.25,
     minHeight: TouchTargets.minTap,
     borderRadius: Radii.full,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
     paddingHorizontal: 12,
   },
   primaryBtnText: {

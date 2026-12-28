@@ -70,9 +70,9 @@ import {
 } from '@/types/workout';
 
 const ENGINE_LABELS: Record<EngineType, string> = {
-  set_rep: 'Engine A • Set & Rep Tracker',
-  guided_timer: 'Engine B • Guided Timer',
-  session_log: 'Engine C • Session Logger',
+  set_rep: 'Set & Rep Tracker',
+  guided_timer: 'Guided Timer',
+  session_log: 'Session Logger',
 };
 
 const EFFORT_OPTIONS: { value: EffortLevel; label: string }[] = [
@@ -147,11 +147,20 @@ interface GroupedExerciseSets {
   sets: SetLog[];
 }
 
-function groupSetsByExercise(sets: SetLog[]): GroupedExerciseSets[] {
+function groupSetsByExercise(
+  sets: SetLog[],
+  engineType?: EngineType
+): GroupedExerciseSets[] {
+  const isGuided = engineType === 'guided_timer';
   const groups: GroupedExerciseSets[] = [];
   for (const s of sets) {
     const last = groups[groups.length - 1];
-    if (last && last.name === s.exerciseNameSnap) {
+    if (
+      !isGuided &&
+      last &&
+      last.sets[0]?.exerciseId === s.exerciseId &&
+      last.name === s.exerciseNameSnap
+    ) {
       last.sets.push(s);
     } else {
       groups.push({ name: s.exerciseNameSnap, sets: [s] });
@@ -494,9 +503,8 @@ export default function SessionDetailScreen() {
       Alert.alert(
         'Some Exercises Skipped',
         `${skippedCount} removed ${skippedCount === 1 ? 'exercise was' : 'exercises were'} skipped because ${skippedCount === 1 ? 'it is' : 'they are'} no longer in your library.`,
-        [{ text: 'Start Workout', onPress: () => router.push(targetRoute) }]
+        [{ text: 'OK' }]
       );
-      return;
     }
 
     router.push(targetRoute);
@@ -526,12 +534,8 @@ export default function SessionDetailScreen() {
     }
     setMutating(true);
     try {
-      let existingDraft = null;
-      try {
-        existingDraft = await getActiveDraft();
-      } catch {
-        existingDraft = null;
-      }
+      const existingDraft =
+        useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
       if (existingDraft) {
         setRepeatConfirmVisible(true);
         return;
@@ -556,7 +560,7 @@ export default function SessionDetailScreen() {
       const { validExercises, programRestByExerciseId } =
         await loadSessionExerciseContext(session);
 
-      const groups = groupSetsByExercise(session.sets);
+      const groups = groupSetsByExercise(session.sets, session.engineType);
       const isGuided = session.engineType === 'guided_timer';
       const items: {
         exerciseId: string;
@@ -584,12 +588,12 @@ export default function SessionDetailScreen() {
             ?.slice(0, 240) ?? '';
         const restFromProg = programRestByExerciseId.get(ex.id);
         if (isGuided) {
-          const workSec = group.sets[0]?.durationSec ?? 45;
+          const workSec = group.sets[0]?.durationSec ?? 30;
           items.push({
             exerciseId: ex.id,
             targetSets: 1,
             targetReps: 1,
-            workSec: workSec > 0 ? workSec : 45,
+            workSec: workSec > 0 ? workSec : 30,
             restSec:
               typeof restFromProg === 'number' && restFromProg >= 0
                 ? restFromProg
@@ -659,7 +663,7 @@ export default function SessionDetailScreen() {
     session.sets.some((s) => Boolean(s.exerciseId));
 
   const groupedSets = useMemo(
-    () => (session ? groupSetsByExercise(session.sets) : []),
+    () => (session ? groupSetsByExercise(session.sets, session.engineType) : []),
     [session]
   );
 
@@ -1593,6 +1597,7 @@ export default function SessionDetailScreen() {
         }
         confirmLabel="Replace & Start"
         cancelLabel="Cancel"
+        destructive
         onConfirm={() => void executeRepeatWorkout()}
         onCancel={() => setRepeatConfirmVisible(false)}
       />

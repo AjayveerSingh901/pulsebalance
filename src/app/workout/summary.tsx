@@ -7,8 +7,8 @@ import {
   Route,
   Trophy,
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SurfaceCard } from '@/components/ui/surface-card';
@@ -73,13 +73,21 @@ export default function WorkoutSummaryScreen() {
     };
   }, [settings.weeklyGoal]);
 
-  const handleDone = () => {
+  const handleDone = useCallback(() => {
     clearLastCompletedSummary();
     if (router.canDismiss()) {
       router.dismissAll();
     }
     router.replace('/(tabs)');
-  };
+  }, [clearLastCompletedSummary, router]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleDone();
+      return true;
+    });
+    return () => sub.remove();
+  }, [handleDone]);
 
   if (!summary) {
     return (

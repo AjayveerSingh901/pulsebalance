@@ -52,6 +52,7 @@ import {
   toCanonicalKg,
   toDisplayWeight,
 } from '@/services/unitConverter';
+import { WEIGHT_PR_EPS_KG } from '@/db/sessionRepo';
 import { useWorkoutStore, type WorkoutSetEntry } from '@/store/workoutStore';
 import { type Exercise } from '@/types/workout';
 
@@ -74,10 +75,10 @@ function isLiveSetPr(s: WorkoutSetEntry): boolean {
   const curDur = s.durationSec ?? 0;
   const prevW = s.prevWeightKg ?? 0;
   const prevR = s.prevReps ?? 0;
-  if (curW > 0 && (curR > 0 || curDur > 0) && curW > prevW) {
+  if (curW > 0 && (curR > 0 || curDur > 0) && curW > prevW + WEIGHT_PR_EPS_KG) {
     return true;
   }
-  if (prevW > 0 && curW === prevW && curR > prevR) {
+  if (prevW > 0 && Math.abs(curW - prevW) <= WEIGHT_PR_EPS_KG && curR > prevR) {
     return true;
   }
   return prevW === 0 && curW === 0 && prevR > 0 && curR > prevR;
@@ -282,18 +283,20 @@ export default function StrengthWorkoutScreen() {
   useEffect(() => {
     const prev = prevRestSecRef.current;
     prevRestSecRef.current = remainingRestSec;
-    if (prev > 0 && remainingRestSec === 0 && restTargetEndMs !== null) {
+    if (remainingRestSec === 0 && restTargetEndMs !== null) {
       const alreadyHandledInBg = silentExpiryTargetRef.current === restTargetEndMs;
       if (alreadyHandledInBg) {
         silentExpiryTargetRef.current = null;
       }
-      const shouldAlert =
-        !alreadyHandledInBg &&
-        AppState.currentState === 'active' &&
-        Date.now() - restTargetEndMs < 2000;
-      if (shouldAlert) {
-        playCueChime(settings.soundEnabled);
-        triggerHaptic('complete', settings.hapticsEnabled);
+      if (prev > 0) {
+        const shouldAlert =
+          !alreadyHandledInBg &&
+          AppState.currentState === 'active' &&
+          Date.now() - restTargetEndMs < 5000;
+        if (shouldAlert) {
+          playCueChime(settings.soundEnabled);
+          triggerHaptic('complete', settings.hapticsEnabled);
+        }
       }
       skipRestTimer();
     }

@@ -10,7 +10,7 @@ import {
   Upload,
   Volume2,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -28,9 +28,9 @@ import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SettingSwitchRow } from '@/components/ui/setting-switch-row';
 import { SurfaceCard } from '@/components/ui/surface-card';
-import { Fonts, FontSizes, Pillars, Radii, Spacing, TouchTargets } from '@/constants/theme';
+import { Fonts, FontSizes, Radii, Spacing, TouchTargets } from '@/constants/theme';
 import { useSettings } from '@/context/settings-context';
-import { useTheme } from '@/hooks/use-theme';
+import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   exportBackupToShareSheet,
   getBackupSummary,
@@ -68,8 +68,16 @@ const THEME_OPTIONS: { value: AppThemeMode; label: string }[] = [
 
 export default function SettingsScreen() {
   const theme = useTheme();
+  const pillars = usePillarColors();
   const router = useRouter();
   const { settings, saving, saveSettings, refreshSettings } = useSettings();
+  const pendingGoalRef = useRef<number>(settings.weeklyGoal);
+  const goalInFlightRef = useRef<number>(0);
+  useEffect(() => {
+    if (goalInFlightRef.current === 0) {
+      pendingGoalRef.current = settings.weeklyGoal;
+    }
+  }, [settings.weeklyGoal]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [backupBusy, setBackupBusy] = useState<'export' | 'restore' | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -176,7 +184,6 @@ export default function SettingsScreen() {
     setErrorMsg(null);
     try {
       await saveSettings({ onboardingDone: false });
-      router.replace('/onboarding');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to open onboarding.');
     }
@@ -252,6 +259,7 @@ export default function SettingsScreen() {
       <View style={[styles.header, { borderBottomColor: theme.outlineVariant }]}>
         <Pressable
           onPress={() => router.back()}
+          accessibilityLabel="Back"
           style={[
             styles.backBtn,
             { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant },
@@ -266,7 +274,7 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
         {errorMsg && (
-          <Text style={[styles.errorText, { color: Pillars.strength.color }]}>{errorMsg}</Text>
+          <Text style={[styles.errorText, { color: pillars.strength.color }]}>{errorMsg}</Text>
         )}
 
         {/* Training Preferences */}
@@ -285,7 +293,16 @@ export default function SettingsScreen() {
             <View style={styles.stepper}>
               <Pressable
                 disabled={settings.weeklyGoal <= 2}
-                onPress={() => void applyPatch({ weeklyGoal: settings.weeklyGoal - 1 })}
+                accessibilityLabel="Decrease weekly active goal"
+                onPress={() => {
+                  const base = pendingGoalRef.current;
+                  const next = Math.max(2, base - 1);
+                  pendingGoalRef.current = next;
+                  goalInFlightRef.current += 1;
+                  void applyPatch({ weeklyGoal: next }).finally(() => {
+                    goalInFlightRef.current = Math.max(0, goalInFlightRef.current - 1);
+                  });
+                }}
                 style={[
                   styles.stepBtn,
                   {
@@ -301,7 +318,16 @@ export default function SettingsScreen() {
               </Text>
               <Pressable
                 disabled={settings.weeklyGoal >= 7}
-                onPress={() => void applyPatch({ weeklyGoal: settings.weeklyGoal + 1 })}
+                accessibilityLabel="Increase weekly active goal"
+                onPress={() => {
+                  const base = pendingGoalRef.current;
+                  const next = Math.min(7, base + 1);
+                  pendingGoalRef.current = next;
+                  goalInFlightRef.current += 1;
+                  void applyPatch({ weeklyGoal: next }).finally(() => {
+                    goalInFlightRef.current = Math.max(0, goalInFlightRef.current - 1);
+                  });
+                }}
                 style={[
                   styles.stepBtn,
                   {

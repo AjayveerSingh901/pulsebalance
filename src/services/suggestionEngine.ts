@@ -58,7 +58,11 @@ function summarizeRecentSessions(sessions: WorkoutSession[], nowMs: number): Rec
     if (!s.isCompleted || !Number.isFinite(s.startedAt) || s.startedAt > nowMs) {
       continue;
     }
-    if (s.programId && s.startedAt >= latestStartedAt) {
+    if (
+      s.programId &&
+      s.startedAt >= windowStartMs &&
+      s.startedAt >= latestStartedAt
+    ) {
       latestStartedAt = s.startedAt;
       latestProgramId = s.programId;
     }
@@ -95,7 +99,12 @@ function getSafeDurationMin(program: Program): number {
     : 20;
 }
 
-function scoreEnergyAlignment(program: Program, durationMin: number, energy: EnergyLevel): number {
+function scoreEnergyAlignment(
+  program: Program,
+  durationMin: number,
+  energy: EnergyLevel,
+  timeTargetMin: SuggestionTimeTarget
+): number {
   if (energy === 'tired') {
     let pts = program.pillar4 === 'mobility' ? 28 : -12;
     if (program.category9 === 'yoga' || program.category9 === 'stretching') {
@@ -105,10 +114,8 @@ function scoreEnergyAlignment(program: Program, durationMin: number, energy: Ene
     }
     if (durationMin <= 15) {
       pts += 10;
-    } else if (durationMin <= 20) {
-      pts += 6;
     } else {
-      pts -= (durationMin - 20) * 0.8;
+      pts += Math.max(-18, 10 - (durationMin - 15) * 0.8);
     }
     if (program.difficulty === 'beginner') {
       pts += 6;
@@ -127,7 +134,7 @@ function scoreEnergyAlignment(program: Program, durationMin: number, energy: Ene
     } else if (program.difficulty === 'all') {
       pts += 3;
     }
-    if (durationMin >= 25) {
+    if (durationMin >= 25 && timeTargetMin >= 25) {
       pts += 6;
     }
     return pts;
@@ -137,6 +144,9 @@ function scoreEnergyAlignment(program: Program, durationMin: number, energy: Ene
 }
 
 function scoreTimeFit(durationMin: number, timeTargetMin: SuggestionTimeTarget): number {
+  if (durationMin > timeTargetMin + 5) {
+    return Math.max(-60, 12 - (durationMin - timeTargetMin) * 2.4);
+  }
   const penalty =
     durationMin > timeTargetMin
       ? (durationMin - timeTargetMin) * 1.4
@@ -153,6 +163,7 @@ function buildReason(
 ): string {
   const pillarName = PILLAR_LABELS[program.pillar4] ?? 'Workout';
   const programCount = summary.windowCounts[program.pillar4] ?? 0;
+  const fitsWindow = durationMin <= timeTargetMin + 5;
 
   if (energy === 'tired') {
     if (summary.dominantCount > 0 && summary.dominantPillar !== program.pillar4) {
@@ -164,7 +175,9 @@ function buildReason(
   }
 
   if (programCount === 0 && summary.totalRecent > 0) {
-    return `No ${pillarName} in 7 days — ${durationMin}m fits your ${timeTargetMin}m window`;
+    return fitsWindow
+      ? `No ${pillarName} in 7 days — ${durationMin}m fits your ${timeTargetMin}m window`
+      : `No ${pillarName} in 7 days — closest match is ${durationMin}m`;
   }
 
   if (energy === 'high') {
@@ -172,7 +185,9 @@ function buildReason(
   }
 
   if (summary.totalRecent === 0) {
-    return `Fresh start — ${durationMin}m ${pillarName} fits your ${timeTargetMin}m schedule`;
+    return fitsWindow
+      ? `Fresh start — ${durationMin}m ${pillarName} fits your ${timeTargetMin}m schedule`
+      : `Fresh start — ${durationMin}m ${pillarName} is the closest available option`;
   }
 
   const unit = programCount === 1 ? 'session' : 'sessions';
@@ -214,7 +229,7 @@ export function suggestWorkout(
     if (pillarCount === 0) {
       score += 8;
     }
-    score += scoreEnergyAlignment(program, durationMin, energy);
+    score += scoreEnergyAlignment(program, durationMin, energy, timeTargetMin);
     score += scoreTimeFit(durationMin, timeTargetMin);
     if (favoriteSet.has(program.category9)) {
       score += 5;

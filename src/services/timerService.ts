@@ -28,8 +28,9 @@ const slotGenerations: Record<TimerAlertSlot, number> = {
   guided: 0,
 };
 let notificationHandlerConfigured = false;
-let notificationChannelsConfigured = false;
-let audioModeConfigured = false;
+let notificationChannelsPromise: Promise<void> | null = null;
+let audioModePromise: Promise<void> | null = null;
+let audioPlayChain: Promise<void> = Promise.resolve();
 let chimePlayer: AudioPlayer | null = null;
 let beepPlayer: AudioPlayer | null = null;
 
@@ -96,34 +97,36 @@ export function getTimerProgress(remainingMs: number, totalDurationSec: number):
 /* -------------------------------------------------------------------------- */
 
 export async function ensureNotificationChannels(): Promise<void> {
-  if (Platform.OS !== 'android' || notificationChannelsConfigured) {
+  if (Platform.OS !== 'android') {
     return;
   }
-  notificationChannelsConfigured = true;
-  try {
-    await Notifications.setNotificationChannelAsync(TIMER_CHANNEL_SOUND_ID, {
-      name: 'Workout Timers (Sound)',
-      importance: AndroidImportance.HIGH,
-      sound: 'cue_chime.wav',
-      vibrationPattern: TIMER_VIBRATION_PATTERN,
-      enableVibrate: true,
-      enableLights: true,
-      lightColor: '#C8F550',
-      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+  if (!notificationChannelsPromise) {
+    notificationChannelsPromise = (async () => {
+      await Notifications.setNotificationChannelAsync(TIMER_CHANNEL_SOUND_ID, {
+        name: 'Workout Timers (Sound)',
+        importance: AndroidImportance.HIGH,
+        sound: 'cue_chime.wav',
+        vibrationPattern: TIMER_VIBRATION_PATTERN,
+        enableVibrate: true,
+        enableLights: true,
+        lightColor: '#C8F550',
+        lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+      });
+      await Notifications.setNotificationChannelAsync(TIMER_CHANNEL_SILENT_ID, {
+        name: 'Workout Timers (Vibrate Only)',
+        importance: AndroidImportance.HIGH,
+        sound: null,
+        vibrationPattern: TIMER_VIBRATION_PATTERN,
+        enableVibrate: true,
+        enableLights: true,
+        lightColor: '#C8F550',
+        lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+      });
+    })().catch(() => {
+      notificationChannelsPromise = null;
     });
-    await Notifications.setNotificationChannelAsync(TIMER_CHANNEL_SILENT_ID, {
-      name: 'Workout Timers (Vibrate Only)',
-      importance: AndroidImportance.HIGH,
-      sound: null,
-      vibrationPattern: TIMER_VIBRATION_PATTERN,
-      enableVibrate: true,
-      enableLights: true,
-      lightColor: '#C8F550',
-      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
-    });
-  } catch {
-    notificationChannelsConfigured = false;
   }
+  await notificationChannelsPromise;
 }
 
 export function configureTimerNotifications(): void {
@@ -235,24 +238,48 @@ export async function scheduleTimerAlert(
     return;
   }
   const wantSound = options?.sound ?? true;
+  const isAndroid = Platform.OS === 'android';
   const channelId = wantSound ? TIMER_CHANNEL_SOUND_ID : TIMER_CHANNEL_SILENT_ID;
+  const canUseExact = isAndroid ? await isExactAlarmPermissionGranted() : false;
+  const content: Notifications.NotificationContentInput = {
+    title,
+    body,
+    sound: wantSound ? 'cue_chime.wav' : false,
+    ...(isAndroid
+      ? {
+          vibrate: TIMER_VIBRATION_PATTERN,
+          priority: Notifications.AndroidNotificationPriority.MAX,
+          color: '#C8F550',
+        }
+      : {}),
+  };
+  const baseTrigger: Notifications.DateTriggerInput = {
+    type: Notifications.SchedulableTriggerInputTypes.DATE,
+    date: new Date(targetEndMs),
+    ...(isAndroid ? { channelId } : {}),
+  };
+
   try {
-    const id = await Notifications.scheduleNotificationAsync({
-      content: {
-        title,
-        body,
-        sound: wantSound ? 'cue_chime.wav' : false,
-        vibrate: TIMER_VIBRATION_PATTERN,
-        priority: Notifications.AndroidNotificationPriority.MAX,
-        color: '#C8F550',
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: new Date(targetEndMs),
-        channelId,
-        delivery: 'alarmClock',
-      },
-    });
+    let id: string;
+    if (canUseExact) {
+      try {
+        id = await Notifications.scheduleNotificationAsync({
+          content,
+          trigger: { ...baseTrigger, delivery: 'alarmClock' },
+        });
+      } catch {
+        // Fallback to standard OS-scheduled alert if exact alarm is revoked/unavailable
+        id = await Notifications.scheduleNotificationAsync({
+          content,
+          trigger: baseTrigger,
+        });
+      }
+    } else {
+      id = await Notifications.scheduleNotificationAsync({
+        content,
+        trigger: baseTrigger,
+      });
+    }
     if (gen !== slotGenerations[slot]) {
       await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
       return;
@@ -268,19 +295,16 @@ export async function scheduleTimerAlert(
 /* -------------------------------------------------------------------------- */
 
 async function ensureAudioMode(): Promise<void> {
-  if (audioModeConfigured) {
-    return;
-  }
-  audioModeConfigured = true;
-  try {
-    await setAudioModeAsync({
+  if (!audioModePromise) {
+    audioModePromise = setAudioModeAsync({
       playsInSilentMode: false,
       interruptionMode: 'duckOthers',
       shouldPlayInBackground: false,
+    }).catch(() => {
+      audioModePromise = null;
     });
-  } catch {
-    audioModeConfigured = false;
   }
+  await audioModePromise;
 }
 
 async function playCachedPlayer(kind: 'chime' | 'beep'): Promise<void> {
@@ -300,7 +324,14 @@ async function playCachedPlayer(kind: 'chime' | 'beep'): Promise<void> {
     await beepPlayer.seekTo(0);
     beepPlayer.play();
   } catch {
-    // Graceful no-op if audio output is unavailable
+    // Drop possibly invalidated native player so next chime recreates it cleanly
+    if (kind === 'chime') {
+      chimePlayer?.remove?.();
+      chimePlayer = null;
+    } else {
+      beepPlayer?.remove?.();
+      beepPlayer = null;
+    }
   }
 }
 
@@ -308,14 +339,14 @@ export function playCueChime(enabled: boolean): void {
   if (!enabled) {
     return;
   }
-  void playCachedPlayer('chime');
+  audioPlayChain = audioPlayChain.then(() => playCachedPlayer('chime')).catch(() => {});
 }
 
 export function playCountdownTick(enabled: boolean): void {
   if (!enabled) {
     return;
   }
-  void playCachedPlayer('beep');
+  audioPlayChain = audioPlayChain.then(() => playCachedPlayer('beep')).catch(() => {});
 }
 
 /* -------------------------------------------------------------------------- */

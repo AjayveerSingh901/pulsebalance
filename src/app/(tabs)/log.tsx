@@ -7,7 +7,7 @@ import {
   RotateCcw,
   Timer,
 } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ConfirmModal } from '@/components/ui/confirm-modal';
@@ -83,38 +83,40 @@ export default function LogHubScreen() {
     () => (activeDraft ? formatActiveDraftSummary(activeDraft) : null),
     [activeDraft]
   );
+  const launchLockRef = useRef(false);
 
   const guardAndLaunch = useCallback(
     async (action: () => Promise<void>) => {
-      if (launching) {
+      if (launching || launchLockRef.current) {
         return;
       }
-      const existing =
-        useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
-      if (existing) {
-        setConfirmState({
-          title: 'Replace Unfinished Workout?',
-          message:
-            'You already have a saved workout draft. Starting a new quick session will replace it.',
-          confirmLabel: 'Start New',
-          destructive: true,
-          onConfirm: () => {
-            setConfirmState(null);
-            setLaunching(true);
-            void action()
-              .catch((err) => {
-                Alert.alert(
-                  'Could Not Start',
-                  err instanceof Error ? err.message : 'Please try again.'
-                );
-              })
-              .finally(() => setLaunching(false));
-          },
-        });
-        return;
-      }
-      setLaunching(true);
+      launchLockRef.current = true;
       try {
+        const existing =
+          useWorkoutStore.getState().draft ?? (await getActiveDraft().catch(() => null));
+        if (existing) {
+          setConfirmState({
+            title: 'Replace Unfinished Workout?',
+            message:
+              'You already have a saved workout draft. Starting a new quick session will replace it.',
+            confirmLabel: 'Start New',
+            destructive: true,
+            onConfirm: () => {
+              setConfirmState(null);
+              setLaunching(true);
+              void action()
+                .catch((err) => {
+                  Alert.alert(
+                    'Could Not Start',
+                    err instanceof Error ? err.message : 'Please try again.'
+                  );
+                })
+                .finally(() => setLaunching(false));
+            },
+          });
+          return;
+        }
+        setLaunching(true);
         await action();
       } catch (err) {
         Alert.alert(
@@ -123,6 +125,7 @@ export default function LogHubScreen() {
         );
       } finally {
         setLaunching(false);
+        launchLockRef.current = false;
       }
     },
     [launching]
@@ -195,7 +198,7 @@ export default function LogHubScreen() {
           Start or Log a Workout
         </Text>
         <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
-          All 9 activities powered by 3 flexible engines
+          Pick a workout style or build your own template
         </Text>
       </View>
 
@@ -246,16 +249,21 @@ export default function LogHubScreen() {
               </Text>
               <Text
                 style={[styles.cardSubtitle, { color: theme.onSurfaceVariant }]}>
-                Engine A • Add exercises as you go with rest timers
+                Add exercises as you go with rest timers &amp; PR tracking
               </Text>
             </View>
             <ChevronRight color={theme.onSurfaceVariant} size={20} />
           </SurfaceCard>
         </Pressable>
 
-        {/* Engine B: Guided Timer Flows */}
+        {/* Guided Timer Flows */}
         <Pressable
-          onPress={() => router.push('/(tabs)/activities')}
+          onPress={() =>
+            router.push({
+              pathname: '/(tabs)/activities',
+              params: { engine: 'guided_timer' },
+            })
+          }
           style={({ pressed }) => [{ opacity: pressed ? 0.82 : 1 }]}>
           <SurfaceCard style={styles.rowCard}>
             <View
@@ -271,7 +279,7 @@ export default function LogHubScreen() {
               </Text>
               <Text
                 style={[styles.cardSubtitle, { color: theme.onSurfaceVariant }]}>
-                Engine B • Browse Yoga, Stretching, HIIT & Home routines
+                Browse Yoga, Stretching, HIIT &amp; Home timed routines
               </Text>
             </View>
             <ChevronRight color={theme.onSurfaceVariant} size={20} />
@@ -294,7 +302,7 @@ export default function LogHubScreen() {
               </Text>
               <Text
                 style={[styles.cardSubtitle, { color: theme.onSurfaceVariant }]}>
-                Engine C • Live stopwatch, laps, or log a past session
+                Live stopwatch, laps, or log a past session
               </Text>
             </View>
           </View>
