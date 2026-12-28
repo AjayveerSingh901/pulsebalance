@@ -11,10 +11,10 @@
 | :--- | :--- |
 | **App Name** | PulseBalance (v1.0 — 100% Free, Ad-Free, Offline-First) |
 | **Current Phase** | Phase 8 — Play Store Build & Launch |
-| **Next Active Step** | Exercise visual illustrations discussion (before rebuilding `v1.0.0` APK & Step `8.4`) |
-| **Progress** | **33 / 34 core steps complete** (+ `8.5` optional future — **audit-fix checkpoint saved**, APK rebuild held!) |
+| **Next Active Step** | Remaining `45` used exercise illustrations (`69.2% → 100%` routines) + Male/Female selector (before rebuilding `v1.0.0` APK & Step `8.4`) |
+| **Progress** | **33 / 34 core steps complete** (+ `8.5` optional future — **`25 / 84` illustrations live, `162 / 234` steps (`69.2%`), `405.6 KB`**, APK rebuild held!) |
 | **GitHub Repo** | `https://github.com/AjayveerSingh901/pulsebalance.git` (`origin/master`) |
-| **Last Committed Hash** | `a25e3dc` (`fix(v1.0): full-app audit fixes, guided durations, DB v4 & PR/backup hardening`) |
+| **Last Committed Hash** | `cc603ad` (`feat(media): offline exercise illustrations top 25 � 69.2% coverage`) |
 | **Environment Health** | Expo SDK `~58.1.5` • `expo-doctor` `20/20` • EAS `@ajayveersingh/pulsebalance` • Real Android phone verified |
 
 ---
