@@ -104,12 +104,14 @@ flowchart LR
   - Publish a simple **Privacy Policy** webpage (e.g., GitHub Pages) stating local-only storage, zero ads/trackers, and OS-managed Android Auto Backup (`allowBackup: true`).
   - Complete the Google Play **Data Safety** form accurately.
 - **Free `v1.0.0` APK Pre-Launch (`8.3`):** Finalize & clean up Option A store graphics, rebuild the final `v1.0.0` Android APK on EAS (`preview` profile, including Step `8.2`'s `Support & Legal` card), publish a permanent **GitHub Release `v1.0.0`** (`PulseBalance-v1.0.0.apk`), upgrade the live GitHub Pages landing page (`docs/index.html`) with a visual showcase & download CTA, and replace the starter `README.md`.
-- **Google Play Production Build & Launch (`8.4`):** Configure `eas.json` and run `eas build --platform android --profile production` to generate a signed **`.aab`** file.
+- **Optional Local Profile & Goals (`8.4`):** Add 100% local, optional onboarding/Settings profile fields (`displayName`, `gender`, `dateOfBirth`, `heightCm`, `currentWeightKg`, `targetWeightKg`, `dietType`, SQLite `v6`, backup/restore, Home greeting, optional Progress `Body & Goal` card). No APK rebuild yet.
+- **Curated Exercise Library Pack & `v1.0.0` APK Refresh (`8.5`):** Pick the highest-value missing classics from [EXERCISE_GAP_AUDIT.md](./EXERCISE_GAP_AUDIT.md), add matched Male & Female diagrams & routines, review/test, then **rebuild `PulseBalance-v1.0.0.apk` and update GitHub Release `v1.0.0` first** before Google Play.
+- **Google Play Production Build & Launch (`8.6`):** Configure `eas.json` and run `eas build --platform android --profile production` to generate a signed **`.aab`** file.
   1. Register **Google Play Console** account (one-time \$25 fee).
   2. Upload `.aab` to **Internal Testing** and test install directly from Play Store.
   3. Complete **Closed Testing** (required by Google for new personal developer accounts before Production approval: 12 testers × 14 days).
   4. Submit for **Production** review and launch v1.0!
-- **Apple App Store (iOS) Launch (`8.5` — Optional Future):** When ready (\$99/year + real iPhone test), add iOS metadata in `app.json` (`bundleIdentifier: "com.pulsebalance.app"`, `buildNumber`, `icon`, `supportsTablet: false`, `ITSAppUsesNonExemptEncryption: false`), guard Android-only notification trigger options, expand `docs/privacy.html` for iOS/iCloud Backup, render `6.7"`/`6.9"` iOS Option A screenshots, and ship via EAS Build + EAS Submit.
+- **Apple App Store (iOS) Launch (`8.7` — Optional Future):** When ready (\$99/year + real iPhone test), add iOS metadata in `app.json` (`bundleIdentifier: "com.pulsebalance.app"`, `buildNumber`, `icon`, `supportsTablet: false`, `ITSAppUsesNonExemptEncryption: false`), guard Android-only notification trigger options, expand `docs/privacy.html` for iOS/iCloud Backup, render `6.7"`/`6.9"` iOS Option A screenshots, and ship via EAS Build + EAS Submit.
 
 ---
 

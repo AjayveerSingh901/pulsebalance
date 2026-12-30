@@ -24,6 +24,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import {
+  AboutYouFields,
+  BodyGoalsFields,
+  formatHeightInputFromCm,
+  formatWeightInputFromKg,
+  parseHeightDraftToCm,
+  parseWeightDraftToKg,
+  validateAboutStep,
+  validateBodyStep,
+  type ProfileFormDraft,
+} from '@/components/profile/profile-fields';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SettingSwitchRow } from '@/components/ui/setting-switch-row';
@@ -39,16 +50,27 @@ import {
   restoreBackupMerge,
 } from '@/services/backupService';
 import {
+  calculateAge,
+  formatDobPartsToIso,
+  formatHeight,
+  formatWeightGoalDelta,
+  formatWeightShort,
+  parseIsoDobToParts,
+  sanitizeDisplayName,
+} from '@/services/profileService';
+import {
   isExactAlarmPermissionGranted,
   playCueChime,
   requestExactAlarmPermission,
   triggerHaptic,
 } from '@/services/timerService';
-import type {
-  AppThemeMode,
-  AthleteStyle,
-  DistanceUnit,
-  WeightUnit,
+import {
+  DIET_LABELS,
+  GENDER_LABELS,
+  type AppThemeMode,
+  type AthleteStyle,
+  type DistanceUnit,
+  type WeightUnit,
 } from '@/types/workout';
 
 const FEEDBACK_EMAIL = 'pulsebalance.in@gmail.com';
@@ -92,6 +114,33 @@ export default function SettingsScreen() {
     }
   }, [settings.weeklyGoal]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [showProfileErrors, setShowProfileErrors] = useState(false);
+  const [profileDraft, setProfileDraft] = useState<ProfileFormDraft>(() => {
+    const dob = parseIsoDobToParts(settings.dateOfBirth);
+    const h = formatHeightInputFromCm(settings.heightCm);
+    return {
+      displayName: settings.displayName,
+      gender: settings.gender,
+      dobDay: dob.day,
+      dobMonth: dob.month,
+      dobYear: dob.year,
+      heightUnit: settings.heightUnit,
+      heightCmText: h.cmText,
+      heightFeetText: h.feetText,
+      heightInchesText: h.inchesText,
+      weightUnit: settings.weightUnit,
+      currentWeightText: formatWeightInputFromKg(
+        settings.currentWeightKg,
+        settings.weightUnit
+      ),
+      targetWeightText: formatWeightInputFromKg(
+        settings.targetWeightKg,
+        settings.weightUnit
+      ),
+      dietType: settings.dietType,
+    };
+  });
   const [backupBusy, setBackupBusy] = useState<'export' | 'restore' | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [exactAlarmGranted, setExactAlarmGranted] = useState<boolean>(
@@ -200,6 +249,114 @@ export default function SettingsScreen() {
     router.push('/onboarding?mode=rerun');
   };
 
+  const openProfileEditor = () => {
+    const dob = parseIsoDobToParts(settings.dateOfBirth);
+    const h = formatHeightInputFromCm(settings.heightCm);
+    setProfileDraft({
+      displayName: settings.displayName,
+      gender: settings.gender,
+      dobDay: dob.day,
+      dobMonth: dob.month,
+      dobYear: dob.year,
+      heightUnit: settings.heightUnit,
+      heightCmText: h.cmText,
+      heightFeetText: h.feetText,
+      heightInchesText: h.inchesText,
+      weightUnit: settings.weightUnit,
+      currentWeightText: formatWeightInputFromKg(
+        settings.currentWeightKg,
+        settings.weightUnit
+      ),
+      targetWeightText: formatWeightInputFromKg(
+        settings.targetWeightKg,
+        settings.weightUnit
+      ),
+      dietType: settings.dietType,
+    });
+    setShowProfileErrors(false);
+    setEditingProfile(true);
+  };
+
+  const handleSaveProfile = async () => {
+    const aboutErr = validateAboutStep(profileDraft);
+    const bodyErr = validateBodyStep(profileDraft);
+    if (aboutErr || bodyErr) {
+      setShowProfileErrors(true);
+      return;
+    }
+    const dob = formatDobPartsToIso(
+      profileDraft.dobDay,
+      profileDraft.dobMonth,
+      profileDraft.dobYear
+    );
+    const height = parseHeightDraftToCm(profileDraft);
+    const currentW = parseWeightDraftToKg(
+      profileDraft.currentWeightText,
+      profileDraft.weightUnit,
+      'current weight'
+    );
+    const targetW = parseWeightDraftToKg(
+      profileDraft.targetWeightText,
+      profileDraft.weightUnit,
+      'target weight'
+    );
+
+    const ok = await applyPatch({
+      displayName: sanitizeDisplayName(profileDraft.displayName),
+      gender: profileDraft.gender,
+      dateOfBirth: dob.iso,
+      heightCm: height.heightCm,
+      heightUnit: profileDraft.heightUnit,
+      weightUnit: profileDraft.weightUnit,
+      currentWeightKg: currentW.weightKg,
+      targetWeightKg: targetW.weightKg,
+      dietType: profileDraft.dietType,
+    });
+    if (ok) {
+      setShowProfileErrors(false);
+      setEditingProfile(false);
+    }
+  };
+
+  const profileAge = settings.dateOfBirth ? calculateAge(settings.dateOfBirth) : null;
+  const profileSummaryRows: { label: string; value: string }[] = [];
+  if (settings.displayName) {
+    profileSummaryRows.push({ label: 'Name', value: settings.displayName });
+  }
+  if (settings.gender) {
+    profileSummaryRows.push({
+      label: 'Gender',
+      value: GENDER_LABELS[settings.gender],
+    });
+  }
+  if (profileAge !== null) {
+    profileSummaryRows.push({ label: 'Age', value: `${profileAge} yrs` });
+  }
+  if (settings.heightCm !== null) {
+    profileSummaryRows.push({
+      label: 'Height',
+      value: formatHeight(settings.heightCm, settings.heightUnit),
+    });
+  }
+  if (settings.currentWeightKg !== null) {
+    profileSummaryRows.push({
+      label: 'Current Weight',
+      value: formatWeightShort(settings.currentWeightKg, settings.weightUnit),
+    });
+  }
+  if (settings.targetWeightKg !== null) {
+    profileSummaryRows.push({
+      label: 'Target Weight',
+      value: formatWeightShort(settings.targetWeightKg, settings.weightUnit),
+    });
+  }
+  if (settings.dietType) {
+    profileSummaryRows.push({
+      label: 'Diet',
+      value: DIET_LABELS[settings.dietType],
+    });
+  }
+
   const handleExportBackup = async () => {
     if (backupBusy) {
       return;
@@ -304,6 +461,120 @@ export default function SettingsScreen() {
         {errorMsg && (
           <Text style={[styles.errorText, { color: pillars.strength.color }]}>{errorMsg}</Text>
         )}
+
+        {/* Profile & Goals (Optional Local) */}
+        <SurfaceCard>
+          <View style={styles.rowBetween}>
+            <View style={styles.rowTextWrap}>
+              <Text style={[styles.sectionTitle, { color: theme.onSurface, marginBottom: 0 }]}>
+                Profile &amp; Goals
+              </Text>
+              <Text style={[styles.subLabel, { color: theme.onSurfaceVariant }]}>
+                Optional local details — never uploaded
+              </Text>
+            </View>
+            {!editingProfile ? (
+              <Pressable
+                onPress={openProfileEditor}
+                style={({ pressed }) => [
+                  styles.allowPill,
+                  {
+                    backgroundColor: theme.surfaceContainerHigh,
+                    borderColor: theme.outlineVariant,
+                    borderWidth: 1,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}>
+                <Text style={[styles.allowPillText, { color: theme.onSurface }]}>
+                  {profileSummaryRows.length > 0 ? 'Edit' : 'Add'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          {editingProfile ? (
+            <View style={styles.profileEditorWrap}>
+              <AboutYouFields
+                draft={profileDraft}
+                onChange={(patch) => {
+                  setProfileDraft((prev) => ({ ...prev, ...patch }));
+                }}
+                errorColor={pillars.strength.color}
+                showErrors={showProfileErrors}
+              />
+              <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
+              <BodyGoalsFields
+                draft={profileDraft}
+                onChangeDraft={(next) => {
+                  setProfileDraft(next);
+                }}
+                errorColor={pillars.strength.color}
+                showErrors={showProfileErrors}
+              />
+              <View style={styles.backupBtnRow}>
+                <Pressable
+                  disabled={saving}
+                  onPress={() => {
+                    setShowProfileErrors(false);
+                    setEditingProfile(false);
+                  }}
+                  style={({ pressed }) => [
+                    styles.backupBtn,
+                    {
+                      backgroundColor: theme.surfaceContainerHigh,
+                      borderColor: theme.outlineVariant,
+                      borderWidth: 1,
+                      opacity: pressed || saving ? 0.72 : 1,
+                    },
+                  ]}>
+                  <Text style={[styles.backupBtnText, { color: theme.onSurface }]}>
+                    Cancel
+                  </Text>
+                </Pressable>
+                <Pressable
+                  disabled={saving}
+                  onPress={() => void handleSaveProfile()}
+                  style={({ pressed }) => [
+                    styles.backupBtn,
+                    {
+                      backgroundColor: theme.primary,
+                      opacity: pressed || saving ? 0.72 : 1,
+                    },
+                  ]}>
+                  <Text style={[styles.backupBtnText, { color: theme.onPrimary }]}>
+                    Save Profile
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : profileSummaryRows.length > 0 ? (
+            <View style={styles.profileSummaryList}>
+              {profileSummaryRows.map((item) => (
+                <View key={item.label} style={styles.profileSummaryRow}>
+                  <Text style={[styles.subLabel, { color: theme.onSurfaceVariant }]}>
+                    {item.label}
+                  </Text>
+                  <Text style={[styles.profileSummaryVal, { color: theme.onSurface }]}>
+                    {item.value}
+                  </Text>
+                </View>
+              ))}
+              {settings.currentWeightKg !== null && settings.targetWeightKg !== null ? (
+                <Text style={[styles.profileDeltaHint, { color: theme.primary }]}>
+                  {formatWeightGoalDelta(
+                    settings.currentWeightKg,
+                    settings.targetWeightKg,
+                    settings.weightUnit
+                  )}
+                </Text>
+              ) : null}
+            </View>
+          ) : (
+            <Text style={[styles.subLabel, { color: theme.onSurfaceVariant }]}>
+              Tap Add to set your name, height, weight target, or diet preference.
+            </Text>
+          )}
+        </SurfaceCard>
 
         {/* Training Preferences */}
         <SurfaceCard>
@@ -910,6 +1181,29 @@ const styles = StyleSheet.create({
   outlineBtnText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: FontSizes.labelMd,
+  },
+  profileEditorWrap: {
+    gap: 14,
+    marginTop: 6,
+  },
+  profileSummaryList: {
+    gap: 6,
+    marginTop: 4,
+  },
+  profileSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  profileSummaryVal: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.bodyMd,
+  },
+  profileDeltaHint: {
+    fontFamily: Fonts.monoBold,
+    fontSize: FontSizes.labelMd,
+    marginTop: 4,
   },
   footerNote: {
     fontFamily: Fonts.body,

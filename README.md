@@ -32,7 +32,7 @@ Track gym, strength, bodyweight, cardio, running, yoga, stretching, and sports i
 
 - **Direct APK:** [`PulseBalance-v1.0.0.apk`](https://github.com/AjayveerSingh901/pulsebalance/releases/download/v1.0.0/PulseBalance-v1.0.0.apk) *(via [GitHub Releases](https://github.com/AjayveerSingh901/pulsebalance/releases/tag/v1.0.0))*
 - **Landing Page & Install Guide:** <https://ajayveersingh901.github.io/pulsebalance/>
-- **Google Play Store:** Coming soon (*Step `8.4`*)
+- **Google Play Store:** Coming soon (*Step `8.6`*)
 
 > **Switching to Google Play later?** Export your workout history via **Settings → Export JSON**, uninstall this APK, install from Google Play once live, and tap **Settings → Restore** to keep every session and PR.
 
@@ -87,8 +87,10 @@ npx expo-doctor
 - **Step `8.1`:** Custom brand icons, exact lock-screen alarms & real-phone Preview APK ✅
 - **Step `8.2`:** Privacy Policy site, Play Data Safety guide & Settings `Support & Legal` ✅
 - **Step `8.3`:** Free `v1.0.0` APK pre-launch via GitHub Releases *(verified on real Android phone)* ✅
-- **Step `8.4`:** Google Play Store `.aab` build & release *(upcoming)*
-- **Step `8.5`:** Apple App Store (iOS) launch *(optional future)*
+- **Step `8.4`:** Optional local Profile & Goals (`DB v6`, zero BMI) ✅
+- **Step `8.5`:** Curated exercise library pack + diagrams + `v1.0.0` APK refresh *(next)*
+- **Step `8.6`:** Google Play Store `.aab` build & release *(upcoming)*
+- **Step `8.7`:** Apple App Store (iOS) launch *(optional future)*
 
 See [doc/PROJECT_STATUS.md](./doc/PROJECT_STATUS.md) for full details.
 

@@ -3,7 +3,7 @@ import * as SQLite from 'expo-sqlite';
 import { seedStarterCatalog, syncSeedCatalogInTxn } from '@/db/seed';
 
 const DB_NAME = 'pulsebalance.db';
-const CURRENT_SCHEMA_VERSION = 5;
+const CURRENT_SCHEMA_VERSION = 6;
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -191,6 +191,50 @@ async function migrateToV5(db: SQLite.SQLiteDatabase): Promise<void> {
         "ALTER TABLE user_settings ADD COLUMN athlete_style TEXT NOT NULL DEFAULT 'male';"
       );
     }
+    await txn.execAsync('PRAGMA user_version = 5;');
+  });
+}
+
+async function migrateToV6(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const columns = await txn.getAllAsync<{ name: string }>(
+      'PRAGMA table_info(user_settings);'
+    );
+    const colNames = new Set(columns.map((c) => c.name));
+    if (!colNames.has('display_name')) {
+      await txn.execAsync(
+        "ALTER TABLE user_settings ADD COLUMN display_name TEXT NOT NULL DEFAULT '';"
+      );
+    }
+    if (!colNames.has('gender')) {
+      await txn.execAsync('ALTER TABLE user_settings ADD COLUMN gender TEXT;');
+    }
+    if (!colNames.has('date_of_birth')) {
+      await txn.execAsync(
+        'ALTER TABLE user_settings ADD COLUMN date_of_birth TEXT;'
+      );
+    }
+    if (!colNames.has('height_cm')) {
+      await txn.execAsync('ALTER TABLE user_settings ADD COLUMN height_cm REAL;');
+    }
+    if (!colNames.has('height_unit')) {
+      await txn.execAsync(
+        "ALTER TABLE user_settings ADD COLUMN height_unit TEXT NOT NULL DEFAULT 'cm';"
+      );
+    }
+    if (!colNames.has('current_weight_kg')) {
+      await txn.execAsync(
+        'ALTER TABLE user_settings ADD COLUMN current_weight_kg REAL;'
+      );
+    }
+    if (!colNames.has('target_weight_kg')) {
+      await txn.execAsync(
+        'ALTER TABLE user_settings ADD COLUMN target_weight_kg REAL;'
+      );
+    }
+    if (!colNames.has('diet_type')) {
+      await txn.execAsync('ALTER TABLE user_settings ADD COLUMN diet_type TEXT;');
+    }
     await txn.execAsync(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION};`);
   });
 }
@@ -215,6 +259,9 @@ export async function runDatabaseMigrations(
   }
   if (currentVersion < 5) {
     await migrateToV5(db);
+  }
+  if (currentVersion < 6) {
+    await migrateToV6(db);
   }
 }
 

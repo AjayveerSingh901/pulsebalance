@@ -27,6 +27,7 @@ import {
   calculateWeeklyBalance,
   calculateWeeklyStreak,
 } from '@/services/streakService';
+import { getFirstName } from '@/services/profileService';
 import {
   suggestWorkout,
   type EnergyLevel,
@@ -336,6 +337,11 @@ export default function HomeScreen() {
       ? `${streak.activeDaysThisWeek}/${streak.weeklyGoal} Days • ${streak.streakWeeks}w`
       : `${streak.activeDaysThisWeek}/${streak.weeklyGoal} Days`;
 
+  const firstName = useMemo(
+    () => getFirstName(settings.displayName),
+    [settings.displayName]
+  );
+
   return (
     <ScreenContainer>
       {/* Header & Weekly Goal Pill */}
@@ -345,8 +351,8 @@ export default function HomeScreen() {
             style={[styles.greeting, { color: theme.onSurface }]}
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.82}>
-            Ready to move
+            minimumFontScale={0.78}>
+            {firstName ? `Ready to move, ${firstName}` : 'Ready to move'}
           </Text>
           <Text style={[styles.subGreeting, { color: theme.onSurfaceVariant }]}>
             {todayLabel} • Offline

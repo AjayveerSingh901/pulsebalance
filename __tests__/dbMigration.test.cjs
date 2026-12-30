@@ -118,13 +118,21 @@ describe('runDatabaseMigrations', () => {
     Module._load = origLoad;
   });
 
-  it('upgrades a fresh v0 database through v1 -> v2 -> v3 -> v4 -> v5', async () => {
+  it('upgrades a fresh v0 database through v1 -> v2 -> v3 -> v4 -> v5 -> v6', async () => {
     const db = createMockMigrationDb({ userVersion: 0 });
     await runDatabaseMigrations(db);
 
-    assert.equal(db.getVersion(), 5);
+    assert.equal(db.getVersion(), 6);
     assert.equal(db.getColumns('user_settings').has('last_backup_at'), true);
     assert.equal(db.getColumns('user_settings').has('athlete_style'), true);
+    assert.equal(db.getColumns('user_settings').has('display_name'), true);
+    assert.equal(db.getColumns('user_settings').has('gender'), true);
+    assert.equal(db.getColumns('user_settings').has('date_of_birth'), true);
+    assert.equal(db.getColumns('user_settings').has('height_cm'), true);
+    assert.equal(db.getColumns('user_settings').has('height_unit'), true);
+    assert.equal(db.getColumns('user_settings').has('current_weight_kg'), true);
+    assert.equal(db.getColumns('user_settings').has('target_weight_kg'), true);
+    assert.equal(db.getColumns('user_settings').has('diet_type'), true);
     assert.equal(db.getColumns('set_logs').has('is_warmup'), true);
     assert.equal(db.getColumns('set_logs').has('note'), true);
     assert.equal(
@@ -137,7 +145,7 @@ describe('runDatabaseMigrations', () => {
     );
   });
 
-  it('upgrades an existing v1 database to v5 without recreating tables', async () => {
+  it('upgrades an existing v1 database to v6 without recreating tables', async () => {
     const db = createMockMigrationDb({
       userVersion: 1,
       tableColumns: {
@@ -147,9 +155,11 @@ describe('runDatabaseMigrations', () => {
     });
     await runDatabaseMigrations(db);
 
-    assert.equal(db.getVersion(), 5);
+    assert.equal(db.getVersion(), 6);
     assert.equal(db.getColumns('user_settings').has('last_backup_at'), true);
     assert.equal(db.getColumns('user_settings').has('athlete_style'), true);
+    assert.equal(db.getColumns('user_settings').has('display_name'), true);
+    assert.equal(db.getColumns('user_settings').has('diet_type'), true);
     assert.equal(db.getColumns('set_logs').has('is_warmup'), true);
     assert.equal(db.getColumns('set_logs').has('note'), true);
     assert.equal(
@@ -158,16 +168,28 @@ describe('runDatabaseMigrations', () => {
     );
   });
 
-  it('is idempotent when v2/v3/v5 columns already exist or when already at v5', async () => {
+  it('is idempotent when v2/v3/v5/v6 columns already exist or when already at v6', async () => {
     const partialDb = createMockMigrationDb({
       userVersion: 1,
       tableColumns: {
-        user_settings: ['id', 'last_backup_at', 'athlete_style'],
+        user_settings: [
+          'id',
+          'last_backup_at',
+          'athlete_style',
+          'display_name',
+          'gender',
+          'date_of_birth',
+          'height_cm',
+          'height_unit',
+          'current_weight_kg',
+          'target_weight_kg',
+          'diet_type',
+        ],
         set_logs: ['id', 'is_warmup', 'note'],
       },
     });
     await runDatabaseMigrations(partialDb);
-    assert.equal(partialDb.getVersion(), 5);
+    assert.equal(partialDb.getVersion(), 6);
     assert.equal(
       partialDb.executedSql.some((s) => /ALTER\s+TABLE/i.test(s)),
       false

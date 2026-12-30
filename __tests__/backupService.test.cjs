@@ -59,6 +59,22 @@ Module._load = function (request, parent, isMain) {
   if (request === '@/types/workout') {
     return origLoad.call(this, path.join(dist, 'src', 'types', 'workout.js'), parent, isMain);
   }
+  if (request === '@/services/unitConverter') {
+    return origLoad.call(
+      this,
+      path.join(dist, 'src', 'services', 'unitConverter.js'),
+      parent,
+      isMain
+    );
+  }
+  if (request === '@/services/profileService') {
+    return origLoad.call(
+      this,
+      path.join(dist, 'src', 'services', 'profileService.js'),
+      parent,
+      isMain
+    );
+  }
   return origLoad.apply(this, arguments);
 };
 
@@ -187,5 +203,50 @@ describe('backupService', () => {
       })
     );
     assert.equal(bad.data.userSettings.athlete_style, undefined);
+  });
+
+  it('validates v6 profile fields and leaves omitted pre-v6 fields undefined', () => {
+    const preV6 = parseBackupPayload(
+      JSON.stringify({
+        app: 'pulsebalance',
+        schemaVersion: 1,
+        data: { userSettings: { weekly_goal: 5 } },
+      })
+    );
+    assert.equal(preV6.data.userSettings.display_name, undefined);
+    assert.equal(preV6.data.userSettings.gender, undefined);
+    assert.equal(preV6.data.userSettings.date_of_birth, undefined);
+    assert.equal(preV6.data.userSettings.height_cm, undefined);
+    assert.equal(preV6.data.userSettings.height_unit, undefined);
+    assert.equal(preV6.data.userSettings.current_weight_kg, undefined);
+    assert.equal(preV6.data.userSettings.target_weight_kg, undefined);
+    assert.equal(preV6.data.userSettings.diet_type, undefined);
+
+    const v6 = parseBackupPayload(
+      JSON.stringify({
+        app: 'pulsebalance',
+        schemaVersion: 1,
+        data: {
+          userSettings: {
+            display_name: '  Ajayveer  Singh ',
+            gender: 'male',
+            date_of_birth: '2002-05-15',
+            height_cm: 175.4,
+            height_unit: 'ft_in',
+            current_weight_kg: 74,
+            target_weight_kg: 999, // invalid -> omitted
+            diet_type: 'veg',
+          },
+        },
+      })
+    );
+    assert.equal(v6.data.userSettings.display_name, 'Ajayveer Singh');
+    assert.equal(v6.data.userSettings.gender, 'male');
+    assert.equal(v6.data.userSettings.date_of_birth, '2002-05-15');
+    assert.equal(v6.data.userSettings.height_cm, 175.4);
+    assert.equal(v6.data.userSettings.height_unit, 'ft_in');
+    assert.equal(v6.data.userSettings.current_weight_kg, 74);
+    assert.equal(v6.data.userSettings.target_weight_kg, undefined);
+    assert.equal(v6.data.userSettings.diet_type, 'veg');
   });
 });

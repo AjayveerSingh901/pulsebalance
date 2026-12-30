@@ -4,6 +4,17 @@ import * as Sharing from 'expo-sharing';
 
 import { ensureDefaultSettings, getDb } from '@/db/client';
 import { recomputePrsForExercisesInTxn } from '@/db/sessionRepo';
+import {
+  isValidDietType,
+  isValidGender,
+  isValidHeightUnit,
+  MAX_HEIGHT_CM,
+  MAX_WEIGHT_KG,
+  MIN_HEIGHT_CM,
+  MIN_WEIGHT_KG,
+  sanitizeDisplayName,
+  validateDobIso,
+} from '@/services/profileService';
 import { CATEGORY_TO_PILLAR } from '@/types/workout';
 
 const BACKUP_APP_ID = 'pulsebalance';
@@ -21,6 +32,14 @@ interface BackupSettingsRow {
   keep_awake_enabled: number;
   theme: string;
   athlete_style?: string;
+  display_name?: string;
+  gender?: string | null;
+  date_of_birth?: string | null;
+  height_cm?: number | null;
+  height_unit?: string;
+  current_weight_kg?: number | null;
+  target_weight_kg?: number | null;
+  diet_type?: string | null;
   onboarding_done: number;
   favorite_categories_json: string;
   last_backup_at?: number | null;
@@ -285,6 +304,54 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
       ...(s.athlete_style === 'male' || s.athlete_style === 'female'
         ? { athlete_style: s.athlete_style }
         : {}),
+      ...(typeof s.display_name === 'string'
+        ? { display_name: sanitizeDisplayName(s.display_name) }
+        : {}),
+      ...(s.gender === null || isValidGender(s.gender) ? { gender: s.gender } : {}),
+      ...(s.date_of_birth === null ||
+      (typeof s.date_of_birth === 'string' && validateDobIso(s.date_of_birth, now).valid)
+        ? { date_of_birth: s.date_of_birth === '' ? null : s.date_of_birth }
+        : {}),
+      ...(s.height_cm === null ||
+      (typeof s.height_cm === 'number' &&
+        Number.isFinite(s.height_cm) &&
+        s.height_cm >= MIN_HEIGHT_CM &&
+        s.height_cm <= MAX_HEIGHT_CM)
+        ? {
+            height_cm:
+              typeof s.height_cm === 'number'
+                ? Math.round(s.height_cm * 100) / 100
+                : null,
+          }
+        : {}),
+      ...(isValidHeightUnit(s.height_unit) ? { height_unit: s.height_unit } : {}),
+      ...(s.current_weight_kg === null ||
+      (typeof s.current_weight_kg === 'number' &&
+        Number.isFinite(s.current_weight_kg) &&
+        s.current_weight_kg >= MIN_WEIGHT_KG &&
+        s.current_weight_kg <= MAX_WEIGHT_KG)
+        ? {
+            current_weight_kg:
+              typeof s.current_weight_kg === 'number'
+                ? Math.round(s.current_weight_kg * 100) / 100
+                : null,
+          }
+        : {}),
+      ...(s.target_weight_kg === null ||
+      (typeof s.target_weight_kg === 'number' &&
+        Number.isFinite(s.target_weight_kg) &&
+        s.target_weight_kg >= MIN_WEIGHT_KG &&
+        s.target_weight_kg <= MAX_WEIGHT_KG)
+        ? {
+            target_weight_kg:
+              typeof s.target_weight_kg === 'number'
+                ? Math.round(s.target_weight_kg * 100) / 100
+                : null,
+          }
+        : {}),
+      ...(s.diet_type === null || isValidDietType(s.diet_type)
+        ? { diet_type: s.diet_type }
+        : {}),
       onboarding_done: toIntFlag(s.onboarding_done, 1),
       favorite_categories_json: sanitizeFavoriteCategoriesJson(
         s.favorite_categories_json
@@ -473,7 +540,9 @@ export async function createBackupPayload(): Promise<PulseBalanceBackupV1> {
     db.getFirstAsync<BackupSettingsRow>(
       `SELECT weekly_goal, weight_unit, distance_unit, default_rest_sec,
               sound_enabled, haptics_enabled, keep_awake_enabled, theme,
-              athlete_style, onboarding_done, favorite_categories_json,
+              athlete_style, display_name, gender, date_of_birth,
+              height_cm, height_unit, current_weight_kg, target_weight_kg,
+              diet_type, onboarding_done, favorite_categories_json,
               last_backup_at, updated_at
        FROM user_settings WHERE id = 1`
     ),
@@ -593,11 +662,22 @@ export async function restoreBackupMerge(
       const s = backup.data.userSettings;
       const existingSettings = await txn.getFirstAsync<{
         athlete_style?: string;
+        display_name?: string;
+        gender?: string | null;
+        date_of_birth?: string | null;
+        height_cm?: number | null;
+        height_unit?: string;
+        current_weight_kg?: number | null;
+        target_weight_kg?: number | null;
+        diet_type?: string | null;
         onboarding_done: number;
         last_backup_at: number | null;
         updated_at: number;
       }>(
-        'SELECT athlete_style, onboarding_done, last_backup_at, updated_at FROM user_settings WHERE id = 1'
+        `SELECT athlete_style, display_name, gender, date_of_birth,
+                height_cm, height_unit, current_weight_kg, target_weight_kg,
+                diet_type, onboarding_done, last_backup_at, updated_at
+         FROM user_settings WHERE id = 1`
       );
       const incomingBackupAt = s.last_backup_at ?? null;
       const mergedBackupAt =
@@ -610,6 +690,36 @@ export async function restoreBackupMerge(
           : existingSettings?.athlete_style === 'female'
             ? 'female'
             : 'male';
+      const nextDisplayName =
+        s.display_name !== undefined
+          ? s.display_name
+          : (existingSettings?.display_name ?? '');
+      const nextGender =
+        s.gender !== undefined ? s.gender : (existingSettings?.gender ?? null);
+      const nextDob =
+        s.date_of_birth !== undefined
+          ? s.date_of_birth
+          : (existingSettings?.date_of_birth ?? null);
+      const nextHeightCm =
+        s.height_cm !== undefined
+          ? s.height_cm
+          : (existingSettings?.height_cm ?? null);
+      const nextHeightUnit =
+        s.height_unit !== undefined
+          ? s.height_unit
+          : (existingSettings?.height_unit ?? 'cm');
+      const nextCurrentWeightKg =
+        s.current_weight_kg !== undefined
+          ? s.current_weight_kg
+          : (existingSettings?.current_weight_kg ?? null);
+      const nextTargetWeightKg =
+        s.target_weight_kg !== undefined
+          ? s.target_weight_kg
+          : (existingSettings?.target_weight_kg ?? null);
+      const nextDietType =
+        s.diet_type !== undefined
+          ? s.diet_type
+          : (existingSettings?.diet_type ?? null);
 
       const isFreshDefaultInstall =
         existingSettings !== null &&
@@ -632,6 +742,14 @@ export async function restoreBackupMerge(
              keep_awake_enabled = ?,
              theme = ?,
              athlete_style = ?,
+             display_name = ?,
+             gender = ?,
+             date_of_birth = ?,
+             height_cm = ?,
+             height_unit = ?,
+             current_weight_kg = ?,
+             target_weight_kg = ?,
+             diet_type = ?,
              onboarding_done = ?,
              favorite_categories_json = ?,
              last_backup_at = ?,
@@ -647,6 +765,14 @@ export async function restoreBackupMerge(
             s.keep_awake_enabled,
             s.theme,
             nextAthleteStyle,
+            nextDisplayName,
+            nextGender,
+            nextDob,
+            nextHeightCm,
+            nextHeightUnit,
+            nextCurrentWeightKg,
+            nextTargetWeightKg,
+            nextDietType,
             existingSettings?.onboarding_done === 1 ? 1 : s.onboarding_done,
             s.favorite_categories_json,
             mergedBackupAt,

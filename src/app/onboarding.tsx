@@ -1,9 +1,29 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import {
+  AboutYouFields,
+  BodyGoalsFields,
+  formatHeightInputFromCm,
+  formatWeightInputFromKg,
+  parseHeightDraftToCm,
+  parseWeightDraftToKg,
+  validateAboutStep,
+  validateBodyStep,
+  type ProfileFormDraft,
+} from '@/components/profile/profile-fields';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SettingSwitchRow } from '@/components/ui/setting-switch-row';
 import { SurfaceCard } from '@/components/ui/surface-card';
@@ -19,14 +39,21 @@ import {
 import { useSettings } from '@/context/settings-context';
 import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
+  formatDobPartsToIso,
+  parseIsoDobToParts,
+  sanitizeDisplayName,
+} from '@/services/profileService';
+import {
   CATEGORY_LABELS,
   CATEGORY_TO_PILLAR,
   type AthleteStyle,
   type Category9,
   type DistanceUnit,
+  type GenderOption,
   type WeightUnit,
 } from '@/types/workout';
 
+const TOTAL_STEPS = 5;
 const GOAL_OPTIONS = [2, 3, 4, 5, 6, 7];
 
 const ALL_CATEGORIES: Category9[] = [
@@ -56,6 +83,8 @@ const ATHLETE_STYLE_OPTIONS: { value: AthleteStyle; label: string }[] = [
   { value: 'female', label: 'Female' },
 ];
 
+type OnboardingStep = 1 | 2 | 3 | 4 | 5;
+
 export default function OnboardingScreen() {
   const theme = useTheme();
   const pillars = usePillarColors();
@@ -64,20 +93,47 @@ export default function OnboardingScreen() {
   const isRerun = params.mode === 'rerun';
   const { settings, saving, saveSettings } = useSettings();
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<OnboardingStep>(1);
+  const [profileDraft, setProfileDraft] = useState<ProfileFormDraft>(() => {
+    const dob = parseIsoDobToParts(settings.dateOfBirth);
+    const h = formatHeightInputFromCm(settings.heightCm);
+    return {
+      displayName: settings.displayName,
+      gender: settings.gender,
+      dobDay: dob.day,
+      dobMonth: dob.month,
+      dobYear: dob.year,
+      heightUnit: settings.heightUnit,
+      heightCmText: h.cmText,
+      heightFeetText: h.feetText,
+      heightInchesText: h.inchesText,
+      weightUnit: settings.weightUnit,
+      currentWeightText: formatWeightInputFromKg(
+        settings.currentWeightKg,
+        settings.weightUnit
+      ),
+      targetWeightText: formatWeightInputFromKg(
+        settings.targetWeightKg,
+        settings.weightUnit
+      ),
+      dietType: settings.dietType,
+    };
+  });
   const [weeklyGoal, setWeeklyGoal] = useState<number>(settings.weeklyGoal);
   const [favorites, setFavorites] = useState<Category9[]>(settings.favoriteCategories);
-  const [weightUnit, setWeightUnit] = useState<WeightUnit>(settings.weightUnit);
   const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>(settings.distanceUnit);
   const [athleteStyle, setAthleteStyle] = useState<AthleteStyle>(settings.athleteStyle);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(settings.soundEnabled);
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(settings.hapticsEnabled);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (step > 1) {
-        setStep((s) => (s === 3 ? 2 : 1));
+        setSaveError(null);
+        setShowErrors(false);
+        setStep((s) => (s - 1) as OnboardingStep);
         return true;
       }
       return false;
@@ -91,8 +147,14 @@ export default function OnboardingScreen() {
     );
   };
 
+  const handleGenderPicked = (gender: GenderOption) => {
+    if (gender === 'male' || gender === 'female') {
+      setAthleteStyle(gender);
+    }
+  };
+
   const finishSetup = async (skipDefaults: boolean) => {
-    setErrorMsg(null);
+    setSaveError(null);
     try {
       if (skipDefaults) {
         if (isRerun) {
@@ -101,10 +163,55 @@ export default function OnboardingScreen() {
         }
         await saveSettings({ onboardingDone: true });
       } else {
+        const dobResult = formatDobPartsToIso(
+          profileDraft.dobDay,
+          profileDraft.dobMonth,
+          profileDraft.dobYear
+        );
+        if (dobResult.error) {
+          setShowErrors(true);
+          setStep(1);
+          return;
+        }
+        const heightResult = parseHeightDraftToCm(profileDraft);
+        if (heightResult.error) {
+          setShowErrors(true);
+          setStep(2);
+          return;
+        }
+        const currentWeightResult = parseWeightDraftToKg(
+          profileDraft.currentWeightText,
+          profileDraft.weightUnit,
+          'current weight'
+        );
+        if (currentWeightResult.error) {
+          setShowErrors(true);
+          setStep(2);
+          return;
+        }
+        const targetWeightResult = parseWeightDraftToKg(
+          profileDraft.targetWeightText,
+          profileDraft.weightUnit,
+          'target weight'
+        );
+        if (targetWeightResult.error) {
+          setShowErrors(true);
+          setStep(2);
+          return;
+        }
+
         await saveSettings({
+          displayName: sanitizeDisplayName(profileDraft.displayName),
+          gender: profileDraft.gender,
+          dateOfBirth: dobResult.iso,
+          heightCm: heightResult.heightCm,
+          heightUnit: profileDraft.heightUnit,
+          currentWeightKg: currentWeightResult.weightKg,
+          targetWeightKg: targetWeightResult.weightKg,
+          dietType: profileDraft.dietType,
           weeklyGoal,
           favoriteCategories: favorites,
-          weightUnit,
+          weightUnit: profileDraft.weightUnit,
           distanceUnit,
           athleteStyle,
           soundEnabled,
@@ -118,25 +225,80 @@ export default function OnboardingScreen() {
         router.replace('/(tabs)');
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not save preferences.');
+      setSaveError(err instanceof Error ? err.message : 'Could not save preferences.');
     }
   };
 
   const handleNext = () => {
+    setSaveError(null);
     if (step === 1) {
+      const err = validateAboutStep(profileDraft);
+      if (err) {
+        setShowErrors(true);
+        return;
+      }
+      setShowErrors(false);
       setStep(2);
     } else if (step === 2) {
+      const err = validateBodyStep(profileDraft);
+      if (err) {
+        setShowErrors(true);
+        return;
+      }
+      setShowErrors(false);
       setStep(3);
+    } else if (step === 3) {
+      setStep(4);
+    } else if (step === 4) {
+      setStep(5);
     } else {
       void finishSetup(false);
     }
   };
 
+  const handleBack = () => {
+    setSaveError(null);
+    setShowErrors(false);
+    setStep((s) => (s > 1 ? ((s - 1) as OnboardingStep) : 1));
+  };
+
+  const handleWeightUnitChange = (nextUnit: WeightUnit) => {
+    if (profileDraft.weightUnit === nextUnit) {
+      return;
+    }
+    const cw = parseWeightDraftToKg(
+      profileDraft.currentWeightText,
+      profileDraft.weightUnit,
+      'weight'
+    );
+    const tw = parseWeightDraftToKg(
+      profileDraft.targetWeightText,
+      profileDraft.weightUnit,
+      'target weight'
+    );
+    setProfileDraft((prev) => ({
+      ...prev,
+      weightUnit: nextUnit,
+      currentWeightText:
+        cw.weightKg !== null && !cw.error
+          ? formatWeightInputFromKg(cw.weightKg, nextUnit)
+          : prev.currentWeightText,
+      targetWeightText:
+        tw.weightKg !== null && !tw.error
+          ? formatWeightInputFromKg(tw.weightKg, nextUnit)
+          : prev.targetWeightText,
+    }));
+  };
+
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.surface }]} edges={['top', 'bottom']}>
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: theme.surface }]}
+      edges={['top', 'bottom']}>
       {/* Top Progress & Skip */}
       <View style={styles.topBar}>
-        <Text style={[styles.stepLabel, { color: theme.primary }]}>Step {step} of 3</Text>
+        <Text style={[styles.stepLabel, { color: theme.primary }]}>
+          Step {step} of {TOTAL_STEPS}
+        </Text>
         <Pressable
           disabled={saving}
           onPress={() => void finishSetup(true)}
@@ -151,175 +313,227 @@ export default function OnboardingScreen() {
         <View
           style={[
             styles.progressFill,
-            { backgroundColor: theme.primary, width: `${(step / 3) * 100}%` },
+            { backgroundColor: theme.primary, width: `${(step / TOTAL_STEPS) * 100}%` },
           ]}
         />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}>
-        {step === 1 && (
-          <View style={styles.section}>
-            <Text style={[styles.title, { color: theme.onSurface }]}>
-              How many days a week do you want to move?
-            </Text>
-            <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
-              Every activity counts—even a 10-minute stretch. Zero daily-streak guilt.
-            </Text>
-
-            <View style={styles.goalGrid}>
-              {GOAL_OPTIONS.map((days) => {
-                const selected = weeklyGoal === days;
-                return (
-                  <Pressable
-                    key={days}
-                    onPress={() => setWeeklyGoal(days)}
-                    style={[
-                      styles.goalTile,
-                      {
-                        backgroundColor: selected ? theme.primary : theme.surfaceContainer,
-                        borderColor: selected ? theme.primary : theme.outlineVariant,
-                      },
-                    ]}>
-                    <Text
-                      style={[
-                        styles.goalNumber,
-                        { color: selected ? theme.onPrimary : theme.onSurface },
-                      ]}>
-                      {days}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.goalUnit,
-                        { color: selected ? theme.onPrimary : theme.onSurfaceVariant },
-                      ]}>
-                      days/wk
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {step === 2 && (
-          <View style={styles.section}>
-            <Text style={[styles.title, { color: theme.onSurface }]}>
-              Which activities do you enjoy?
-            </Text>
-            <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
-              Pick your favorites across gym, home, cardio, yoga, and sports.
-            </Text>
-
-            <View style={styles.chipWrap}>
-              {ALL_CATEGORIES.map((cat) => {
-                const selected = favorites.includes(cat);
-                const pillarKey: PillarKey = CATEGORY_TO_PILLAR[cat];
-                const pillar = pillars[pillarKey];
-                return (
-                  <Pressable
-                    key={cat}
-                    onPress={() => toggleCategory(cat)}
-                    style={[
-                      styles.catChip,
-                      {
-                        backgroundColor: selected ? theme.primary : theme.surfaceContainer,
-                        borderColor: selected ? theme.primary : theme.outlineVariant,
-                      },
-                    ]}>
-                    <View
-                      style={[
-                        styles.dot,
-                        { backgroundColor: selected ? theme.onPrimary : pillar.color },
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.catText,
-                        { color: selected ? theme.onPrimary : theme.onSurface },
-                      ]}>
-                      {CATEGORY_LABELS[cat]}
-                    </Text>
-                    {selected && <Check color={theme.onPrimary} size={14} />}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {step === 3 && (
-          <View style={styles.section}>
-            <Text style={[styles.title, { color: theme.onSurface }]}>Set your units &amp; cues</Text>
-            <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
-              You can adjust any of these anytime in Settings.
-            </Text>
-
-            <SurfaceCard>
-              <Text style={[styles.cardLabel, { color: theme.onSurface }]}>Weight Unit</Text>
-              <SegmentedControl
-                options={WEIGHT_OPTIONS}
-                value={weightUnit}
-                onChange={setWeightUnit}
-              />
-
-              <Text style={[styles.cardLabel, { color: theme.onSurface, marginTop: 6 }]}>
-                Distance Unit
+      <KeyboardAvoidingView
+        style={styles.flex1}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+          {step === 1 && (
+            <View style={styles.section}>
+              <Text style={[styles.title, { color: theme.onSurface }]}>About you</Text>
+              <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
+                Optional and stored only on this phone — no account, no login.
               </Text>
-              <SegmentedControl
-                options={DISTANCE_OPTIONS}
-                value={distanceUnit}
-                onChange={setDistanceUnit}
-              />
+              <SurfaceCard>
+                <AboutYouFields
+                  draft={profileDraft}
+                  onChange={(patch) => {
+                    setSaveError(null);
+                    setProfileDraft((prev) => ({ ...prev, ...patch }));
+                  }}
+                  onGenderPicked={handleGenderPicked}
+                  errorColor={pillars.strength.color}
+                  showErrors={showErrors}
+                />
+              </SurfaceCard>
+            </View>
+          )}
 
-              <Text style={[styles.cardLabel, { color: theme.onSurface, marginTop: 6 }]}>
-                Illustration Style
+          {step === 2 && (
+            <View style={styles.section}>
+              <Text style={[styles.title, { color: theme.onSurface }]}>
+                Body &amp; targets
               </Text>
-              <SegmentedControl
-                options={ATHLETE_STYLE_OPTIONS}
-                value={athleteStyle}
-                onChange={setAthleteStyle}
-                labelFont="body"
-              />
-              <View style={styles.stylePreviewRow}>
-                <ExerciseThumbnail
-                  exerciseId="seed-ex-pushup"
-                  fill
-                  styleOverride={athleteStyle}
+              <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
+                Optional private baseline — update anytime in Settings.
+              </Text>
+              <SurfaceCard>
+                <BodyGoalsFields
+                  draft={profileDraft}
+                  onChangeDraft={(next) => {
+                    setSaveError(null);
+                    setProfileDraft(next);
+                  }}
+                  errorColor={pillars.strength.color}
+                  showErrors={showErrors}
                 />
-                <ExerciseThumbnail
-                  exerciseId="seed-ex-downward-dog"
-                  fill
-                  styleOverride={athleteStyle}
-                />
+              </SurfaceCard>
+            </View>
+          )}
+
+          {step === 3 && (
+            <View style={styles.section}>
+              <Text style={[styles.title, { color: theme.onSurface }]}>
+                How many days a week do you want to move?
+              </Text>
+              <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
+                Every activity counts—even a 10-minute stretch. Zero daily-streak guilt.
+              </Text>
+
+              <View style={styles.goalGrid}>
+                {GOAL_OPTIONS.map((days) => {
+                  const selected = weeklyGoal === days;
+                  return (
+                    <Pressable
+                      key={days}
+                      onPress={() => setWeeklyGoal(days)}
+                      style={[
+                        styles.goalTile,
+                        {
+                          backgroundColor: selected ? theme.primary : theme.surfaceContainer,
+                          borderColor: selected ? theme.primary : theme.outlineVariant,
+                        },
+                      ]}>
+                      <Text
+                        style={[
+                          styles.goalNumber,
+                          { color: selected ? theme.onPrimary : theme.onSurface },
+                        ]}>
+                        {days}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.goalUnit,
+                          { color: selected ? theme.onPrimary : theme.onSurfaceVariant },
+                        ]}>
+                        days/wk
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-            </SurfaceCard>
+            </View>
+          )}
 
-            <SurfaceCard>
-              <SettingSwitchRow
-                title="Audio Chimes"
-                subtitle="Soft beeps on timer transitions"
-                value={soundEnabled}
-                onValueChange={setSoundEnabled}
-              />
+          {step === 4 && (
+            <View style={styles.section}>
+              <Text style={[styles.title, { color: theme.onSurface }]}>
+                Which activities do you enjoy?
+              </Text>
+              <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
+                Pick your favorites across gym, home, cardio, yoga, and sports.
+              </Text>
 
-              <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
+              <View style={styles.chipWrap}>
+                {ALL_CATEGORIES.map((cat) => {
+                  const selected = favorites.includes(cat);
+                  const pillarKey: PillarKey = CATEGORY_TO_PILLAR[cat];
+                  const pillar = pillars[pillarKey];
+                  return (
+                    <Pressable
+                      key={cat}
+                      onPress={() => toggleCategory(cat)}
+                      style={[
+                        styles.catChip,
+                        {
+                          backgroundColor: selected ? theme.primary : theme.surfaceContainer,
+                          borderColor: selected ? theme.primary : theme.outlineVariant,
+                        },
+                      ]}>
+                      <View
+                        style={[
+                          styles.dot,
+                          { backgroundColor: selected ? theme.onPrimary : pillar.color },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.catText,
+                          { color: selected ? theme.onPrimary : theme.onSurface },
+                        ]}>
+                        {CATEGORY_LABELS[cat]}
+                      </Text>
+                      {selected && <Check color={theme.onPrimary} size={14} />}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
 
-              <SettingSwitchRow
-                title="Haptic Vibrations"
-                subtitle="Tactile buzz when rest timer ends"
-                value={hapticsEnabled}
-                onValueChange={setHapticsEnabled}
-              />
-            </SurfaceCard>
-          </View>
-        )}
+          {step === 5 && (
+            <View style={styles.section}>
+              <Text style={[styles.title, { color: theme.onSurface }]}>
+                Set your units &amp; cues
+              </Text>
+              <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
+                You can adjust any of these anytime in Settings.
+              </Text>
 
-        {errorMsg && (
-          <Text style={[styles.errorText, { color: pillars.strength.color }]}>{errorMsg}</Text>
-        )}
-      </ScrollView>
+              <SurfaceCard>
+                <Text style={[styles.cardLabel, { color: theme.onSurface }]}>Weight Unit</Text>
+                <SegmentedControl
+                  options={WEIGHT_OPTIONS}
+                  value={profileDraft.weightUnit}
+                  onChange={handleWeightUnitChange}
+                />
+
+                <Text style={[styles.cardLabel, { color: theme.onSurface, marginTop: 6 }]}>
+                  Distance Unit
+                </Text>
+                <SegmentedControl
+                  options={DISTANCE_OPTIONS}
+                  value={distanceUnit}
+                  onChange={setDistanceUnit}
+                />
+
+                <Text style={[styles.cardLabel, { color: theme.onSurface, marginTop: 6 }]}>
+                  Illustration Style
+                </Text>
+                <SegmentedControl
+                  options={ATHLETE_STYLE_OPTIONS}
+                  value={athleteStyle}
+                  onChange={setAthleteStyle}
+                  labelFont="body"
+                />
+                <View style={styles.stylePreviewRow}>
+                  <ExerciseThumbnail
+                    exerciseId="seed-ex-pushup"
+                    fill
+                    styleOverride={athleteStyle}
+                  />
+                  <ExerciseThumbnail
+                    exerciseId="seed-ex-downward-dog"
+                    fill
+                    styleOverride={athleteStyle}
+                  />
+                </View>
+              </SurfaceCard>
+
+              <SurfaceCard>
+                <SettingSwitchRow
+                  title="Audio Chimes"
+                  subtitle="Soft beeps on timer transitions"
+                  value={soundEnabled}
+                  onValueChange={setSoundEnabled}
+                />
+
+                <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
+
+                <SettingSwitchRow
+                  title="Haptic Vibrations"
+                  subtitle="Tactile buzz when rest timer ends"
+                  value={hapticsEnabled}
+                  onValueChange={setHapticsEnabled}
+                />
+              </SurfaceCard>
+            </View>
+          )}
+
+          {saveError && (
+            <Text style={[styles.errorText, { color: pillars.strength.color }]}>
+              {saveError}
+            </Text>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* Bottom Thumb Action Zone */}
       <View
@@ -330,7 +544,7 @@ export default function OnboardingScreen() {
         {step > 1 && (
           <Pressable
             disabled={saving}
-            onPress={() => setStep((s) => (s === 3 ? 2 : 1))}
+            onPress={handleBack}
             style={[
               styles.backBtn,
               { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant },
@@ -346,7 +560,7 @@ export default function OnboardingScreen() {
             { backgroundColor: theme.primary, opacity: pressed || saving ? 0.85 : 1 },
           ]}>
           <Text style={[styles.primaryBtnText, { color: theme.onPrimary }]}>
-            {step === 3 ? (saving ? 'Saving...' : 'Start Moving') : 'Continue'}
+            {step === TOTAL_STEPS ? (saving ? 'Saving...' : 'Start Moving') : 'Continue'}
           </Text>
         </Pressable>
       </View>
@@ -356,6 +570,7 @@ export default function OnboardingScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  flex1: { flex: 1 },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',

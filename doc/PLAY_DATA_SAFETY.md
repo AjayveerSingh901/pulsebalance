@@ -28,7 +28,7 @@
 
 | Play Console Question | Exact Answer | Notes |
 | :--- | :--- | :--- |
-| Does your app collect or share any of the required user data types? | **No** | PulseBalance has zero developer servers, accounts, analytics, or ads. All workouts stay locally in SQLite on the user's device. |
+| Does your app collect or share any of the required user data types? | **No** | PulseBalance has zero developer servers, accounts, analytics, or ads. All workouts and optional local profile details (name, gender, DOB, height, current/target weight, diet preference) stay strictly locally in SQLite on the user's device. |
 | Is all data encrypted in transit? | **N/A** (no data transmitted to developer) | Zero network calls for user data. |
 | Do you provide a way for users to request that their data is deleted? | **N/A** (no developer-collected data) | Privacy Policy explicitly tells users how to erase local data via Clear Storage or uninstall. |
 | OS-managed Backup Disclosure (`android.allowBackup: true`) | Disclosed in **Privacy Policy Section 3** | Android's OS-managed Auto Backup is controlled by the user's Google account, not by the developer. Play Console does *not* treat OS-managed Auto Backup as developer data collection, and disclosing it openly keeps the listing 100% transparent. |
@@ -116,7 +116,7 @@ Support: pulsebalance.in@gmail.com
 
 ---
 
-## 6. Store Listing Graphics Checklist (for Step `8.4`)
+## 6. Store Listing Graphics Checklist (for Step `8.6`)
 
 - [x] **App Icon:** `512 × 512` PNG (32-bit, no alpha transparency — `store-assets/icon-512.png`)
 - [x] **Feature Graphic:** `1024 × 500` PNG (`store-assets/feature-graphic.png` — OLED `#0F1115` Option A + PulseBalance lime emblem + tagline)

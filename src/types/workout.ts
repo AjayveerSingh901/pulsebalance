@@ -17,8 +17,34 @@ export type WeightUnit = 'kg' | 'lbs';
 export type DistanceUnit = 'km' | 'miles';
 export type AppThemeMode = 'dark' | 'light';
 export type AthleteStyle = 'male' | 'female';
+export type GenderOption = 'male' | 'female' | 'prefer_not_to_say';
+export type HeightUnit = 'cm' | 'ft_in';
+export type DietType =
+  | 'non_veg'
+  | 'veg'
+  | 'eggetarian'
+  | 'vegan'
+  | 'jain'
+  | 'high_protein'
+  | 'prefer_not_to_say';
 export type DifficultyLevel = 'beginner' | 'intermediate' | 'all';
 export type EffortLevel = 'easy' | 'moderate' | 'hard';
+
+export const GENDER_LABELS: Record<GenderOption, string> = {
+  male: 'Male',
+  female: 'Female',
+  prefer_not_to_say: 'Prefer not to say',
+};
+
+export const DIET_LABELS: Record<DietType, string> = {
+  non_veg: 'Non-Vegetarian',
+  veg: 'Vegetarian',
+  eggetarian: 'Eggetarian',
+  vegan: 'Vegan',
+  jain: 'Jain',
+  high_protein: 'High-Protein',
+  prefer_not_to_say: 'Prefer not to say',
+};
 
 export const CATEGORY_TO_PILLAR: Record<Category9, Pillar4> = {
   gym: 'strength',
@@ -61,6 +87,14 @@ export interface UserSettings {
   keepAwakeEnabled: boolean;
   theme: AppThemeMode;
   athleteStyle: AthleteStyle;
+  displayName: string;
+  gender: GenderOption | null;
+  dateOfBirth: string | null;
+  heightCm: number | null;
+  heightUnit: HeightUnit;
+  currentWeightKg: number | null;
+  targetWeightKg: number | null;
+  dietType: DietType | null;
   onboardingDone: boolean;
   favoriteCategories: Category9[];
   lastBackupAt: number | null;

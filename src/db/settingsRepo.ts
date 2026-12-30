@@ -1,10 +1,24 @@
 import { ensureDefaultSettings, getDb } from '@/db/client';
 import {
+  isValidDietType,
+  isValidGender,
+  isValidHeightUnit,
+  MAX_HEIGHT_CM,
+  MAX_WEIGHT_KG,
+  MIN_HEIGHT_CM,
+  MIN_WEIGHT_KG,
+  sanitizeDisplayName,
+  validateDobIso,
+} from '@/services/profileService';
+import {
   CATEGORY_TO_PILLAR,
   type AppThemeMode,
   type AthleteStyle,
   type Category9,
+  type DietType,
   type DistanceUnit,
+  type GenderOption,
+  type HeightUnit,
   type UserSettings,
   type WeightUnit,
 } from '@/types/workout';
@@ -20,10 +34,32 @@ interface SettingsRow {
   keep_awake_enabled: number;
   theme: AppThemeMode;
   athlete_style?: string | null;
+  display_name?: string | null;
+  gender?: string | null;
+  date_of_birth?: string | null;
+  height_cm?: number | null;
+  height_unit?: string | null;
+  current_weight_kg?: number | null;
+  target_weight_kg?: number | null;
+  diet_type?: string | null;
   onboarding_done: number;
   favorite_categories_json: string;
   last_backup_at: number | null;
   updated_at: number;
+}
+
+function toBoundedNullable(
+  val: number | null | undefined,
+  min: number,
+  max: number
+): number | null {
+  if (typeof val !== 'number' || !Number.isFinite(val)) {
+    return null;
+  }
+  if (val < min || val > max) {
+    return null;
+  }
+  return Math.round(val * 100) / 100;
 }
 
 function parseFavoriteCategories(raw: string): Category9[] {
@@ -52,6 +88,30 @@ function mapRow(row: SettingsRow): UserSettings {
     keepAwakeEnabled: row.keep_awake_enabled === 1,
     theme: row.theme,
     athleteStyle: row.athlete_style === 'female' ? 'female' : 'male',
+    displayName:
+      typeof row.display_name === 'string'
+        ? sanitizeDisplayName(row.display_name)
+        : '',
+    gender: isValidGender(row.gender) ? row.gender : null,
+    dateOfBirth:
+      typeof row.date_of_birth === 'string' &&
+      validateDobIso(row.date_of_birth).valid &&
+      row.date_of_birth.length > 0
+        ? row.date_of_birth
+        : null,
+    heightCm: toBoundedNullable(row.height_cm, MIN_HEIGHT_CM, MAX_HEIGHT_CM),
+    heightUnit: isValidHeightUnit(row.height_unit) ? row.height_unit : 'cm',
+    currentWeightKg: toBoundedNullable(
+      row.current_weight_kg,
+      MIN_WEIGHT_KG,
+      MAX_WEIGHT_KG
+    ),
+    targetWeightKg: toBoundedNullable(
+      row.target_weight_kg,
+      MIN_WEIGHT_KG,
+      MAX_WEIGHT_KG
+    ),
+    dietType: isValidDietType(row.diet_type) ? row.diet_type : null,
     onboardingDone: row.onboarding_done === 1,
     favoriteCategories: parseFavoriteCategories(row.favorite_categories_json),
     lastBackupAt:
@@ -122,10 +182,59 @@ export async function updateSettings(patch: SettingsPatch): Promise<UserSettings
           : 'male'
         : current.athleteStyle;
 
+    const nextDisplayName =
+      patch.displayName !== undefined
+        ? sanitizeDisplayName(patch.displayName)
+        : current.displayName;
+    const nextGender: GenderOption | null =
+      patch.gender === undefined
+        ? current.gender
+        : isValidGender(patch.gender)
+          ? patch.gender
+          : null;
+    const nextDob: string | null =
+      patch.dateOfBirth === undefined
+        ? current.dateOfBirth
+        : patch.dateOfBirth && validateDobIso(patch.dateOfBirth).valid
+          ? patch.dateOfBirth
+          : null;
+    const nextHeightCm =
+      patch.heightCm === undefined
+        ? current.heightCm
+        : toBoundedNullable(patch.heightCm, MIN_HEIGHT_CM, MAX_HEIGHT_CM);
+    const nextHeightUnit: HeightUnit =
+      patch.heightUnit === undefined
+        ? current.heightUnit
+        : isValidHeightUnit(patch.heightUnit)
+          ? patch.heightUnit
+          : current.heightUnit;
+    const nextCurrentWeightKg =
+      patch.currentWeightKg === undefined
+        ? current.currentWeightKg
+        : toBoundedNullable(patch.currentWeightKg, MIN_WEIGHT_KG, MAX_WEIGHT_KG);
+    const nextTargetWeightKg =
+      patch.targetWeightKg === undefined
+        ? current.targetWeightKg
+        : toBoundedNullable(patch.targetWeightKg, MIN_WEIGHT_KG, MAX_WEIGHT_KG);
+    const nextDietType: DietType | null =
+      patch.dietType === undefined
+        ? current.dietType
+        : isValidDietType(patch.dietType)
+          ? patch.dietType
+          : null;
+
     updated = {
       ...current,
       ...patch,
       athleteStyle: nextAthleteStyle,
+      displayName: nextDisplayName,
+      gender: nextGender,
+      dateOfBirth: nextDob,
+      heightCm: nextHeightCm,
+      heightUnit: nextHeightUnit,
+      currentWeightKg: nextCurrentWeightKg,
+      targetWeightKg: nextTargetWeightKg,
+      dietType: nextDietType,
       weeklyGoal: Math.min(7, Math.max(1, Math.round(rawGoal))),
       defaultRestSec: Math.min(600, Math.max(0, Math.round(rawRest))),
       lastBackupAt: nextLastBackup,
@@ -144,6 +253,14 @@ export async function updateSettings(patch: SettingsPatch): Promise<UserSettings
         keep_awake_enabled = ?,
         theme = ?,
         athlete_style = ?,
+        display_name = ?,
+        gender = ?,
+        date_of_birth = ?,
+        height_cm = ?,
+        height_unit = ?,
+        current_weight_kg = ?,
+        target_weight_kg = ?,
+        diet_type = ?,
         onboarding_done = ?,
         favorite_categories_json = ?,
         last_backup_at = ?,
@@ -159,6 +276,14 @@ export async function updateSettings(patch: SettingsPatch): Promise<UserSettings
         updated.keepAwakeEnabled ? 1 : 0,
         updated.theme,
         updated.athleteStyle,
+        updated.displayName,
+        updated.gender,
+        updated.dateOfBirth,
+        updated.heightCm,
+        updated.heightUnit,
+        updated.currentWeightKg,
+        updated.targetWeightKg,
+        updated.dietType,
         updated.onboardingDone ? 1 : 0,
         JSON.stringify(updated.favoriteCategories),
         updated.lastBackupAt,

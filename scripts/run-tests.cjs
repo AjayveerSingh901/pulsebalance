@@ -37,6 +37,7 @@ function run() {
         path.join(repoRoot, 'src', 'types', 'workout.ts'),
         path.join(repoRoot, 'src', 'utils', 'id.ts'),
         path.join(repoRoot, 'src', 'services', 'unitConverter.ts'),
+        path.join(repoRoot, 'src', 'services', 'profileService.ts'),
         path.join(repoRoot, 'src', 'services', 'streakService.ts'),
         path.join(repoRoot, 'src', 'services', 'chartService.ts'),
         path.join(repoRoot, 'src', 'services', 'suggestionEngine.ts'),

@@ -48,6 +48,12 @@ import {
   buildWeeklyMinutesSeries,
 } from '@/services/chartService';
 import {
+  formatHeight,
+  formatWeightGoalDelta,
+  formatWeightShort,
+  hasBodyGoalData,
+} from '@/services/profileService';
+import {
   calculateWeeklyStreak,
   toLocalDateKey,
 } from '@/services/streakService';
@@ -58,6 +64,7 @@ import {
 } from '@/services/unitConverter';
 import {
   CATEGORY_LABELS,
+  DIET_LABELS,
   type Pillar4,
   type WorkoutSession,
 } from '@/types/workout';
@@ -321,6 +328,8 @@ export default function ProgressScreen() {
     stats.totalWorkouts >= 5 &&
     (settings.lastBackupAt === null || nowMs - settings.lastBackupAt >= THIRTY_DAYS_MS);
 
+  const showBodyGoalCard = hasBodyGoalData(settings);
+
   return (
     <ScreenContainer>
       <View>
@@ -460,6 +469,78 @@ export default function ProgressScreen() {
               })}
             </View>
           </SurfaceCard>
+
+          {/* Optional Body & Goal Snapshot (hidden when empty; zero BMI) */}
+          {showBodyGoalCard ? (
+            <SurfaceCard style={styles.bodyGoalCard}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
+                  Body &amp; Goal
+                </Text>
+                <Pressable
+                  onPress={() => router.push('/settings')}
+                  hitSlop={8}
+                  style={styles.bodyGoalEditBtn}>
+                  <Text style={[styles.bodyGoalEditText, { color: theme.primary }]}>
+                    Edit
+                  </Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.bodyGoalStatsRow}>
+                {settings.heightCm !== null ? (
+                  <View style={styles.bodyGoalChip}>
+                    <Text style={[styles.bodyGoalLabel, { color: theme.onSurfaceVariant }]}>
+                      Height
+                    </Text>
+                    <Text style={[styles.bodyGoalValue, { color: theme.onSurface }]}>
+                      {formatHeight(settings.heightCm, settings.heightUnit)}
+                    </Text>
+                  </View>
+                ) : null}
+                {settings.currentWeightKg !== null ? (
+                  <View style={styles.bodyGoalChip}>
+                    <Text style={[styles.bodyGoalLabel, { color: theme.onSurfaceVariant }]}>
+                      Current
+                    </Text>
+                    <Text style={[styles.bodyGoalValue, { color: theme.onSurface }]}>
+                      {formatWeightShort(settings.currentWeightKg, settings.weightUnit)}
+                    </Text>
+                  </View>
+                ) : null}
+                {settings.targetWeightKg !== null ? (
+                  <View style={styles.bodyGoalChip}>
+                    <Text style={[styles.bodyGoalLabel, { color: theme.onSurfaceVariant }]}>
+                      Target
+                    </Text>
+                    <Text style={[styles.bodyGoalValue, { color: theme.onSurface }]}>
+                      {formatWeightShort(settings.targetWeightKg, settings.weightUnit)}
+                    </Text>
+                  </View>
+                ) : null}
+                {settings.dietType && settings.dietType !== 'prefer_not_to_say' ? (
+                  <View style={styles.bodyGoalChip}>
+                    <Text style={[styles.bodyGoalLabel, { color: theme.onSurfaceVariant }]}>
+                      Diet
+                    </Text>
+                    <Text style={[styles.bodyGoalValue, { color: theme.onSurface }]}>
+                      {DIET_LABELS[settings.dietType]}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              {settings.currentWeightKg !== null && settings.targetWeightKg !== null ? (
+                <Text style={[styles.bodyGoalDelta, { color: theme.primary }]}>
+                  {formatWeightGoalDelta(
+                    settings.currentWeightKg,
+                    settings.targetWeightKg,
+                    settings.weightUnit
+                  )}
+                </Text>
+              ) : null}
+            </SurfaceCard>
+          ) : null}
 
           {/* 2x2 All-Time Stats Grid */}
           <View style={styles.statsGrid}>
@@ -1213,5 +1294,39 @@ const styles = StyleSheet.create({
   backupBannerLaterText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: FontSizes.labelMd,
+  },
+  bodyGoalCard: {
+    gap: 12,
+  },
+  bodyGoalEditBtn: {
+    minHeight: 32,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  bodyGoalEditText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelMd,
+  },
+  bodyGoalStatsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 20,
+    rowGap: 12,
+  },
+  bodyGoalChip: {
+    gap: 2,
+    minWidth: 72,
+  },
+  bodyGoalLabel: {
+    fontFamily: Fonts.body,
+    fontSize: FontSizes.labelSm,
+  },
+  bodyGoalValue: {
+    fontFamily: Fonts.monoBold,
+    fontSize: FontSizes.titleSm,
+  },
+  bodyGoalDelta: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.bodySm,
   },
 });
