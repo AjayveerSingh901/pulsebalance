@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Check, ChevronDown, X } from 'lucide-react-native';
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Fonts, FontSizes, Radii, TouchTargets } from '@/constants/theme';
@@ -345,7 +347,14 @@ export function AboutYouFields({
         </View>
         <View style={styles.dobRow}>
           <View style={styles.dobColSmall}>
-            <Text style={[styles.miniLabel, { color: theme.onSurfaceVariant }]}>Day</Text>
+            <Text
+              style={[
+                styles.miniLabel,
+                styles.labelCenter,
+                { color: theme.onSurfaceVariant },
+              ]}>
+              Day
+            </Text>
             <TextInput
               value={draft.dobDay}
               onChangeText={(t) => onChange({ dobDay: sanitizeDigits(t, 2) })}
@@ -365,7 +374,14 @@ export function AboutYouFields({
             />
           </View>
           <View style={styles.dobColSmall}>
-            <Text style={[styles.miniLabel, { color: theme.onSurfaceVariant }]}>Month</Text>
+            <Text
+              style={[
+                styles.miniLabel,
+                styles.labelCenter,
+                { color: theme.onSurfaceVariant },
+              ]}>
+              Month
+            </Text>
             <TextInput
               value={draft.dobMonth}
               onChangeText={(t) => onChange({ dobMonth: sanitizeDigits(t, 2) })}
@@ -385,7 +401,14 @@ export function AboutYouFields({
             />
           </View>
           <View style={styles.dobColYear}>
-            <Text style={[styles.miniLabel, { color: theme.onSurfaceVariant }]}>Year</Text>
+            <Text
+              style={[
+                styles.miniLabel,
+                styles.labelCenter,
+                { color: theme.onSurfaceVariant },
+              ]}>
+              Year
+            </Text>
             <TextInput
               value={draft.dobYear}
               onChangeText={(t) => onChange({ dobYear: sanitizeDigits(t, 4) })}
@@ -427,6 +450,7 @@ export function BodyGoalsFields({
   showErrors = false,
 }: BodyGoalsFieldsProps) {
   const theme = useTheme();
+  const [dietMenuOpen, setDietMenuOpen] = useState(false);
   const hCheck = parseHeightDraftToCm(draft);
   const cwCheck = parseWeightDraftToKg(draft.currentWeightText, draft.weightUnit, 'current weight');
   const twCheck = parseWeightDraftToKg(draft.targetWeightText, draft.weightUnit, 'target weight');
@@ -590,33 +614,126 @@ export function BodyGoalsFields({
 
       <View style={styles.fieldBlock}>
         <Text style={[styles.label, { color: theme.onSurface }]}>Diet Type (Optional)</Text>
-        <View style={styles.chipWrap}>
-          {DIET_LIST.map((diet) => {
-            const active = draft.dietType === diet;
-            return (
-              <Pressable
-                key={diet}
-                onPress={() =>
-                  onChangeDraft({ ...draft, dietType: active ? null : diet })
-                }
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Select diet type"
+          onPress={() => setDietMenuOpen(true)}
+          style={({ pressed }) => [
+            styles.selectBox,
+            {
+              backgroundColor: theme.surfaceContainerHigh,
+              borderColor: dietMenuOpen ? theme.primary : theme.outlineVariant,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}>
+          <Text
+            style={[
+              styles.selectText,
+              {
+                color: draft.dietType ? theme.onSurface : theme.onSurfaceVariant,
+              },
+            ]}
+            numberOfLines={1}>
+            {draft.dietType ? DIET_LABELS[draft.dietType] : 'Select diet type'}
+          </Text>
+          <ChevronDown color={theme.onSurfaceVariant} size={20} />
+        </Pressable>
+
+        <Modal
+          visible={dietMenuOpen}
+          transparent
+          animationType="fade"
+          statusBarTranslucent
+          onRequestClose={() => setDietMenuOpen(false)}>
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setDietMenuOpen(false)}>
+            <Pressable
+              style={[
+                styles.modalCard,
+                {
+                  backgroundColor: theme.surfaceContainer,
+                  borderColor: theme.outlineVariant,
+                },
+              ]}
+              onPress={() => {}}>
+              <View
                 style={[
-                  styles.chip,
-                  {
-                    backgroundColor: active ? theme.primary : theme.surfaceContainerHigh,
-                    borderColor: active ? theme.primary : theme.outlineVariant,
-                  },
+                  styles.modalHeader,
+                  { borderBottomColor: theme.outlineVariant },
                 ]}>
-                <Text
-                  style={[
-                    styles.chipText,
-                    { color: active ? theme.onPrimary : theme.onSurface },
-                  ]}>
-                  {DIET_LABELS[diet]}
+                <Text style={[styles.modalTitle, { color: theme.onSurface }]}>
+                  Select Diet Type
                 </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                <Pressable
+                  accessibilityLabel="Close diet menu"
+                  hitSlop={10}
+                  onPress={() => setDietMenuOpen(false)}
+                  style={styles.modalCloseBtn}>
+                  <X color={theme.onSurfaceVariant} size={20} />
+                </Pressable>
+              </View>
+
+              <View style={styles.modalList}>
+                {DIET_LIST.map((diet) => {
+                  const active = draft.dietType === diet;
+                  return (
+                    <Pressable
+                      key={diet}
+                      onPress={() => {
+                        onChangeDraft({ ...draft, dietType: diet });
+                        setDietMenuOpen(false);
+                      }}
+                      style={({ pressed }) => [
+                        styles.modalOption,
+                        {
+                          backgroundColor: active
+                            ? theme.primaryContainer
+                            : pressed
+                              ? theme.surfaceContainerHigh
+                              : 'transparent',
+                        },
+                      ]}>
+                      <Text
+                        style={[
+                          styles.modalOptionText,
+                          {
+                            color: active ? theme.primary : theme.onSurface,
+                          },
+                        ]}>
+                        {DIET_LABELS[diet]}
+                      </Text>
+                      {active ? <Check color={theme.primary} size={18} /> : null}
+                    </Pressable>
+                  );
+                })}
+
+                {draft.dietType !== null ? (
+                  <Pressable
+                    onPress={() => {
+                      onChangeDraft({ ...draft, dietType: null });
+                      setDietMenuOpen(false);
+                    }}
+                    style={({ pressed }) => [
+                      styles.modalClearOption,
+                      {
+                        borderTopColor: theme.outlineVariant,
+                        opacity: pressed ? 0.7 : 1,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.modalClearText,
+                        { color: theme.onSurfaceVariant },
+                      ]}>
+                      Clear selection
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </Pressable>
+          </Pressable>
+        </Modal>
       </View>
     </View>
   );
@@ -647,6 +764,81 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontSize: FontSizes.labelSm,
     marginBottom: 4,
+  },
+  labelCenter: {
+    textAlign: 'center',
+  },
+  selectBox: {
+    minHeight: TouchTargets.minTap,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  selectText: {
+    flex: 1,
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.bodyMd,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  modalCard: {
+    borderRadius: Radii.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  modalTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.titleMd,
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalList: {
+    padding: 8,
+    gap: 2,
+  },
+  modalOption: {
+    minHeight: 46,
+    borderRadius: Radii.md,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalOptionText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.bodyMd,
+  },
+  modalClearOption: {
+    minHeight: 44,
+    marginTop: 4,
+    paddingTop: 4,
+    borderTopWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalClearText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: FontSizes.labelMd,
   },
   input: {
     minHeight: TouchTargets.minTap,
