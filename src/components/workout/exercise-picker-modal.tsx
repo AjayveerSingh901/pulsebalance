@@ -14,6 +14,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ExerciseThumbnail } from '@/components/workout/exercise-demo-modal';
+import {
+  EXERCISE_COLLECTIONS,
+  getCollectionsForExercise,
+  type ExerciseCollectionKey,
+} from '@/constants/exerciseCollections';
 import {
   Fonts,
   FontSizes,
@@ -24,7 +30,9 @@ import {
 } from '@/constants/theme';
 import { createCustomExercise, listExercises } from '@/db/programRepo';
 import { usePillarColors, useTheme } from '@/hooks/use-theme';
-import { type EngineType, type Exercise, type Pillar4 } from '@/types/workout';
+import { type EngineType, type Exercise } from '@/types/workout';
+
+type PickerFilterKey = 'all' | 'cardio_sports' | ExerciseCollectionKey;
 
 interface ExercisePickerModalProps {
   visible: boolean;
@@ -44,19 +52,32 @@ export function ExercisePickerModal({
   const theme = useTheme();
   const pillars = usePillarColors();
 
-  const pillarChips: { key: 'all' | Pillar4; label: string; color?: string }[] = [
+  const filterChips: {
+    key: PickerFilterKey;
+    label: string;
+    color?: string;
+    pillar?: PillarKey;
+  }[] = [
     { key: 'all', label: 'All' },
-    { key: 'strength', label: 'Strength', color: pillars.strength.color },
-    { key: 'cardio', label: 'Cardio', color: pillars.cardio.color },
-    { key: 'mobility', label: 'Mobility', color: pillars.mobility.color },
-    { key: 'sports', label: 'Sports', color: pillars.sports.color },
+    ...EXERCISE_COLLECTIONS.map((col) => ({
+      key: col.key as PickerFilterKey,
+      label: col.label,
+      color: pillars[col.pillar].color,
+      pillar: col.pillar,
+    })),
+    {
+      key: 'cardio_sports',
+      label: 'Cardio & Sports',
+      color: pillars.cardio.color,
+      pillar: 'cardio',
+    },
   ];
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [pillarFilter, setPillarFilter] = useState<'all' | Pillar4>('all');
+  const [collectionFilter, setCollectionFilter] = useState<PickerFilterKey>('all');
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
@@ -90,18 +111,26 @@ export function ExercisePickerModal({
   const filtered = useMemo(() => {
     const q = trimmedSearch.toLowerCase();
     return exercises.filter((ex) => {
-      if (pillarFilter !== 'all' && ex.pillar4 !== pillarFilter) {
-        return false;
+      if (collectionFilter === 'cardio_sports') {
+        if (ex.pillar4 !== 'cardio' && ex.pillar4 !== 'sports') {
+          return false;
+        }
+      } else if (collectionFilter !== 'all') {
+        const cols = getCollectionsForExercise(ex.id);
+        if (!cols.includes(collectionFilter)) {
+          return false;
+        }
       }
       if (!q) {
         return true;
       }
       return (
         ex.name.toLowerCase().includes(q) ||
-        ex.equipment.toLowerCase().includes(q)
+        ex.equipment.toLowerCase().includes(q) ||
+        ex.formCue.toLowerCase().includes(q)
       );
     });
-  }, [exercises, pillarFilter, trimmedSearch]);
+  }, [exercises, collectionFilter, trimmedSearch]);
 
   const hasExactMatch = useMemo(() => {
     if (trimmedSearch.length < 2) {
@@ -113,7 +142,7 @@ export function ExercisePickerModal({
 
   const handleClose = useCallback(() => {
     setSearch('');
-    setPillarFilter('all');
+    setCollectionFilter('all');
     onClose();
   }, [onClose]);
 
@@ -123,8 +152,14 @@ export function ExercisePickerModal({
     }
     setCreating(true);
     try {
+      const matchedCol =
+        collectionFilter === 'all' || collectionFilter === 'cardio_sports'
+          ? undefined
+          : EXERCISE_COLLECTIONS.find((c) => c.key === collectionFilter);
       const targetPillar: PillarKey =
-        pillarFilter === 'all' ? 'strength' : pillarFilter;
+        collectionFilter === 'cardio_sports'
+          ? 'cardio'
+          : matchedCol?.pillar ?? 'strength';
       const targetCategory =
         targetPillar === 'cardio'
           ? 'cardio'
@@ -144,7 +179,7 @@ export function ExercisePickerModal({
       });
       setExercises((prev) => [created, ...prev]);
       setSearch('');
-      setPillarFilter('all');
+      setCollectionFilter('all');
       onSelect(created);
       onClose();
     } catch (err) {
@@ -197,7 +232,10 @@ export function ExercisePickerModal({
               style={[styles.searchInput, { color: theme.onSurface }]}
             />
             {search.length > 0 ? (
-              <Pressable onPress={() => setSearch('')} hitSlop={8}>
+              <Pressable
+                onPress={() => setSearch('')}
+                accessibilityLabel="Clear Search"
+                hitSlop={8}>
                 <X color={theme.onSurfaceVariant} size={16} />
               </Pressable>
             ) : null}
@@ -209,12 +247,12 @@ export function ExercisePickerModal({
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.chipRow}>
-            {pillarChips.map((chip) => {
-              const active = pillarFilter === chip.key;
+            {filterChips.map((chip) => {
+              const active = collectionFilter === chip.key;
               return (
                 <Pressable
                   key={chip.key}
-                  onPress={() => setPillarFilter(chip.key)}
+                  onPress={() => setCollectionFilter(chip.key)}
                   style={[
                     styles.chip,
                     {
@@ -285,7 +323,11 @@ export function ExercisePickerModal({
             ListEmptyComponent={
               loaded && !error ? (
                 <Text style={[styles.emptyText, { color: theme.onSurfaceVariant }]}>
-                  No exercises match &quot;{trimmedSearch || pillarFilter}&quot;. Type a name above to create a custom exercise.
+                  No exercises match &quot;
+                  {trimmedSearch ||
+                    filterChips.find((c) => c.key === collectionFilter)?.label ||
+                    collectionFilter}
+                  &quot;. Type a name above to create a custom exercise.
                 </Text>
               ) : undefined
             }
@@ -295,7 +337,7 @@ export function ExercisePickerModal({
                 <Pressable
                   onPress={() => {
                     setSearch('');
-                    setPillarFilter('all');
+                    setCollectionFilter('all');
                     onSelect(ex);
                     onClose();
                   }}
@@ -307,22 +349,31 @@ export function ExercisePickerModal({
                       opacity: pressed ? 0.8 : 1,
                     },
                   ]}>
-                  <View style={styles.itemTop}>
-                    <View style={[styles.dot, { backgroundColor: p.color }]} />
-                    <Text style={[styles.itemName, { color: theme.onSurface }]}>
-                      {ex.name}
-                    </Text>
-                    <Text style={[styles.itemEquip, { color: theme.onSurfaceVariant }]}>
-                      {ex.equipment}
-                    </Text>
+                  <View style={styles.itemRowInner}>
+                    <ExerciseThumbnail exerciseId={ex.id} width={68} />
+                    <View style={styles.itemBody}>
+                      <View style={styles.itemTop}>
+                        <View style={[styles.dot, { backgroundColor: p.color }]} />
+                        <Text
+                          style={[styles.itemName, { color: theme.onSurface }]}
+                          numberOfLines={1}>
+                          {ex.name}
+                        </Text>
+                      </View>
+                      <Text
+                        style={[styles.itemEquip, { color: theme.onSurfaceVariant }]}
+                        numberOfLines={1}>
+                        {ex.equipment}
+                      </Text>
+                      {ex.formCue ? (
+                        <Text
+                          style={[styles.itemCue, { color: theme.onSurfaceVariant }]}
+                          numberOfLines={1}>
+                          {ex.formCue}
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
-                  {ex.formCue ? (
-                    <Text
-                      style={[styles.itemCue, { color: theme.onSurfaceVariant }]}
-                      numberOfLines={1}>
-                      {ex.formCue}
-                    </Text>
-                  ) : null}
                 </Pressable>
               );
             }}
@@ -426,10 +477,18 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.bodyMd,
   },
   itemRow: {
-    padding: 12,
+    padding: 10,
     borderRadius: Radii.md,
     borderWidth: 1,
-    gap: 4,
+  },
+  itemRowInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  itemBody: {
+    flex: 1,
+    gap: 2,
   },
   itemTop: {
     flexDirection: 'row',

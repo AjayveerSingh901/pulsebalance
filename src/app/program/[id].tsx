@@ -1,6 +1,6 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Copy, Play, Trash2 } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { ArrowLeft, Copy, Pencil, Play, Trash2 } from 'lucide-react-native';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -65,6 +65,7 @@ export default function ProgramPreviewScreen() {
   const [mutating, setMutating] = useState(false);
   const [demoInfo, setDemoInfo] = useState<ExerciseDemoInfo | null>(null);
   const startLockRef = useRef(false);
+  const saveCopyLockRef = useRef(false);
   const [confirmState, setConfirmState] = useState<{
     title: string;
     message: string;
@@ -76,48 +77,50 @@ export default function ProgramPreviewScreen() {
 
   const loading = Boolean(programId) && loadedId !== programId;
 
-  useEffect(() => {
-    let active = true;
-    void reloadTick;
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void reloadTick;
 
-    if (!programId) {
+      if (!programId) {
+        return () => {
+          active = false;
+        };
+      }
+
+      getProgramWithItems(programId)
+        .then((loaded) => {
+          if (!active) {
+            return;
+          }
+          setLoadedId(programId);
+          if (!loaded) {
+            setProgram(null);
+            setLoadError('This routine could not be found.');
+          } else {
+            setProgram(loaded);
+            setLoadError(null);
+          }
+        })
+        .catch((err) => {
+          if (!active) {
+            return;
+          }
+          setLoadedId(programId);
+          setProgram(null);
+          setLoadError(err instanceof Error ? err.message : 'Unable to load routine.');
+        });
+
       return () => {
         active = false;
       };
-    }
-
-    getProgramWithItems(programId)
-      .then((loaded) => {
-        if (!active) {
-          return;
-        }
-        setLoadedId(programId);
-        if (!loaded) {
-          setProgram(null);
-          setLoadError('This routine could not be found.');
-        } else {
-          setProgram(loaded);
-          setLoadError(null);
-        }
-      })
-      .catch((err) => {
-        if (!active) {
-          return;
-        }
-        setLoadedId(programId);
-        setProgram(null);
-        setLoadError(err instanceof Error ? err.message : 'Unable to load routine.');
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [programId, reloadTick]);
+    }, [programId, reloadTick])
+  );
 
   const effectiveError = !programId ? 'Missing routine ID.' : loadError;
 
   const handleSaveCopy = useCallback(async () => {
-    if (!program || mutating) {
+    if (!program || mutating || saveCopyLockRef.current) {
       return;
     }
     if (program.items.length === 0) {
@@ -128,6 +131,7 @@ export default function ProgramPreviewScreen() {
       return;
     }
 
+    saveCopyLockRef.current = true;
     setMutating(true);
     try {
       const baseTitle = program.title.replace(/ \(Custom\)$/i, '');
@@ -152,12 +156,15 @@ export default function ProgramPreviewScreen() {
 
       setConfirmState({
         title: 'Saved to My Templates',
-        message: `"${created.title}" is now saved under My Templates in Activities.`,
-        confirmLabel: 'View Copy',
-        cancelLabel: 'OK',
+        message: `"${created.title}" is now saved under My Templates. Open it in the editor to customize sets, reps, timers, or moves.`,
+        confirmLabel: 'Edit Copy',
+        cancelLabel: 'Later',
         onConfirm: () => {
           setConfirmState(null);
-          router.replace({ pathname: '/program/[id]', params: { id: created.id } });
+          router.replace({
+            pathname: '/builder',
+            params: { editId: created.id, fromCopy: '1' },
+          });
         },
       });
     } catch (err) {
@@ -166,6 +173,7 @@ export default function ProgramPreviewScreen() {
         err instanceof Error ? err.message : 'Failed to create custom template.'
       );
     } finally {
+      saveCopyLockRef.current = false;
       setMutating(false);
     }
   }, [program, mutating, router]);
@@ -282,11 +290,26 @@ export default function ProgramPreviewScreen() {
 
         <View style={styles.topBarRight}>
           {program?.isCustom ? (
-            <View style={[styles.customPill, { backgroundColor: theme.primaryContainer }]}>
-              <Text style={[styles.customPillText, { color: theme.onPrimaryContainer }]}>
-                Custom
+            <Pressable
+              disabled={mutating}
+              hitSlop={6}
+              onPress={() =>
+                router.push({ pathname: '/builder', params: { editId: program.id } })
+              }
+              accessibilityLabel="Edit Template"
+              style={({ pressed }) => [
+                styles.editTopBtn,
+                {
+                  backgroundColor: theme.surfaceContainer,
+                  borderColor: theme.primary,
+                  opacity: pressed || mutating ? 0.72 : 1,
+                },
+              ]}>
+              <Pencil color={theme.primary} size={14} />
+              <Text style={[styles.editTopBtnText, { color: theme.primary }]}>
+                Edit
               </Text>
-            </View>
+            </Pressable>
           ) : null}
         </View>
       </View>
@@ -343,11 +366,28 @@ export default function ProgramPreviewScreen() {
             {/* Hero Overview */}
             <SurfaceCard>
               <View style={styles.badgeRow}>
-                <View style={[styles.badge, { backgroundColor: pillar.container }]}>
-                  <View style={[styles.dot, { backgroundColor: pillar.color }]} />
-                  <Text style={[styles.badgeText, { color: pillar.onContainer }]}>
-                    {CATEGORY_LABELS[program.category9]}
-                  </Text>
+                <View style={styles.heroBadgeGroup}>
+                  <View style={[styles.badge, { backgroundColor: pillar.container }]}>
+                    <View style={[styles.dot, { backgroundColor: pillar.color }]} />
+                    <Text style={[styles.badgeText, { color: pillar.onContainer }]}>
+                      {CATEGORY_LABELS[program.category9]}
+                    </Text>
+                  </View>
+                  {program.isCustom ? (
+                    <View
+                      style={[
+                        styles.customPill,
+                        { backgroundColor: theme.primaryContainer },
+                      ]}>
+                      <Text
+                        style={[
+                          styles.customPillText,
+                          { color: theme.onPrimaryContainer },
+                        ]}>
+                        Custom
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
                 <View
                   style={[
@@ -554,6 +594,25 @@ const styles = StyleSheet.create({
   topBarRight: {
     minWidth: 44,
     alignItems: 'flex-end',
+  },
+  heroBadgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  editTopBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: Radii.full,
+    borderWidth: 1,
+  },
+  editTopBtnText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: FontSizes.labelMd,
   },
   customPill: {
     paddingHorizontal: 10,

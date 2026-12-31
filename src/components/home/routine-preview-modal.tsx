@@ -59,8 +59,14 @@ export function RoutinePreviewModal({
   const theme = useTheme();
   const pillars = usePillarColors();
   const insets = useSafeAreaInsets();
-  const [demoInfo, setDemoInfo] = useState<ExerciseDemoInfo | null>(null);
-  const activeDemo = visible ? demoInfo : null;
+  const [demoInfo, setDemoInfo] = useState<{
+    programId: string | null;
+    info: ExerciseDemoInfo;
+  } | null>(null);
+  const activeDemo =
+    visible && demoInfo && demoInfo.programId === (program?.id ?? null)
+      ? demoInfo.info
+      : null;
   const handleClose = () => {
     setDemoInfo(null);
     onClose();
@@ -116,7 +122,7 @@ export function RoutinePreviewModal({
             )}
 
             <Pressable
-              onPress={onClose}
+              onPress={handleClose}
               accessibilityLabel="Close Routine Preview"
               style={({ pressed }) => [
                 styles.closeBtn,
@@ -208,11 +214,14 @@ export function RoutinePreviewModal({
                         showExpandHint
                         onPress={() =>
                           setDemoInfo({
-                            exerciseId: item.exerciseId,
-                            name: item.exerciseName,
-                            equipment: item.equipment,
-                            formCue: item.formCue,
-                            note: item.notes || undefined,
+                            programId: program?.id ?? null,
+                            info: {
+                              exerciseId: item.exerciseId,
+                              name: item.exerciseName,
+                              equipment: item.equipment,
+                              formCue: item.formCue,
+                              note: item.notes || undefined,
+                            },
                           })
                         }
                       />

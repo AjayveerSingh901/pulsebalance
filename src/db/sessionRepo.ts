@@ -327,6 +327,7 @@ export async function saveCompletedSession(
            AND sl.is_completed = 1
            AND sl.is_warmup = 0
            AND ws.is_completed = 1
+           AND ws.engine_type = 'set_rep'
            AND ws.id != ?`,
         [exerciseId, sessionId]
       );
@@ -608,7 +609,9 @@ export async function recomputePrsForExercisesInTxn(
          sl.is_warmup
        FROM set_logs sl
        INNER JOIN workout_sessions ws ON ws.id = sl.session_id
-       WHERE sl.exercise_id = ? AND ws.is_completed = 1
+       WHERE sl.exercise_id = ?
+         AND ws.is_completed = 1
+         AND ws.engine_type = 'set_rep'
        ORDER BY ws.started_at ASC, ws.id ASC, sl.set_number ASC, sl.rowid ASC`,
       [exerciseId]
     );
@@ -635,7 +638,7 @@ export async function recomputePrsForExercisesInTxn(
       `UPDATE set_logs
        SET is_pr = 0
        WHERE exercise_id = ?
-         AND session_id IN (SELECT id FROM workout_sessions WHERE is_completed = 1)`,
+         AND session_id IN (SELECT id FROM workout_sessions WHERE is_completed = 1 AND engine_type = 'set_rep')`,
       [exerciseId]
     );
     for (const winningId of winningIds) {
@@ -826,7 +829,11 @@ export async function listPersonalRecords(limit = 12): Promise<PersonalRecordIte
        ws.started_at
      FROM set_logs sl
      INNER JOIN workout_sessions ws ON ws.id = sl.session_id
-     WHERE sl.is_pr = 1 AND sl.is_warmup = 0 AND sl.is_completed = 1 AND ws.is_completed = 1
+     WHERE sl.is_pr = 1
+       AND sl.is_warmup = 0
+       AND sl.is_completed = 1
+       AND ws.is_completed = 1
+       AND ws.engine_type = 'set_rep'
      ORDER BY ws.started_at DESC, sl.rowid DESC
      LIMIT ?`,
     [safeLimit]
@@ -848,7 +855,11 @@ export async function getPersonalRecordCount(): Promise<number> {
     `SELECT COUNT(*) AS cnt
      FROM set_logs sl
      INNER JOIN workout_sessions ws ON ws.id = sl.session_id
-     WHERE sl.is_pr = 1 AND sl.is_warmup = 0 AND sl.is_completed = 1 AND ws.is_completed = 1`
+     WHERE sl.is_pr = 1
+       AND sl.is_warmup = 0
+       AND sl.is_completed = 1
+       AND ws.is_completed = 1
+       AND ws.engine_type = 'set_rep'`
   );
   return row?.cnt ?? 0;
 }

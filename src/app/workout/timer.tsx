@@ -135,11 +135,13 @@ export default function GuidedTimerWorkoutScreen() {
   const silentExpiryTargetRef = useRef<number | null>(null);
   const wasBackgroundedBeforeExpiryRef = useRef<number | null>(null);
 
-  // 250ms smooth foreground tick + AppState background flush / foreground resync
+  // 250ms smooth foreground tick (active only while running) + AppState background flush / foreground resync
   useEffect(() => {
-    const interval = setInterval(() => {
-      setNowMs(Date.now());
-    }, 250);
+    const interval = isRunning
+      ? setInterval(() => {
+          setNowMs(Date.now());
+        }, 250)
+      : null;
 
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
@@ -158,11 +160,13 @@ export default function GuidedTimerWorkoutScreen() {
     });
 
     return () => {
-      clearInterval(interval);
+      if (interval !== null) {
+        clearInterval(interval);
+      }
       sub.remove();
       void flushDraftPersistence();
     };
-  }, [flushDraftPersistence]);
+  }, [flushDraftPersistence, isRunning]);
 
   const currentExerciseName = currentExercise?.name ?? '';
   const currentExerciseRestSec = currentExercise?.restSec ?? 0;
@@ -214,6 +218,9 @@ export default function GuidedTimerWorkoutScreen() {
   ]);
 
   const executeSaveWorkout = useCallback(async () => {
+    if (useWorkoutStore.getState().saving) {
+      return;
+    }
     try {
       void cancelTimerAlert('guided');
       await finishWorkout();

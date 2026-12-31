@@ -56,7 +56,7 @@ export default function WorkoutSummaryScreen() {
 
   useEffect(() => {
     let active = true;
-    listSessions({ limit: 200 })
+    listSessions()
       .then((rows) => {
         if (!active) {
           return;

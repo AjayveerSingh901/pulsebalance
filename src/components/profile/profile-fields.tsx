@@ -1,6 +1,14 @@
 import { Check, ChevronDown, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Fonts, FontSizes, Radii, TouchTargets } from '@/constants/theme';
@@ -648,15 +656,15 @@ export function BodyGoalsFields({
           <Pressable
             style={styles.modalBackdrop}
             onPress={() => setDietMenuOpen(false)}>
-            <Pressable
+            <View
+              onStartShouldSetResponder={() => true}
               style={[
                 styles.modalCard,
                 {
                   backgroundColor: theme.surfaceContainer,
                   borderColor: theme.outlineVariant,
                 },
-              ]}
-              onPress={() => {}}>
+              ]}>
               <View
                 style={[
                   styles.modalHeader,
@@ -674,7 +682,10 @@ export function BodyGoalsFields({
                 </Pressable>
               </View>
 
-              <View style={styles.modalList}>
+              <ScrollView
+                style={styles.modalScroll}
+                contentContainerStyle={styles.modalList}
+                showsVerticalScrollIndicator={false}>
                 {DIET_LIST.map((diet) => {
                   const active = draft.dietType === diet;
                   return (
@@ -730,8 +741,8 @@ export function BodyGoalsFields({
                     </Text>
                   </Pressable>
                 ) : null}
-              </View>
-            </Pressable>
+              </ScrollView>
+            </View>
           </Pressable>
         </Modal>
       </View>
@@ -790,9 +801,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   modalCard: {
+    maxHeight: '75%',
     borderRadius: Radii.lg,
     borderWidth: 1,
     overflow: 'hidden',
+  },
+  modalScroll: {
+    flexGrow: 0,
   },
   modalHeader: {
     flexDirection: 'row',

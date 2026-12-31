@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
+  KeyboardAvoidingView,
   Linking,
   Platform,
   Pressable,
@@ -455,8 +456,12 @@ export default function SettingsScreen() {
         <View style={styles.headerSpacer} />
       </View>
 
+      <KeyboardAvoidingView
+        style={styles.safe}
+        behavior="padding">
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
         {errorMsg && (
           <Text style={[styles.errorText, { color: pillars.strength.color }]}>{errorMsg}</Text>
@@ -650,6 +655,7 @@ export default function SettingsScreen() {
           <SegmentedControl
             options={WEIGHT_OPTIONS}
             value={settings.weightUnit}
+            disabled={editingProfile}
             onChange={(unit) => void applyPatch({ weightUnit: unit })}
           />
 
@@ -986,6 +992,7 @@ export default function SettingsScreen() {
           PulseBalance v{Constants.expoConfig?.version ?? '1.0.0'} • 100% Ad-Free &amp; Offline-First
         </Text>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <ConfirmModal
         visible={confirmState !== null}

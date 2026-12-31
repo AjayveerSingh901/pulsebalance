@@ -232,9 +232,22 @@ async function cancelStoredAlert(slot: TimerAlertSlot): Promise<void> {
   }
 }
 
+const slotChains: Record<TimerAlertSlot, Promise<void>> = {
+  rest: Promise.resolve(),
+  guided: Promise.resolve(),
+};
+
+function runInSlotChain(slot: TimerAlertSlot, task: () => Promise<void>): Promise<void> {
+  const next = slotChains[slot].then(task, task);
+  slotChains[slot] = next;
+  return next;
+}
+
 export async function cancelTimerAlert(slot: TimerAlertSlot): Promise<void> {
   slotGenerations[slot] += 1;
-  await cancelStoredAlert(slot);
+  await runInSlotChain(slot, async () => {
+    await cancelStoredAlert(slot);
+  });
 }
 
 export async function cancelAllTimerAlerts(): Promise<void> {
@@ -249,93 +262,95 @@ export async function scheduleTimerAlert(
   options?: { sound?: boolean; haptics?: boolean }
 ): Promise<void> {
   const gen = ++slotGenerations[slot];
-  await cancelStoredAlert(slot);
-  if (gen !== slotGenerations[slot]) {
-    return;
-  }
-  if (typeof targetEndMs !== 'number' || !Number.isFinite(targetEndMs)) {
-    return;
-  }
-  if (targetEndMs - Date.now() < 1500) {
-    return;
-  }
-  configureTimerNotifications();
-  await ensureNotificationChannels();
-  const allowed = await ensureNotificationPermission();
-  if (!allowed || gen !== slotGenerations[slot]) {
-    return;
-  }
-  const wantSound = options?.sound ?? true;
-  const wantHaptics = options?.haptics ?? true;
-  const isAndroid = Platform.OS === 'android';
-  const channelId = wantSound
-    ? wantHaptics
-      ? TIMER_CHANNEL_SOUND_ID
-      : TIMER_CHANNEL_SOUND_NOVIB_ID
-    : wantHaptics
-      ? TIMER_CHANNEL_SILENT_ID
-      : TIMER_CHANNEL_SILENT_NOVIB_ID;
-  const canUseExact = isAndroid ? await isExactAlarmPermissionGranted() : false;
-  if (gen !== slotGenerations[slot]) {
-    return;
-  }
-  const content: Notifications.NotificationContentInput = {
-    title,
-    body,
-    sound: wantSound ? 'cue_chime.wav' : false,
-    ...(isAndroid
-      ? {
-          ...(wantHaptics ? { vibrate: TIMER_VIBRATION_PATTERN } : { vibrate: [] }),
-          priority: Notifications.AndroidNotificationPriority.MAX,
-          color: '#C8F550',
-        }
-      : {}),
-  };
-  const baseTrigger: Notifications.DateTriggerInput = {
-    type: Notifications.SchedulableTriggerInputTypes.DATE,
-    date: new Date(targetEndMs),
-    ...(isAndroid ? { channelId } : {}),
-  };
+  await runInSlotChain(slot, async () => {
+    await cancelStoredAlert(slot);
+    if (gen !== slotGenerations[slot]) {
+      return;
+    }
+    if (typeof targetEndMs !== 'number' || !Number.isFinite(targetEndMs)) {
+      return;
+    }
+    if (targetEndMs - Date.now() < 1500) {
+      return;
+    }
+    configureTimerNotifications();
+    await ensureNotificationChannels();
+    const allowed = await ensureNotificationPermission();
+    if (!allowed || gen !== slotGenerations[slot]) {
+      return;
+    }
+    const wantSound = options?.sound ?? true;
+    const wantHaptics = options?.haptics ?? true;
+    const isAndroid = Platform.OS === 'android';
+    const channelId = wantSound
+      ? wantHaptics
+        ? TIMER_CHANNEL_SOUND_ID
+        : TIMER_CHANNEL_SOUND_NOVIB_ID
+      : wantHaptics
+        ? TIMER_CHANNEL_SILENT_ID
+        : TIMER_CHANNEL_SILENT_NOVIB_ID;
+    const canUseExact = isAndroid ? await isExactAlarmPermissionGranted() : false;
+    if (gen !== slotGenerations[slot]) {
+      return;
+    }
+    const content: Notifications.NotificationContentInput = {
+      title,
+      body,
+      sound: wantSound ? 'cue_chime.wav' : false,
+      ...(isAndroid
+        ? {
+            ...(wantHaptics ? { vibrate: TIMER_VIBRATION_PATTERN } : { vibrate: [] }),
+            priority: Notifications.AndroidNotificationPriority.MAX,
+            color: '#C8F550',
+          }
+        : {}),
+    };
+    const baseTrigger: Notifications.DateTriggerInput = {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: new Date(targetEndMs),
+      ...(isAndroid ? { channelId } : {}),
+    };
 
-  try {
-    const identifier = FIXED_ALERT_IDS[slot];
-    let id: string;
-    if (canUseExact) {
-      try {
-        id = await Notifications.scheduleNotificationAsync({
-          identifier,
-          content,
-          trigger: { ...baseTrigger, delivery: 'alarmClock' },
-        });
-      } catch {
-        if (gen !== slotGenerations[slot]) {
-          return;
+    try {
+      const identifier = FIXED_ALERT_IDS[slot];
+      let id: string;
+      if (canUseExact) {
+        try {
+          id = await Notifications.scheduleNotificationAsync({
+            identifier,
+            content,
+            trigger: { ...baseTrigger, delivery: 'alarmClock' },
+          });
+        } catch {
+          if (gen !== slotGenerations[slot]) {
+            return;
+          }
+          // Fallback to standard OS-scheduled alert if exact alarm is revoked/unavailable
+          id = await Notifications.scheduleNotificationAsync({
+            identifier,
+            content,
+            trigger: baseTrigger,
+          });
         }
-        // Fallback to standard OS-scheduled alert if exact alarm is revoked/unavailable
+      } else {
         id = await Notifications.scheduleNotificationAsync({
           identifier,
           content,
           trigger: baseTrigger,
         });
       }
-    } else {
-      id = await Notifications.scheduleNotificationAsync({
-        identifier,
-        content,
-        trigger: baseTrigger,
-      });
-    }
-    if (gen !== slotGenerations[slot]) {
-      // Only cancel non-fixed IDs here so a stale call never wipes a newer fixed-ID alert.
-      if (id !== identifier) {
+      if (gen !== slotGenerations[slot]) {
         await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+        if (id !== identifier) {
+          await Notifications.cancelScheduledNotificationAsync(identifier).catch(() => {});
+        }
+        return;
       }
-      return;
+      scheduledIds[slot] = id;
+    } catch {
+      // Graceful no-op if scheduling is unavailable on current host
     }
-    scheduledIds[slot] = id;
-  } catch {
-    // Graceful no-op if scheduling is unavailable on current host
-  }
+  });
 }
 
 /* -------------------------------------------------------------------------- */

@@ -185,11 +185,14 @@ export default function SessionLoggerScreen() {
     };
   }, [isSessionDraft, mode, isStopwatchRunning, settings.keepAwakeEnabled]);
 
-  // 250ms tick + AppState background flush / foreground resync
+  // 250ms tick (active only while live stopwatch is running) + AppState background flush / foreground resync
   useEffect(() => {
-    const interval = setInterval(() => {
-      setNowMs(Date.now());
-    }, 250);
+    const interval =
+      mode === 'live' && isStopwatchRunning
+        ? setInterval(() => {
+            setNowMs(Date.now());
+          }, 250)
+        : null;
 
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
@@ -200,11 +203,13 @@ export default function SessionLoggerScreen() {
     });
 
     return () => {
-      clearInterval(interval);
+      if (interval !== null) {
+        clearInterval(interval);
+      }
       sub.remove();
       void flushDraftPersistence();
     };
-  }, [flushDraftPersistence]);
+  }, [flushDraftPersistence, mode, isStopwatchRunning]);
 
   const liveElapsedMs = stopwatch
     ? getElapsedMs(stopwatch.startedAtMs, stopwatch.accumulatedMs, nowMs)
@@ -450,7 +455,7 @@ export default function SessionLoggerScreen() {
   }, [flushDraftPersistence, router]);
 
   const handleFinishSession = useCallback(async () => {
-    if (!isSessionDraft || !stopwatch || saving) {
+    if (!isSessionDraft || !stopwatch || saving || useWorkoutStore.getState().saving) {
       return;
     }
     if (mode === 'manual' && manualTotalSec <= 0) {

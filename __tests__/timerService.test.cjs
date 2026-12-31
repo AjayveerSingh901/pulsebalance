@@ -55,7 +55,7 @@ Module._load = function (request, parent, isMain) {
         return { granted: state.exactGranted };
       },
       async scheduleNotificationAsync(req) {
-        const id = `notif-${state.notifId++}`;
+        const id = req.identifier ?? `notif-${state.notifId++}`;
         if (state.deferred.length > 0) {
           await state.deferred.shift().promise;
         }
@@ -162,8 +162,8 @@ describe('timerService', () => {
     assert.deepEqual(noVib.req.content.vibrate, []);
 
     await timer.cancelAllTimerAlerts();
-    assert.ok(state.canceled.includes('notif-1'));
-    assert.ok(state.canceled.includes('notif-2'));
+    assert.ok(state.canceled.includes('pb-timer-rest'));
+    assert.ok(state.canceled.includes('pb-timer-guided'));
 
     let resolveDeferred;
     state.deferred.push({
@@ -171,12 +171,14 @@ describe('timerService', () => {
         resolveDeferred = res;
       }),
     });
+    const prevCancelCount = state.canceled.length;
     const pending = timer.scheduleTimerAlert('rest', now + 20_000, 'Old', 'Stale');
     await new Promise((r) => setTimeout(r, 10));
-    await timer.cancelTimerAlert('rest');
+    const cancelPending = timer.cancelTimerAlert('rest');
     resolveDeferred();
-    await pending;
-    assert.ok(state.canceled.includes('notif-3'));
+    await Promise.all([pending, cancelPending]);
+    assert.ok(state.canceled.length > prevCancelCount);
+    assert.equal(state.canceled[state.canceled.length - 1], 'pb-timer-rest');
 
     // When exact alarm permission is denied, falls back to standard DATE alert (no alarmClock)
     state.exactGranted = false;

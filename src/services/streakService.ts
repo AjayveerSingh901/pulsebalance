@@ -157,7 +157,7 @@ export function calculateWeeklyBalance(
     if (!s.isCompleted || !Number.isFinite(s.startedAt) || getWeekStartKey(s.startedAt) !== weekStartKey) {
       continue;
     }
-    if (!(s.pillar4 in counts)) {
+    if (!Object.prototype.hasOwnProperty.call(counts, s.pillar4)) {
       continue;
     }
     const safeDuration = Number.isFinite(s.durationSec) && s.durationSec > 0 ? s.durationSec : 0;

@@ -88,6 +88,10 @@ function RootNavigator() {
           name="settings"
           options={{ headerShown: false, animation: 'slide_from_right' }}
         />
+        <Stack.Screen
+          name="workout/summary"
+          options={{ headerShown: false, gestureEnabled: false }}
+        />
       </Stack>
     </ThemeProvider>
   );

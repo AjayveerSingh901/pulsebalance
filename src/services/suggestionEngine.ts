@@ -66,7 +66,10 @@ function summarizeRecentSessions(sessions: WorkoutSession[], nowMs: number): Rec
       latestStartedAt = s.startedAt;
       latestProgramId = s.programId;
     }
-    if (s.startedAt >= windowStartMs && s.pillar4 in windowCounts) {
+    if (
+      s.startedAt >= windowStartMs &&
+      Object.prototype.hasOwnProperty.call(windowCounts, s.pillar4)
+    ) {
       windowCounts[s.pillar4] += 1;
       totalRecent += 1;
     }

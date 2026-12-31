@@ -45,8 +45,8 @@ Track gym, strength, bodyweight, cardio, running, yoga, stretching, and sports i
   - **Engine A (Set & Rep Tracker):** Weights (`kg`/`lbs`), reps, warm-up tags (`W`), per-exercise notes, `PREV` hints, automatic PR detection, crash recovery, tap-to-zoom form diagrams, and exact lock-screen rest timers
   - **Engine B (Guided Timer):** Circular SVG countdown ring, offline form diagrams, 3-2-1 audio ticks, chimes, haptics, pause/resume/skip, and *Up Next* cues — tuned to exact routine durations
   - **Engine C (Session Logger):** Live stopwatch with lap splits, manual past-session entry, distance (`km`/`mi`), live pace, and perceived effort pills
-- **168 Offline Exercise Diagrams:** Every starter exercise (`84` total) includes crisp **Male & Female** OLED two-pose form diagrams bundled offline — switch anytime in **Settings** or **Onboarding** with a live side-by-side preview
-- **Starter Library & Custom Builder:** `84` starter exercises, `28` guided routines, custom exercises, reusable templates, one-tap **Repeat Workout**, and **Save as Template**
+- **488 Offline Exercise Diagrams:** Every starter exercise (`244` total) includes crisp **Male & Female** OLED two-pose form diagrams bundled offline (`7.71 MB` total) — switch anytime in **Settings** or **Onboarding** with a live side-by-side preview
+- **8 Body-Area Collections & Custom Builder:** `244` exercises across **Abs & Core**, **Butt & Legs**, **Arms**, **Chest**, **Back**, **Neck & Shoulder**, **Stretching**, and **Office & Desk**, `36` guided starter routines, visual Exercise Picker with thumbnails, custom exercises, full **Edit Custom Routine** & **Edit Copy**, one-tap **Repeat Workout**, and **Save as Template**
 - **Zero-Guilt Progress & Charts:** Mon–Sun weekly frequency streak, offline smart suggestions (`10m`/`25m`/`45m` × `High`/`Normal`/`Tired`), 8-week Active Minutes SVG bar chart, per-exercise strength/rep trend line chart, and cross-session PR recalculation when editing past sets
 - **Privacy First:** Local SQLite database, manual JSON export/restore, zero ads, zero analytics, zero accounts — **OLED Dark** & **Light** themes
 
@@ -59,7 +59,7 @@ Track gym, strength, bodyweight, cardio, running, yoga, stretching, and sports i
 - **Timers & Hardware:** Epoch-based zero-drift math, `expo-notifications` (`delivery: 'alarmClock'` on Android), `expo-audio`, `expo-haptics`, `expo-keep-awake`
 - **Charts & UI:** `react-native-svg`, `lucide-react-native`, OLED Charcoal (`#0F1115`) & Electric Lime (`#C8F550`) design system
 - **Backups:** `expo-file-system`, `expo-sharing`, `expo-document-picker`
-- **Testing:** Built-in zero-dependency `node:test` runner (`npm test` — `43/43` passing)
+- **Testing:** Built-in zero-dependency `node:test` runner (`npm test` — `53/53` passing)
 
 ---
 
@@ -88,7 +88,7 @@ npx expo-doctor
 - **Step `8.2`:** Privacy Policy site, Play Data Safety guide & Settings `Support & Legal` ✅
 - **Step `8.3`:** Free `v1.0.0` APK pre-launch via GitHub Releases *(verified on real Android phone)* ✅
 - **Step `8.4`:** Optional local Profile & Goals (`DB v6`, zero BMI) ✅
-- **Step `8.5`:** Curated exercise library pack + diagrams + `v1.0.0` APK refresh *(next)*
+- **Step `8.5`:** `244` exercises, `488` offline diagrams, `8` Collections, `36` routines, Edit Custom Routine (`DB v7`) & full audit fixes *(code & QA complete; APK refresh next)* ✅
 - **Step `8.6`:** Google Play Store `.aab` build & release *(upcoming)*
 - **Step `8.7`:** Apple App Store (iOS) launch *(optional future)*
 

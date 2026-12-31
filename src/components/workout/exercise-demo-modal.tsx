@@ -161,12 +161,26 @@ export function ExerciseDemoModal({ demo, onClose }: ExerciseDemoModalProps) {
             </View>
 
             <View style={styles.legendRow}>
-              <View style={styles.legendPill}>
-                <Text style={styles.legendText}>START</Text>
+              <View
+                style={[
+                  styles.legendPill,
+                  {
+                    backgroundColor: theme.surfaceContainerHigh,
+                    borderColor: theme.outlineVariant,
+                  },
+                ]}>
+                <Text style={[styles.legendText, { color: theme.primary }]}>START</Text>
               </View>
               <ArrowRight color={theme.primary} size={14} />
-              <View style={styles.legendPill}>
-                <Text style={styles.legendText}>END</Text>
+              <View
+                style={[
+                  styles.legendPill,
+                  {
+                    backgroundColor: theme.surfaceContainerHigh,
+                    borderColor: theme.outlineVariant,
+                  },
+                ]}>
+                <Text style={[styles.legendText, { color: theme.primary }]}>END</Text>
               </View>
             </View>
 
@@ -288,14 +302,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: Radii.full,
-    backgroundColor: '#1A1E26',
     borderWidth: 1,
-    borderColor: '#2F3035',
   },
   legendText: {
     fontFamily: Fonts.monoBold,
     fontSize: FontSizes.labelSm,
-    color: '#C8F550',
     letterSpacing: 0.6,
   },
   noteText: {

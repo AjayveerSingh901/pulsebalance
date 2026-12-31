@@ -48,7 +48,7 @@ export const PillarsLight: Record<PillarKey, PillarPalette> = {
   },
   cardio: {
     label: 'Cardio',
-    color: '#0284C7',
+    color: '#0369A1',
     container: '#E0F2FE',
     onContainer: '#0C4A6E',
   },
@@ -60,7 +60,7 @@ export const PillarsLight: Record<PillarKey, PillarPalette> = {
   },
   sports: {
     label: 'Sports',
-    color: '#D97706',
+    color: '#B45309',
     container: '#FEF3C7',
     onContainer: '#78350F',
   },

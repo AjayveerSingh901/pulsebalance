@@ -33,12 +33,15 @@ export function SegmentedControl<T extends string>({
           <Pressable
             key={opt.value}
             disabled={disabled}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active, disabled }}
             onPress={() => onChange(opt.value)}
             style={[
               styles.btn,
               {
                 backgroundColor: active ? theme.primary : theme.surfaceContainerHigh,
                 borderColor: active ? theme.primary : theme.outlineVariant,
+                opacity: disabled ? 0.55 : 1,
               },
             ]}>
             <Text

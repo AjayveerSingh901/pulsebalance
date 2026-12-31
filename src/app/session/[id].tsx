@@ -640,7 +640,7 @@ export default function SessionDetailScreen() {
             restSec:
               typeof restFromProg === 'number' && restFromProg >= 0
                 ? restFromProg
-                : settings.defaultRestSec,
+                : 0,
             notes: groupNote,
           });
         } else {

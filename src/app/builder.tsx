@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowDown,
   ArrowLeft,
@@ -8,11 +8,11 @@ import {
 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   BackHandler,
   Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -39,13 +39,16 @@ import {
 import {
   createCustomExercise,
   createCustomProgram,
+  getProgramWithItems,
   listExercises,
+  updateCustomProgram,
 } from '@/db/programRepo';
 import { usePillarColors, useTheme } from '@/hooks/use-theme';
 import {
   CATEGORY_LABELS,
   CATEGORY_TO_PILLAR,
   type Category9,
+  type DifficultyLevel,
   type EngineType,
   type Exercise,
 } from '@/types/workout';
@@ -88,6 +91,32 @@ interface BuilderItem {
   targetReps: number;
   workSec: number;
   restSec: number;
+  notes?: string;
+}
+
+function serializeBuilderState(
+  title: string,
+  description: string,
+  category: Category9,
+  engineType: EngineType,
+  sessionDurationMin: string,
+  items: BuilderItem[]
+): string {
+  return JSON.stringify({
+    title: title.trim(),
+    description: description.trim(),
+    category,
+    engineType,
+    sessionDurationMin,
+    items: items.map((i) => ({
+      exerciseId: i.exercise.id,
+      targetSets: i.targetSets,
+      targetReps: i.targetReps,
+      workSec: i.workSec,
+      restSec: i.restSec,
+      notes: i.notes ?? '',
+    })),
+  });
 }
 
 function parseIntClamped(raw: string, min: number, max: number, fallback: number): number {
@@ -121,6 +150,18 @@ function BuilderNumInput({
   const [focused, setFocused] = useState(false);
   const [textDraft, setTextDraft] = useState('');
 
+  useEffect(() => {
+    if (!focused) {
+      return;
+    }
+    const sub = Keyboard.addListener('keyboardDidHide', () => {
+      const committed = parseIntClamped(textDraft, min, max, fallback);
+      setFocused(false);
+      onChangeValue(committed);
+    });
+    return () => sub.remove();
+  }, [focused, textDraft, min, max, fallback, onChangeValue]);
+
   return (
     <TextInput
       value={focused ? textDraft : String(value)}
@@ -135,8 +176,8 @@ function BuilderNumInput({
         setTextDraft(cleaned);
         if (cleaned) {
           const parsed = Number(cleaned);
-          if (Number.isFinite(parsed) && parsed >= min && parsed <= max) {
-            onChangeValue(Math.round(parsed));
+          if (Number.isFinite(parsed)) {
+            onChangeValue(Math.min(max, Math.max(min, Math.round(parsed))));
           }
         }
       }}
@@ -161,6 +202,14 @@ export default function CustomTemplateBuilderScreen() {
   const pillars = usePillarColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{
+    editId?: string | string[];
+    fromCopy?: string | string[];
+  }>();
+  const editId = Array.isArray(params.editId) ? params.editId[0] : params.editId;
+  const fromCopy = Array.isArray(params.fromCopy) ? params.fromCopy[0] : params.fromCopy;
+  const isEditMode = Boolean(editId);
+  const isEditFromCopy = isEditMode && fromCopy === '1';
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -179,15 +228,108 @@ export default function CustomTemplateBuilderScreen() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<Category9>('strength');
+  const [difficulty, setDifficulty] = useState<DifficultyLevel>('all');
+  const [loadedEquipment, setLoadedEquipment] = useState<string>('None');
   const [engineType, setEngineType] = useState<EngineType>('set_rep');
   const [sessionDurationMin, setSessionDurationMin] = useState('30');
   const [items, setItems] = useState<BuilderItem[]>([]);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [discardConfirmVisible, setDiscardConfirmVisible] = useState(false);
-  const isDirty =
-    title.trim().length > 0 ||
-    description.trim().length > 0 ||
-    items.length > 0;
+  const [loadingEdit, setLoadingEdit] = useState(isEditMode);
+  const [loadEditError, setLoadEditError] = useState<string | null>(null);
+  const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!editId) {
+      return;
+    }
+    let active = true;
+    Promise.all([getProgramWithItems(editId), listExercises()])
+      .then(([prog, allExercises]) => {
+        if (!active) {
+          return;
+        }
+        if (!prog || !prog.isCustom) {
+          setLoadEditError('Only saved custom templates can be edited.');
+          setLoadingEdit(false);
+          return;
+        }
+        const exMap = new Map(allExercises.map((e) => [e.id, e]));
+        const loadedItems: BuilderItem[] = prog.items.map((item) => {
+          const found = exMap.get(item.exerciseId);
+          return {
+            rowId: createId(),
+            exercise: found ?? {
+              id: item.exerciseId,
+              name: item.exerciseName,
+              category9: prog.category9,
+              pillar4: prog.pillar4,
+              engineType: prog.engineType,
+              equipment: item.equipment,
+              formCue: item.formCue,
+              isCustom: false,
+              updatedAt: 0,
+            },
+            targetSets: item.targetSets,
+            targetReps: item.targetReps,
+            workSec: item.workSec,
+            restSec: item.restSec,
+            notes: item.notes,
+          };
+        });
+        setTitle(prog.title);
+        setDescription(prog.description);
+        setCategory(prog.category9);
+        setDifficulty(prog.difficulty);
+        setLoadedEquipment(prog.equipment || 'None');
+        setEngineType(prog.engineType);
+        setSessionDurationMin(String(prog.durationMin));
+        setItems(loadedItems);
+        setInitialSnapshot(
+          serializeBuilderState(
+            prog.title,
+            prog.description,
+            prog.category9,
+            prog.engineType,
+            String(prog.durationMin),
+            loadedItems
+          )
+        );
+        setLoadEditError(null);
+        setLoadingEdit(false);
+      })
+      .catch((err) => {
+        if (!active) {
+          return;
+        }
+        setLoadEditError(
+          err instanceof Error ? err.message : 'Unable to load template.'
+        );
+        setLoadingEdit(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [editId]);
+
+  const currentSnapshot = useMemo(
+    () =>
+      serializeBuilderState(
+        title,
+        description,
+        category,
+        engineType,
+        sessionDurationMin,
+        items
+      ),
+    [title, description, category, engineType, sessionDurationMin, items]
+  );
+
+  const isDirty = isEditMode
+    ? initialSnapshot !== null && currentSnapshot !== initialSnapshot
+    : title.trim().length > 0 ||
+      description.trim().length > 0 ||
+      items.length > 0;
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -221,10 +363,15 @@ export default function CustomTemplateBuilderScreen() {
     return Math.max(5, Math.round(totalSec / 60));
   }, [engineType, sessionDurationMin, items]);
 
-  const handleSelectCategory = useCallback((next: Category9) => {
-    setCategory(next);
-    setEngineType(DEFAULT_ENGINE_BY_CATEGORY[next]);
-  }, []);
+  const handleSelectCategory = useCallback(
+    (next: Category9) => {
+      setCategory(next);
+      if (!isEditMode) {
+        setEngineType(DEFAULT_ENGINE_BY_CATEGORY[next]);
+      }
+    },
+    [isEditMode]
+  );
 
   const handleAddExercise = useCallback((exercise: Exercise) => {
     setItems((prev) => [
@@ -271,6 +418,7 @@ export default function CustomTemplateBuilderScreen() {
   );
 
   const handleSave = useCallback(async () => {
+    Keyboard.dismiss();
     if (saving) {
       return;
     }
@@ -295,6 +443,7 @@ export default function CustomTemplateBuilderScreen() {
         targetReps: number;
         workSec: number;
         restSec: number;
+        notes?: string;
       }[] = [];
 
       if (engineType === 'session_log') {
@@ -302,6 +451,7 @@ export default function CustomTemplateBuilderScreen() {
         const fallback =
           candidates[0] ?? (await listExercises({ pillar4: CATEGORY_TO_PILLAR[category] }))[0];
         const chosen =
+          items[0]?.exercise ??
           fallback ??
           (await createCustomExercise({
             name: `${CATEGORY_LABELS[category]} Session`,
@@ -318,6 +468,7 @@ export default function CustomTemplateBuilderScreen() {
             targetReps: 1,
             workSec: estimatedDurationMin * 60,
             restSec: 0,
+            notes: items[0]?.notes,
           },
         ];
       } else {
@@ -327,6 +478,7 @@ export default function CustomTemplateBuilderScreen() {
           targetReps: engineType === 'set_rep' ? item.targetReps : 1,
           workSec: engineType === 'guided_timer' ? item.workSec : 0,
           restSec: item.restSec,
+          notes: item.notes,
         }));
       }
 
@@ -335,26 +487,49 @@ export default function CustomTemplateBuilderScreen() {
       );
       const equipmentLabel =
         engineType === 'session_log'
-          ? 'None'
+          ? isEditMode
+            ? loadedEquipment
+            : 'None'
           : uniqueEquip.length === 0
             ? 'None'
             : uniqueEquip.slice(0, 2).join(', ');
 
-      const created = await createCustomProgram({
-        title: trimmedTitle,
-        description:
-          description.trim() ||
-          `Custom ${CATEGORY_LABELS[category]} routine (${estimatedDurationMin} min).`,
-        category9: category,
-        pillar4: CATEGORY_TO_PILLAR[category],
-        engineType,
-        durationMin: estimatedDurationMin,
-        difficulty: 'all',
-        equipment: equipmentLabel,
-        items: programItems,
-      });
+      if (isEditMode && editId) {
+        const updated = await updateCustomProgram(editId, {
+          title: trimmedTitle,
+          description:
+            description.trim() ||
+            `Custom ${CATEGORY_LABELS[category]} routine (${estimatedDurationMin} min).`,
+          category9: category,
+          pillar4: CATEGORY_TO_PILLAR[category],
+          durationMin: estimatedDurationMin,
+          difficulty,
+          equipment: equipmentLabel,
+          items: programItems,
+        });
+        setInitialSnapshot(currentSnapshot);
+        if (isEditFromCopy) {
+          router.replace({ pathname: '/program/[id]', params: { id: updated.id } });
+        } else {
+          router.back();
+        }
+      } else {
+        const created = await createCustomProgram({
+          title: trimmedTitle,
+          description:
+            description.trim() ||
+            `Custom ${CATEGORY_LABELS[category]} routine (${estimatedDurationMin} min).`,
+          category9: category,
+          pillar4: CATEGORY_TO_PILLAR[category],
+          engineType,
+          durationMin: estimatedDurationMin,
+          difficulty: 'all',
+          equipment: equipmentLabel,
+          items: programItems,
+        });
 
-      router.replace({ pathname: '/program/[id]', params: { id: created.id } });
+        router.replace({ pathname: '/program/[id]', params: { id: created.id } });
+      }
     } catch (err) {
       Alert.alert(
         'Could Not Save Template',
@@ -368,9 +543,15 @@ export default function CustomTemplateBuilderScreen() {
     title,
     description,
     category,
+    difficulty,
+    loadedEquipment,
     engineType,
     items,
     estimatedDurationMin,
+    isEditMode,
+    isEditFromCopy,
+    editId,
+    currentSnapshot,
     router,
   ]);
 
@@ -396,14 +577,41 @@ export default function CustomTemplateBuilderScreen() {
           <ArrowLeft color={theme.onSurface} size={20} />
         </Pressable>
         <Text style={[styles.topTitle, { color: theme.onSurface }]}>
-          New Custom Template
+          {isEditMode ? 'Edit Template' : 'New Custom Template'}
         </Text>
         <View style={styles.topSpacer} />
       </View>
 
+      {loadingEdit ? (
+        <View style={styles.centerState}>
+          <ActivityIndicator color={theme.primary} size="large" />
+          <Text style={[styles.helper, { color: theme.onSurfaceVariant }]}>
+            Loading template...
+          </Text>
+        </View>
+      ) : loadEditError ? (
+        <View style={styles.errorWrap}>
+          <SurfaceCard style={styles.card}>
+            <Text style={[styles.label, { color: pillars.strength.color }]}>
+              Could Not Open Template
+            </Text>
+            <Text style={[styles.helper, { color: theme.onSurfaceVariant }]}>
+              {loadEditError}
+            </Text>
+            <Pressable
+              onPress={() => router.back()}
+              style={[styles.saveBtn, { backgroundColor: theme.primary }]}>
+              <Text style={[styles.saveBtnText, { color: theme.onPrimary }]}>
+                Go Back
+              </Text>
+            </Pressable>
+          </SurfaceCard>
+        </View>
+      ) : (
+      <>
       <KeyboardAvoidingView
         style={styles.flexOne}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior="padding">
         <ScrollView
           style={styles.flexOne}
           contentContainerStyle={styles.scrollContent}
@@ -510,8 +718,14 @@ export default function CustomTemplateBuilderScreen() {
                 options={ENGINE_OPTIONS}
                 value={engineType}
                 onChange={setEngineType}
+                disabled={isEditMode}
                 labelFont="body"
               />
+              {isEditMode ? (
+                <Text style={[styles.helper, { color: theme.onSurfaceVariant }]}>
+                  Locked while editing to preserve your sets, reps, and timer settings.
+                </Text>
+              ) : null}
             </View>
           </SurfaceCard>
 
@@ -579,6 +793,7 @@ export default function CustomTemplateBuilderScreen() {
                     <View style={styles.itemActions}>
                       <Pressable
                         disabled={idx === 0}
+                        hitSlop={6}
                         onPress={() => handleMoveItem(idx, -1)}
                         accessibilityLabel="Move Up"
                         style={[
@@ -592,6 +807,7 @@ export default function CustomTemplateBuilderScreen() {
                       </Pressable>
                       <Pressable
                         disabled={idx === items.length - 1}
+                        hitSlop={6}
                         onPress={() => handleMoveItem(idx, 1)}
                         accessibilityLabel="Move Down"
                         style={[
@@ -604,6 +820,7 @@ export default function CustomTemplateBuilderScreen() {
                         <ArrowDown color={theme.onSurface} size={16} />
                       </Pressable>
                       <Pressable
+                        hitSlop={6}
                         onPress={() => handleRemoveItem(item.rowId)}
                         accessibilityLabel="Remove Exercise"
                         style={[
@@ -740,11 +957,17 @@ export default function CustomTemplateBuilderScreen() {
               },
             ]}>
             <Text style={[styles.saveBtnText, { color: theme.onPrimary }]}>
-              {saving ? 'Saving Template...' : 'Save Template'}
+              {saving
+                ? 'Saving Template...'
+                : isEditMode
+                  ? 'Save Changes'
+                  : 'Save Template'}
             </Text>
           </Pressable>
         </View>
       ) : null}
+      </>
+      )}
 
       <ExercisePickerModal
         visible={pickerVisible}
@@ -756,8 +979,12 @@ export default function CustomTemplateBuilderScreen() {
 
       <ConfirmModal
         visible={discardConfirmVisible}
-        title="Discard Template?"
-        message="Your unsaved custom template changes will be lost."
+        title={isEditMode ? 'Discard Changes?' : 'Discard Template?'}
+        message={
+          isEditMode
+            ? 'Your unsaved edits to this template will be lost.'
+            : 'Your unsaved custom template changes will be lost.'
+        }
         confirmLabel="Discard"
         cancelLabel="Keep Editing"
         destructive
@@ -897,11 +1124,11 @@ const styles = StyleSheet.create({
   },
   itemActions: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
   },
   miniBtn: {
-    width: 34,
-    height: 34,
+    width: 40,
+    height: 40,
     borderRadius: Radii.sm,
     alignItems: 'center',
     justifyContent: 'center',
@@ -955,5 +1182,14 @@ const styles = StyleSheet.create({
   saveBtnText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: FontSizes.titleMd,
+  },
+  centerState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  errorWrap: {
+    padding: Spacing.three,
   },
 });

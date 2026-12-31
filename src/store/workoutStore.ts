@@ -178,6 +178,8 @@ const INPUT_DEBOUNCE_MS = 400;
 
 let persistQueue: Promise<void> = Promise.resolve();
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+let startGeneration = 0;
+const swapGenerations = new Map<string, number>();
 
 function clearDebounceTimer(): void {
   if (debounceTimer !== null) {
@@ -215,18 +217,22 @@ function persistDraftSnapshot(
 function buildSetsFromPrev(
   targetSets: number,
   targetReps: number,
-  prevSets: PreviousSetHint[]
+  prevSets: PreviousSetHint[],
+  leaveRepsNullWhenUnset = false
 ): WorkoutSetEntry[] {
   const count = Math.max(1, targetSets);
   const entries: WorkoutSetEntry[] = [];
   for (let i = 0; i < count; i += 1) {
     const setNumber = i + 1;
-    const prev = prevSets.find((p) => p.setNumber === setNumber) ?? prevSets[i];
+    // Match non-warmup previous sets sequentially so prior warm-ups never shift or duplicate hints.
+    const prev = prevSets[i];
     entries.push({
       id: createId(),
       setNumber,
       weightKg: prev?.weightKg ?? null,
-      reps: prev?.reps ?? (targetReps > 0 ? targetReps : null),
+      reps:
+        prev?.reps ??
+        (leaveRepsNullWhenUnset ? null : targetReps > 0 ? targetReps : null),
       durationSec: null,
       isCompleted: false,
       prevWeightKg: prev?.weightKg ?? null,
@@ -552,10 +558,15 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     },
 
     startFromProgram: async (program, defaultRestSec = 90) => {
-      clearDebounceTimer();
-      void cancelAllTimerAlerts();
+      if (get().saving) {
+        return;
+      }
+      const startGen = ++startGeneration;
       const restDefault = clampRestSec(defaultRestSec);
       const prevMap = await fetchPreviousSetsMap(program.items.map((item) => item.exerciseId));
+      if (startGen !== startGeneration || get().saving) {
+        return;
+      }
 
       const exercises: WorkoutExerciseBlock[] = program.items.map((item) => {
         const prev = prevMap.get(item.exerciseId) ?? [];
@@ -591,16 +602,23 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
         exercises,
       });
 
+      clearDebounceTimer();
+      void cancelAllTimerAlerts();
       set({ draft, lastError: null });
       await persistDraftSnapshot(draft, setError);
     },
 
     startBlankWorkout: async (input) => {
-      clearDebounceTimer();
-      void cancelAllTimerAlerts();
+      if (get().saving) {
+        return;
+      }
+      const startGen = ++startGeneration;
       const restDefault = clampRestSec(input.defaultRestSec);
       const rawExercises = input.exercises ?? [];
       const prevMap = await fetchPreviousSetsMap(rawExercises.map((item) => item.exercise.id));
+      if (startGen !== startGeneration || get().saving) {
+        return;
+      }
 
       const isGuided = input.engineType === 'guided_timer';
       const exercises: WorkoutExerciseBlock[] = rawExercises.map((item) => {
@@ -638,13 +656,17 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
         exercises,
       });
 
+      clearDebounceTimer();
+      void cancelAllTimerAlerts();
       set({ draft, lastError: null });
       await persistDraftSnapshot(draft, setError);
     },
 
     startFromSession: async (session, options) => {
-      clearDebounceTimer();
-      void cancelAllTimerAlerts();
+      if (get().saving) {
+        return { skippedCount: 0 };
+      }
+      const startGen = ++startGeneration;
       const restDefault = clampRestSec(options.defaultRestSec);
 
       if (session.engineType === 'session_log') {
@@ -657,6 +679,8 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
           defaultRestSec: restDefault,
           exercises: [],
         });
+        clearDebounceTimer();
+        void cancelAllTimerAlerts();
         set({ draft, lastError: null });
         await persistDraftSnapshot(draft, setError);
         return { skippedCount: 0 };
@@ -706,6 +730,9 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
       const prevMap = isGuided
         ? new Map<string, PreviousSetHint[]>()
         : await fetchPreviousSetsMap(validGroups.map((g) => g.exercise.id));
+      if (startGen !== startGeneration || get().saving) {
+        return { skippedCount };
+      }
 
       const exercises: WorkoutExerciseBlock[] = validGroups.map(({ exercise, sets }) => {
         const restFromProg = options.programRestByExerciseId?.get(exercise.id);
@@ -726,7 +753,7 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
             formCue: exercise.formCue,
             note: carriedNote,
             workSec,
-            restSec: clampRestSec(restFromProg, restDefault),
+            restSec: clampRestSec(restFromProg, 0),
             sets: [
               {
                 id: createId(),
@@ -787,6 +814,8 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
         exercises,
       });
 
+      clearDebounceTimer();
+      void cancelAllTimerAlerts();
       set({ draft, lastError: null });
       await persistDraftSnapshot(draft, setError);
       return { skippedCount };
@@ -993,6 +1022,7 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
         return;
       }
 
+      const defaultReps = options?.targetReps ?? 10;
       const activeDraftId = current.draftId;
       const block: WorkoutExerciseBlock = {
         id: createId(),
@@ -1002,7 +1032,7 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
         formCue: exercise.formCue,
         workSec: options?.workSec ?? 45,
         restSec: clampRestSec(options?.restSec, current.defaultRestSec),
-        sets: buildSetsFromPrev(options?.targetSets ?? 3, options?.targetReps ?? 10, []),
+        sets: buildSetsFromPrev(options?.targetSets ?? 3, defaultReps, [], true),
       };
 
       set({
@@ -1015,33 +1045,32 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
 
       void getPreviousExerciseSets(exercise.id)
         .then((prevSets) => {
-          if (prevSets.length === 0) {
-            return;
-          }
           const latest = get().draft;
           if (!latest || latest.draftId !== activeDraftId || get().saving) {
             return;
           }
           const updatedExercises = latest.exercises.map((ex) => {
-            if (ex.id !== block.id) {
+            if (
+              ex.id !== block.id ||
+              (swapGenerations.get(block.id) ?? 0) !== 0 ||
+              ex.exerciseId !== exercise.id
+            ) {
               return ex;
             }
+            let workingIdx = 0;
             return {
               ...ex,
-              sets: ex.sets.map((s, idx) => {
+              sets: ex.sets.map((s) => {
                 if (s.isCompleted) {
                   return s;
                 }
-                const match = prevSets.find((p) => p.setNumber === s.setNumber) ?? prevSets[idx];
-                if (!match) {
-                  return s;
-                }
+                const match = s.isWarmup ? undefined : prevSets[workingIdx++];
                 return {
                   ...s,
-                  prevWeightKg: match.weightKg,
-                  prevReps: match.reps,
-                  weightKg: s.weightKg ?? match.weightKg,
-                  reps: s.reps ?? match.reps,
+                  prevWeightKg: match?.weightKg ?? null,
+                  prevReps: match?.reps ?? null,
+                  weightKg: s.weightKg ?? match?.weightKg ?? null,
+                  reps: s.reps ?? match?.reps ?? (defaultReps > 0 ? defaultReps : null),
                 };
               }),
             };
@@ -1050,7 +1079,29 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
           schedulePersist(0);
         })
         .catch(() => {
-          // Optional hint enrichment failure does not block adding an exercise
+          const latest = get().draft;
+          if (!latest || latest.draftId !== activeDraftId || get().saving) {
+            return;
+          }
+          const updatedExercises = latest.exercises.map((ex) => {
+            if (
+              ex.id !== block.id ||
+              (swapGenerations.get(block.id) ?? 0) !== 0 ||
+              ex.exerciseId !== exercise.id
+            ) {
+              return ex;
+            }
+            return {
+              ...ex,
+              sets: ex.sets.map((s) =>
+                s.isCompleted || s.reps !== null
+                  ? s
+                  : { ...s, reps: defaultReps > 0 ? defaultReps : null }
+              ),
+            };
+          });
+          set({ draft: { ...latest, exercises: updatedExercises } });
+          schedulePersist(0);
         });
     },
 
@@ -1066,6 +1117,8 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
 
       const activeDraftId = current.draftId;
       const targetBlockId = originalBlock.id;
+      const swapGen = (swapGenerations.get(targetBlockId) ?? 0) + 1;
+      swapGenerations.set(targetBlockId, swapGen);
 
       let prevSets: PreviousSetHint[] = [];
       try {
@@ -1074,6 +1127,9 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
         prevSets = [];
       }
 
+      if (swapGenerations.get(targetBlockId) !== swapGen) {
+        return;
+      }
       const latest = get().draft;
       if (!latest || latest.draftId !== activeDraftId || get().saving) {
         return;
@@ -1213,6 +1269,9 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     },
 
     pauseGuidedTimer: () => {
+      if (get().saving) {
+        return;
+      }
       const current = get().draft;
       if (!current || current.engineType !== 'guided_timer') {
         return;
@@ -1257,6 +1316,9 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     },
 
     resumeGuidedTimer: () => {
+      if (get().saving) {
+        return;
+      }
       const current = get().draft;
       if (!current || current.engineType !== 'guided_timer') {
         return;
@@ -1294,6 +1356,9 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     },
 
     advanceGuidedStep: (options) => {
+      if (get().saving) {
+        return false;
+      }
       const markDone = options?.markDone ?? true;
       const skipRest = options?.skipRest ?? false;
       const current = get().draft;
@@ -1421,6 +1486,9 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     },
 
     prevGuidedStep: () => {
+      if (get().saving) {
+        return;
+      }
       const current = get().draft;
       if (
         !current ||
@@ -1481,6 +1549,10 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
     },
 
     discardDraft: async () => {
+      if (get().saving) {
+        return;
+      }
+      startGeneration += 1;
       clearDebounceTimer();
       void cancelAllTimerAlerts();
       set({ draft: null, saving: false, lastError: null });
@@ -1547,8 +1619,7 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
             .map((totalMs, idx) => {
               const prevMs = idx > 0 ? current.stopwatch.lapsMs[idx - 1] : 0;
               const totalSec = Math.floor(Math.max(0, totalMs) / 1000);
-              const prevSec = Math.floor(Math.max(0, prevMs) / 1000);
-              const split = formatClockSec(Math.max(0, totalSec - prevSec));
+              const split = formatClockSec(Math.floor(Math.max(0, totalMs - prevMs) / 1000));
               const total = formatClockSec(totalSec);
               return `Lap ${idx + 1}: +${split} (${total})`;
             })
@@ -1562,20 +1633,29 @@ export const useWorkoutStore = create<WorkoutStoreState>((set, get) => {
         : current.notes;
 
       try {
-        const result = await saveCompletedSession({
-          programId: current.programId,
-          title: current.title,
-          category9: current.category9,
-          pillar4: current.pillar4,
-          engineType: current.engineType,
-          startedAt: current.startedAtMs,
-          endedAt,
-          durationSec: computedElapsedSec,
-          distanceMeters: current.distanceMeters,
-          effort: current.effort,
-          notes: finalNotes,
-          sets: flatSets,
+        let result: Awaited<ReturnType<typeof saveCompletedSession>> | undefined;
+        const saveTask = persistQueue.then(async () => {
+          result = await saveCompletedSession({
+            programId: current.programId,
+            title: current.title,
+            category9: current.category9,
+            pillar4: current.pillar4,
+            engineType: current.engineType,
+            startedAt: current.startedAtMs,
+            endedAt,
+            durationSec: computedElapsedSec,
+            distanceMeters: current.distanceMeters,
+            effort: current.effort,
+            notes: finalNotes,
+            sets: flatSets,
+          });
         });
+        persistQueue = saveTask.catch(() => {});
+        await saveTask;
+        if (!result) {
+          throw new Error('Failed to save workout session.');
+        }
+        startGeneration += 1;
         set({
           draft: null,
           saving: false,

@@ -98,7 +98,7 @@ export function validateHeightCm(
   if (!Number.isFinite(cm) || cm < MIN_HEIGHT_CM || cm > MAX_HEIGHT_CM) {
     return {
       valid: false,
-      error: `Enter a height between ${MIN_HEIGHT_CM}–${MAX_HEIGHT_CM} cm (3'3"–8'2").`,
+      error: `Enter a height between ${MIN_HEIGHT_CM}–${MAX_HEIGHT_CM} cm (3'4"–8'2").`,
     };
   }
   return { valid: true };
@@ -113,7 +113,7 @@ export function validateWeightKg(
     return { valid: true };
   }
   if (!Number.isFinite(kg) || kg < MIN_WEIGHT_KG || kg > MAX_WEIGHT_KG) {
-    const minDisp = unit === 'lbs' ? '55 lbs' : `${MIN_WEIGHT_KG} kg`;
+    const minDisp = unit === 'lbs' ? '56 lbs' : `${MIN_WEIGHT_KG} kg`;
     const maxDisp = unit === 'lbs' ? '770 lbs' : `${MAX_WEIGHT_KG} kg`;
     return {
       valid: false,

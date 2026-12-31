@@ -301,6 +301,19 @@ export async function createCustomProgram(
       ]
     );
 
+    const uniqueExIds = Array.from(new Set(input.items.map((item) => item.exerciseId)));
+    const placeholders = uniqueExIds.map(() => '?').join(', ');
+    const foundExRows = await txn.getAllAsync<{ id: string }>(
+      `SELECT id FROM exercises WHERE id IN (${placeholders})`,
+      uniqueExIds
+    );
+    const validExIds = new Set(foundExRows.map((r) => r.id));
+    for (const id of uniqueExIds) {
+      if (!validExIds.has(id)) {
+        throw new Error('One or more selected exercises are no longer in your library.');
+      }
+    }
+
     for (let idx = 0; idx < input.items.length; idx += 1) {
       const item = input.items[idx];
       const safeSets =
@@ -343,6 +356,138 @@ export async function createCustomProgram(
     throw new Error('Failed to load newly created custom program.');
   }
   return created;
+}
+
+export interface UpdateCustomProgramInput {
+  title: string;
+  description?: string;
+  category9: Category9;
+  pillar4: Pillar4;
+  durationMin: number;
+  difficulty?: DifficultyLevel;
+  equipment?: string;
+  items: {
+    exerciseId: string;
+    targetSets?: number;
+    targetReps?: number;
+    workSec?: number;
+    restSec?: number;
+    notes?: string;
+  }[];
+}
+
+/**
+ * Updates an existing custom template atomically in place.
+ * Built-in seed programs (is_custom = 0) are never modified, and workout history stays intact.
+ */
+export async function updateCustomProgram(
+  programId: string,
+  input: UpdateCustomProgramInput
+): Promise<ProgramWithItems> {
+  const trimmedTitle = input.title.trim();
+  if (!trimmedTitle) {
+    throw new Error('Program title cannot be empty.');
+  }
+  if (input.items.length === 0) {
+    throw new Error('Program must contain at least one exercise or step.');
+  }
+
+  const db = await getDb();
+  const now = Date.now();
+  const safeDurationMin =
+    typeof input.durationMin === 'number' && Number.isFinite(input.durationMin)
+      ? Math.max(1, Math.min(1440, Math.round(input.durationMin)))
+      : 20;
+
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const existing = await txn.getFirstAsync<{ id: string; is_custom: number }>(
+      'SELECT id, is_custom FROM programs WHERE id = ?',
+      [programId]
+    );
+    if (!existing || existing.is_custom !== 1) {
+      throw new Error('Only custom templates can be edited.');
+    }
+    const uniqueExIds = Array.from(new Set(input.items.map((item) => item.exerciseId)));
+    const placeholders = uniqueExIds.map(() => '?').join(', ');
+    const foundExRows = await txn.getAllAsync<{ id: string }>(
+      `SELECT id FROM exercises WHERE id IN (${placeholders})`,
+      uniqueExIds
+    );
+    const validExIds = new Set(foundExRows.map((r) => r.id));
+    for (const id of uniqueExIds) {
+      if (!validExIds.has(id)) {
+        throw new Error('One or more selected exercises are no longer in your library.');
+      }
+    }
+
+    await txn.runAsync(
+      `UPDATE programs
+       SET title = ?,
+           description = ?,
+           category_9 = ?,
+           pillar_4 = ?,
+           duration_min = ?,
+           difficulty = ?,
+           equipment = ?,
+           updated_at = ?
+       WHERE id = ? AND is_custom = 1`,
+      [
+        trimmedTitle,
+        input.description?.trim() ?? '',
+        input.category9,
+        input.pillar4,
+        safeDurationMin,
+        input.difficulty ?? 'all',
+        input.equipment ?? 'Custom',
+        now,
+        programId,
+      ]
+    );
+
+    await txn.runAsync('DELETE FROM program_items WHERE program_id = ?', [programId]);
+
+    for (let idx = 0; idx < input.items.length; idx += 1) {
+      const item = input.items[idx];
+      const safeSets =
+        typeof item.targetSets === 'number' && Number.isFinite(item.targetSets)
+          ? Math.max(1, Math.min(99, Math.round(item.targetSets)))
+          : 3;
+      const safeReps =
+        typeof item.targetReps === 'number' && Number.isFinite(item.targetReps)
+          ? Math.max(1, Math.min(999, Math.round(item.targetReps)))
+          : 10;
+      const safeWorkSec =
+        typeof item.workSec === 'number' && Number.isFinite(item.workSec)
+          ? Math.max(0, Math.min(7200, Math.round(item.workSec)))
+          : 45;
+      const safeRestSec =
+        typeof item.restSec === 'number' && Number.isFinite(item.restSec)
+          ? Math.max(0, Math.min(600, Math.round(item.restSec)))
+          : 60;
+      await txn.runAsync(
+        `INSERT INTO program_items (
+          id, program_id, exercise_id, order_index, target_sets, target_reps, work_sec, rest_sec, notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          createId(),
+          programId,
+          item.exerciseId,
+          idx,
+          safeSets,
+          safeReps,
+          safeWorkSec,
+          safeRestSec,
+          item.notes ?? '',
+        ]
+      );
+    }
+  });
+
+  const updated = await getProgramWithItems(programId);
+  if (!updated) {
+    throw new Error('Failed to load updated custom program.');
+  }
+  return updated;
 }
 
 export async function deleteCustomProgram(programId: string): Promise<void> {

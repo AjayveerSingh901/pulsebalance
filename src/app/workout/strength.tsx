@@ -388,6 +388,9 @@ export default function StrengthWorkoutScreen() {
   }, [flushDraftPersistence, router]);
 
   const executeSaveWorkout = useCallback(async () => {
+    if (useWorkoutStore.getState().saving) {
+      return;
+    }
     try {
       await finishWorkout();
       router.replace('/workout/summary');
@@ -433,6 +436,7 @@ export default function StrengthWorkoutScreen() {
     if (nextIncomplete) {
       triggerSetHaptic();
       toggleSetComplete(nextIncomplete.exerciseIndex, nextIncomplete.setIndex);
+      setNowMs(Date.now());
       return;
     }
     handleFinishPress();
@@ -773,6 +777,7 @@ export default function StrengthWorkoutScreen() {
                           onPress={() => {
                             triggerSetHaptic();
                             toggleSetComplete(exIdx, sIdx);
+                            setNowMs(Date.now());
                           }}
                           accessibilityLabel={`Mark ${ex.name} Set ${s.setNumber} complete`}
                           style={[
@@ -920,7 +925,10 @@ export default function StrengthWorkoutScreen() {
               <View style={styles.restControls}>
                 <Pressable
                   disabled={saving}
-                  onPress={() => adjustRestTimer(-15)}
+                  onPress={() => {
+                    adjustRestTimer(-15);
+                    setNowMs(Date.now());
+                  }}
                   style={({ pressed }) => [
                     styles.restChipBtn,
                     {
@@ -935,7 +943,10 @@ export default function StrengthWorkoutScreen() {
 
                 <Pressable
                   disabled={saving}
-                  onPress={() => adjustRestTimer(15)}
+                  onPress={() => {
+                    adjustRestTimer(15);
+                    setNowMs(Date.now());
+                  }}
                   style={({ pressed }) => [
                     styles.restChipBtn,
                     {
@@ -983,7 +994,10 @@ export default function StrengthWorkoutScreen() {
               </View>
               <Pressable
                 disabled={saving}
-                onPress={() => startRestTimer(draft.defaultRestSec)}
+                onPress={() => {
+                  startRestTimer(draft.defaultRestSec);
+                  setNowMs(Date.now());
+                }}
                 style={({ pressed }) => [
                   styles.restStartChip,
                   {

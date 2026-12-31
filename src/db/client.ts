@@ -3,7 +3,7 @@ import * as SQLite from 'expo-sqlite';
 import { seedStarterCatalog, syncSeedCatalogInTxn } from '@/db/seed';
 
 const DB_NAME = 'pulsebalance.db';
-const CURRENT_SCHEMA_VERSION = 6;
+const CURRENT_SCHEMA_VERSION = 7;
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -235,6 +235,13 @@ async function migrateToV6(db: SQLite.SQLiteDatabase): Promise<void> {
     if (!colNames.has('diet_type')) {
       await txn.execAsync('ALTER TABLE user_settings ADD COLUMN diet_type TEXT;');
     }
+    await txn.execAsync('PRAGMA user_version = 6;');
+  });
+}
+
+async function migrateToV7(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await syncSeedCatalogInTxn(txn);
     await txn.execAsync(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION};`);
   });
 }
@@ -255,13 +262,21 @@ export async function runDatabaseMigrations(
     await migrateToV3(db);
   }
   if (currentVersion < 4) {
-    await migrateToV4(db);
+    // When upgrading past v4 to v7, migrateToV7 runs syncSeedCatalogInTxn once.
+    if (CURRENT_SCHEMA_VERSION >= 7) {
+      await db.execAsync('PRAGMA user_version = 4;');
+    } else {
+      await migrateToV4(db);
+    }
   }
   if (currentVersion < 5) {
     await migrateToV5(db);
   }
   if (currentVersion < 6) {
     await migrateToV6(db);
+  }
+  if (currentVersion < 7) {
+    await migrateToV7(db);
   }
 }
 

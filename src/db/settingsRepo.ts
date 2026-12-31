@@ -69,7 +69,9 @@ function parseFavoriteCategories(raw: string): Category9[] {
       return [];
     }
     return parsed.filter(
-      (item): item is Category9 => typeof item === 'string' && item in CATEGORY_TO_PILLAR
+      (item): item is Category9 =>
+        typeof item === 'string' &&
+        Object.prototype.hasOwnProperty.call(CATEGORY_TO_PILLAR, item)
     );
   } catch {
     return [];

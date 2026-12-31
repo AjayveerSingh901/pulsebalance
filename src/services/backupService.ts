@@ -409,7 +409,7 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
         category_9: cat,
         pillar_4: normalizePillar4(r.pillar_4, cat),
         engine_type: normalizeEngineType(r.engine_type),
-        duration_min: Math.max(1, Math.round(toFiniteNumber(r.duration_min, 20))),
+        duration_min: Math.min(1440, Math.max(1, Math.round(toFiniteNumber(r.duration_min, 20)))),
         difficulty: normalizeDifficulty(r.difficulty),
         equipment: typeof r.equipment === 'string' ? r.equipment : 'None',
         is_custom: 1,
@@ -434,11 +434,11 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
       id: String(r.id),
       program_id: String(r.program_id),
       exercise_id: String(r.exercise_id),
-      order_index: Math.max(0, Math.round(toFiniteNumber(r.order_index, 0))),
-      target_sets: Math.max(1, Math.round(toFiniteNumber(r.target_sets, 3))),
-      target_reps: Math.max(1, Math.round(toFiniteNumber(r.target_reps, 10))),
-      work_sec: Math.max(0, Math.round(toFiniteNumber(r.work_sec, 45))),
-      rest_sec: Math.max(0, Math.round(toFiniteNumber(r.rest_sec, 60))),
+      order_index: Math.min(500, Math.max(0, Math.round(toFiniteNumber(r.order_index, 0)))),
+      target_sets: Math.min(99, Math.max(1, Math.round(toFiniteNumber(r.target_sets, 3)))),
+      target_reps: Math.min(999, Math.max(1, Math.round(toFiniteNumber(r.target_reps, 10)))),
+      work_sec: Math.min(7200, Math.max(0, Math.round(toFiniteNumber(r.work_sec, 45)))),
+      rest_sec: Math.min(600, Math.max(0, Math.round(toFiniteNumber(r.rest_sec, 60)))),
       notes: typeof r.notes === 'string' ? r.notes : '',
     }));
 
@@ -464,8 +464,11 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
         engine_type: normalizeEngineType(r.engine_type),
         started_at: startedAt,
         ended_at: Math.max(startedAt, rawEndedAt),
-        duration_sec: Math.max(0, Math.round(toFiniteNumber(r.duration_sec, 0))),
-        distance_meters: toNullableNonNegativeNumber(r.distance_meters),
+        duration_sec: Math.min(86400, Math.max(0, Math.round(toFiniteNumber(r.duration_sec, 0)))),
+        distance_meters: (() => {
+          const d = toNullableNonNegativeNumber(r.distance_meters);
+          return d !== null ? Math.min(500000, d) : null;
+        })(),
         effort:
           r.effort === 'easy' || r.effort === 'moderate' || r.effort === 'hard'
             ? r.effort
@@ -487,6 +490,7 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
         typeof r.exercise_name_snap === 'string'
     )
     .map((r) => {
+      const safeWeight = toNullableNonNegativeNumber(r.weight_kg);
       const safeReps = toNullableNonNegativeNumber(r.reps);
       const safeDur = toNullableNonNegativeNumber(r.duration_sec);
       const isCompleted = toIntFlag(r.is_completed, 1);
@@ -496,10 +500,10 @@ export function parseBackupPayload(rawJson: string): PulseBalanceBackupV1 {
         session_id: String(r.session_id),
         exercise_id: typeof r.exercise_id === 'string' ? r.exercise_id : null,
         exercise_name_snap: String(r.exercise_name_snap),
-        set_number: Math.max(1, Math.round(toFiniteNumber(r.set_number, 1))),
-        weight_kg: toNullableNonNegativeNumber(r.weight_kg),
-        reps: safeReps !== null ? Math.round(safeReps) : null,
-        duration_sec: safeDur !== null ? Math.round(safeDur) : null,
+        set_number: Math.min(200, Math.max(1, Math.round(toFiniteNumber(r.set_number, 1)))),
+        weight_kg: safeWeight !== null ? Math.min(2000, safeWeight) : null,
+        reps: safeReps !== null ? Math.min(9999, Math.round(safeReps)) : null,
+        duration_sec: safeDur !== null ? Math.min(86400, Math.round(safeDur)) : null,
         is_completed: isCompleted,
         is_pr: isCompleted === 1 && isWarmup === 0 ? toIntFlag(r.is_pr, 0) : 0,
         is_warmup: isWarmup,
@@ -806,6 +810,7 @@ export async function restoreBackupMerge(
       exercisesAdded += r.changes;
     }
 
+    const insertedProgramIds = new Set<string>();
     for (const prog of backup.data.customPrograms) {
       const r = await txn.runAsync(
         `INSERT OR IGNORE INTO programs
@@ -827,6 +832,9 @@ export async function restoreBackupMerge(
         ]
       );
       programsAdded += r.changes;
+      if (r.changes > 0) {
+        insertedProgramIds.add(prog.id);
+      }
     }
 
     // Lookup valid IDs once so FK constraints are always satisfied safely
@@ -838,7 +846,7 @@ export async function restoreBackupMerge(
 
     for (const item of backup.data.customProgramItems) {
       if (
-        !validProgramIds.has(item.program_id) ||
+        !insertedProgramIds.has(item.program_id) ||
         !validExerciseIds.has(item.exercise_id)
       ) {
         continue;
@@ -891,10 +899,23 @@ export async function restoreBackupMerge(
       workoutsAdded += r.changes;
     }
 
-    const validSessRows = await txn.getAllAsync<{ id: string }>(
-      'SELECT id FROM workout_sessions'
-    );
+    const validSessRows = await txn.getAllAsync<{
+      id: string;
+      engine_type?: string;
+      is_completed?: number;
+    }>('SELECT id, engine_type, is_completed FROM workout_sessions');
     const validSessionIds = new Set(validSessRows.map((r) => r.id));
+    const prEligibleSessionIds = new Set<string>();
+    for (const s of backup.data.workoutSessions) {
+      if (s.engine_type === 'set_rep' && s.is_completed === 1) {
+        prEligibleSessionIds.add(s.id);
+      }
+    }
+    for (const r of validSessRows) {
+      if (r.engine_type === 'set_rep' && r.is_completed === 1) {
+        prEligibleSessionIds.add(r.id);
+      }
+    }
 
     const affectedExerciseIds: string[] = [];
     for (const set of backup.data.setLogs) {
@@ -905,6 +926,8 @@ export async function restoreBackupMerge(
         set.exercise_id && validExerciseIds.has(set.exercise_id)
           ? set.exercise_id
           : null;
+      const allowPr =
+        safeExerciseId !== null && prEligibleSessionIds.has(set.session_id);
       const r = await txn.runAsync(
         `INSERT OR IGNORE INTO set_logs
           (id, session_id, exercise_id, exercise_name_snap, set_number,
@@ -920,7 +943,7 @@ export async function restoreBackupMerge(
           set.reps,
           set.duration_sec,
           set.is_completed,
-          safeExerciseId ? set.is_pr : 0,
+          allowPr ? set.is_pr : 0,
           set.is_warmup ?? 0,
           set.note ?? '',
         ]

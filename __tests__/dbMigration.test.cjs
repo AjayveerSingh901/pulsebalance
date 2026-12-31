@@ -14,12 +14,25 @@ Module._load = function (request, parent, isMain) {
   if (request === '@/types/workout') {
     return origLoad.call(this, path.join(dist, 'src', 'types', 'workout.js'), parent, isMain);
   }
+  if (request === '@/constants/exerciseCollections') {
+    return origLoad.call(
+      this,
+      path.join(dist, 'src', 'constants', 'exerciseCollections.js'),
+      parent,
+      isMain
+    );
+  }
   return origLoad.apply(this, arguments);
 };
 
 const { runDatabaseMigrations } = require(path.join(dist, 'src', 'db', 'client.js'));
 const { SEED_EXERCISES, SEED_PROGRAMS } = require(path.join(dist, 'src', 'db', 'seed.js'));
 const { CATEGORY_TO_PILLAR } = require(path.join(dist, 'src', 'types', 'workout.js'));
+const {
+  EXERCISE_COLLECTIONS,
+  NEW_EXERCISE_IDS,
+  getCollectionsForExercise,
+} = require(path.join(dist, 'src', 'constants', 'exerciseCollections.js'));
 
 function createMockMigrationDb({ userVersion = 0, tableColumns = {} } = {}) {
   let version = userVersion;
@@ -118,11 +131,11 @@ describe('runDatabaseMigrations', () => {
     Module._load = origLoad;
   });
 
-  it('upgrades a fresh v0 database through v1 -> v2 -> v3 -> v4 -> v5 -> v6', async () => {
+  it('upgrades a fresh v0 database through v1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7', async () => {
     const db = createMockMigrationDb({ userVersion: 0 });
     await runDatabaseMigrations(db);
 
-    assert.equal(db.getVersion(), 6);
+    assert.equal(db.getVersion(), 7);
     assert.equal(db.getColumns('user_settings').has('last_backup_at'), true);
     assert.equal(db.getColumns('user_settings').has('athlete_style'), true);
     assert.equal(db.getColumns('user_settings').has('display_name'), true);
@@ -145,7 +158,7 @@ describe('runDatabaseMigrations', () => {
     );
   });
 
-  it('upgrades an existing v1 database to v6 without recreating tables', async () => {
+  it('upgrades an existing v1 database to v7 without recreating tables', async () => {
     const db = createMockMigrationDb({
       userVersion: 1,
       tableColumns: {
@@ -155,7 +168,7 @@ describe('runDatabaseMigrations', () => {
     });
     await runDatabaseMigrations(db);
 
-    assert.equal(db.getVersion(), 6);
+    assert.equal(db.getVersion(), 7);
     assert.equal(db.getColumns('user_settings').has('last_backup_at'), true);
     assert.equal(db.getColumns('user_settings').has('athlete_style'), true);
     assert.equal(db.getColumns('user_settings').has('display_name'), true);
@@ -168,7 +181,7 @@ describe('runDatabaseMigrations', () => {
     );
   });
 
-  it('is idempotent when v2/v3/v5/v6 columns already exist or when already at v6', async () => {
+  it('is idempotent when v2/v3/v5/v6 columns already exist or when already at v7', async () => {
     const partialDb = createMockMigrationDb({
       userVersion: 1,
       tableColumns: {
@@ -189,7 +202,7 @@ describe('runDatabaseMigrations', () => {
       },
     });
     await runDatabaseMigrations(partialDb);
-    assert.equal(partialDb.getVersion(), 6);
+    assert.equal(partialDb.getVersion(), 7);
     assert.equal(
       partialDb.executedSql.some((s) => /ALTER\s+TABLE/i.test(s)),
       false
@@ -201,6 +214,37 @@ describe('runDatabaseMigrations', () => {
     assert.equal(partialDb.executedSql.length, beforeCount);
     assert.equal(partialDb.runCalls.length, beforeRuns);
   });
+  it('upgrades an existing v6 database to v7 via seed catalog sync only', async () => {
+    const v6Db = createMockMigrationDb({
+      userVersion: 6,
+      tableColumns: {
+        user_settings: [
+          'id',
+          'last_backup_at',
+          'athlete_style',
+          'display_name',
+          'gender',
+          'date_of_birth',
+          'height_cm',
+          'height_unit',
+          'current_weight_kg',
+          'target_weight_kg',
+          'diet_type',
+        ],
+        set_logs: ['id', 'is_warmup', 'note'],
+      },
+    });
+    await runDatabaseMigrations(v6Db);
+    assert.equal(v6Db.getVersion(), 7);
+    assert.equal(
+      v6Db.executedSql.some((s) => /CREATE\s+TABLE|ALTER\s+TABLE/i.test(s)),
+      false
+    );
+    assert.equal(
+      v6Db.runCalls.some((c) => /INSERT\s+INTO\s+exercises/i.test(c.sql)),
+      true
+    );
+  });
 });
 
 describe('SEED_EXERCISES and SEED_PROGRAMS integrity', () => {
@@ -210,8 +254,8 @@ describe('SEED_EXERCISES and SEED_PROGRAMS integrity', () => {
   const validDifficulties = new Set(['beginner', 'intermediate', 'all']);
 
   it('contains expanded catalog with zero duplicate IDs and valid enums', () => {
-    assert.equal(SEED_EXERCISES.length, 84);
-    assert.equal(SEED_PROGRAMS.length, 28);
+    assert.equal(SEED_EXERCISES.length, 244);
+    assert.equal(SEED_PROGRAMS.length, 36);
 
     const exerciseIds = new Set();
     for (const ex of SEED_EXERCISES) {
@@ -286,5 +330,41 @@ describe('SEED_EXERCISES and SEED_PROGRAMS integrity', () => {
         `Program ${prog.id} final step should have restSec === 0`
       );
     }
+  });
+
+  it('maps all 8 body-area collections cleanly with valid exercises and starter routines', () => {
+    const exerciseIds = new Set(SEED_EXERCISES.map((e) => e.id));
+    const programIds = new Set(SEED_PROGRAMS.map((p) => p.id));
+
+    assert.equal(EXERCISE_COLLECTIONS.length, 8);
+    assert.equal(NEW_EXERCISE_IDS.size, 160);
+
+    for (const id of NEW_EXERCISE_IDS) {
+      assert.equal(exerciseIds.has(id), true, `NEW_EXERCISE_IDS entry missing in seed: ${id}`);
+    }
+
+    for (const col of EXERCISE_COLLECTIONS) {
+      assert.equal(
+        programIds.has(col.starterProgramId),
+        true,
+        `Collection ${col.key} missing starterProgramId ${col.starterProgramId}`
+      );
+      assert.equal(
+        exerciseIds.has(col.coverExerciseId),
+        true,
+        `Collection ${col.key} missing coverExerciseId ${col.coverExerciseId}`
+      );
+      assert.equal(col.exerciseIds.length >= 20, true, `Collection ${col.key} has < 20 moves`);
+      const unique = new Set(col.exerciseIds);
+      assert.equal(unique.size, col.exerciseIds.length, `Duplicate IDs in collection ${col.key}`);
+      for (const id of col.exerciseIds) {
+        assert.equal(exerciseIds.has(id), true, `Unknown exercise ${id} in ${col.key}`);
+      }
+    }
+
+    assert.equal(getCollectionsForExercise('seed-ex-superman').includes('abs_core'), true);
+    assert.equal(getCollectionsForExercise('seed-ex-superman').includes('back'), true);
+    assert.equal(getCollectionsForExercise('seed-ex-chin-tuck').includes('neck_shoulder'), true);
+    assert.equal(getCollectionsForExercise('seed-ex-chin-tuck').includes('office_desk'), true);
   });
 });
