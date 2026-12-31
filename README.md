@@ -88,7 +88,7 @@ npx expo-doctor
 - **Step `8.2`:** Privacy Policy site, Play Data Safety guide & Settings `Support & Legal` ✅
 - **Step `8.3`:** Free `v1.0.0` APK pre-launch via GitHub Releases *(verified on real Android phone)* ✅
 - **Step `8.4`:** Optional local Profile & Goals (`DB v6`, zero BMI) ✅
-- **Step `8.5`:** `244` exercises, `488` offline diagrams, `8` Collections, `36` routines, Edit Custom Routine (`DB v7`) & full audit fixes *(code & QA complete; APK refresh next)* ✅
+- **Step `8.5`:** `244` exercises, `488` offline diagrams, `8` Collections, `36` routines, Edit Custom Routine (`DB v7`), full audit fixes & refreshed `v1.0.0` APK + showcase ✅
 - **Step `8.6`:** Google Play Store `.aab` build & release *(upcoming)*
 - **Step `8.7`:** Apple App Store (iOS) launch *(optional future)*
 
